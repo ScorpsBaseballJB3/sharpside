@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#0b1020">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Sharp Side">
@@ -167,6 +167,8 @@ nav.tabs button.on{color:var(--play)}
 .dayh b{font-size:15px}.dayh small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}
 .slipbar{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 74px);z-index:29;background:#151d3bf2;backdrop-filter:blur(10px);border:1px solid #34e89e55;border-radius:14px;padding:11px 14px;justify-content:space-between;align-items:center;font-size:13.5px;cursor:pointer;box-shadow:0 8px 24px -8px #000}
 body{padding-bottom:150px!important}
+input,select,textarea{font-size:16px!important}
+.adjs{font-size:12.5px;color:var(--mut);margin:-4px 0 10px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:10px;line-height:1.5}
 .fade{animation:fd .35s ease}
 @keyframes fd{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 </style>
@@ -375,6 +377,13 @@ function moveTxt(g){
 
 /* ---------- public vs sharp money ---------- */
 function pubTag(g){
+  let extra="";
+  const r=(g.edge||{}).rlm;
+  if(r){ const t=r.side==="home"?g.home:g.away; extra+=`<div class="pub sharp">🔄 Reverse move: ${r.t}% of bets on the other side, line moved toward ${esc(t.short)}</div>`; }
+  if(g.wx&&(g.wx.wind>=12||g.wx.rain>=2)) extra+=`<div class="pub" style="color:var(--lean);font-weight:700">🌬️ ${g.wx.wind} mph wind${g.wx.gust?` (gusts ${g.wx.gust})`:""}${g.wx.rain>=2?` · 🌧️ rain`:""}${g.wx.temp!=null?` · ${g.wx.temp}°`:""}</div>`;
+  return extra+pubTag0(g);
+}
+function pubTag0(g){
   const p=(g.pub||{}).spread; if(!p||!p.home||!p.away) return "";
   const nm=s=>esc((s==="home"?g.home:g.away).short||"");
   let best=null;
@@ -410,7 +419,11 @@ function teamCol(t,s,inj,g,side){
    <div class="kv"><span>Rating</span><b class="mono">${s?(s.r>0?"+":"")+s.r:"–"}</b></div>
    <div class="kv"><span>Last 5</span><b>${dots}</b></div>
    <div class="kv"><span>L5 margin</span><b class="mono">${s&&s.l5!=null?(s.l5>0?"+":"")+s.l5:"–"}</b></div>
+   <div class="kv"><span>Market rating</span><b class="mono">${s&&s.mk!=null?(s.mk>0?"+":"")+s.mk:"–"}</b></div>
+   <div class="kv"><span>ATS season</span><b>${s&&s.ats_s||"–"}</b></div>
+   <div class="kv"><span>Avg cover</span><b class="mono">${s&&s.cov!=null?(s.cov>0?"+":"")+s.cov:"–"}</b></div>
    <div class="kv"><span>ATS L10</span><b>${s&&s.ats||"–"}</b></div>
+   <div class="kv"><span>O/U season</span><b>${s&&s.ou_s||"–"}</b></div>
    <div class="kv"><span>O/U L10</span><b>${s&&s.ou||"–"}</b></div>
    <div class="kv"><span>Rest</span><b>${rest}</b></div>
    <div class="kv"><span>Road trip</span><b>${s&&s.road?s.road+" straight":"–"}</b></div>
@@ -448,7 +461,7 @@ function card(g){
     <tr><td><b>My model</b>${e.model_ok?"":` <small style="color:var(--mut)">(learning)</small>`}</td><td class="mono">${e.model_sp!=null?sp(e.model_sp):"–"}</td><td class="mono">${e.model_tot??"–"}</td><td>–</td></tr>
   </table>`;
   const cands=(e.cands||[]).map(c=>{const ev=c.evp??c.evm;return `<tr><td>${esc(c.label)} <small style="color:var(--mut)">${c.listed!=null&&c.listed!==c.price?`<s>${am(c.listed)}</s> `:""}${am(c.price)}</small></td><td class="mono ${ev>0?"pos":"neg"}">${ev==null?"–":(ev>0?"+":"")+ev+"%"}</td><td style="color:var(--mut);font-size:11px">${esc(c.book||"")}</td></tr>`}).join("");
-  const wx = g.weather?`<div class="box"><small>Weather</small><b>${g.weather.temp!=null?g.weather.temp+"°":""}</b><em>${esc(g.weather.text||"")}</em></div>`:
+  const wx = g.wx?`<div class="box"><small>Forecast</small><b>${g.wx.wind} mph</b><em>${g.wx.rain>=0.5?"rain "+g.wx.rain+"mm · ":""}${g.wx.temp!=null?g.wx.temp+"°":""}</em></div>` : g.weather?`<div class="box"><small>Weather</small><b>${g.weather.temp!=null?g.weather.temp+"°":""}</b><em>${esc(g.weather.text||"")}</em></div>`:
              g.indoor?`<div class="box"><small>Weather</small><b>Indoors</b><em>no factor</em></div>`:"";
   const coolNote = cool&&showPick?`<div class="warn">You just took a loss. This pick stays hidden for ${cool.left} more min — no chasing.</div>`:"";
   const col=t=>t.color?"#"+t.color:"#3a4580";
@@ -466,6 +479,7 @@ function card(g){
      ${coolNote}
      ${e.flag?`<div class="warn" style="margin:0 0 12px">⛔ ${esc(e.flag)}</div>`:""}
      <ul class="why">${(e.why||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
+     ${(e.adj||[]).length?`<div class="adjs"><b style="color:var(--tx)">Model adjusted for:</b><br>${e.adj.map(esc).join("<br>")}</div>`:""}
      <div class="subh">Line movement</div>${spark(g)}
      <div class="subh">Injuries</div>${injList(g)}
      ${g.state==="pre"?`<button class="btn go" data-log="${g.id}" ${e.flag?"disabled":""}>${e.flag?"Blocked by your rule":"Log a bet on this game"}</button>`:""}
@@ -733,6 +747,9 @@ function viewRecord(){
   // by tier
   const tiers=["STRONG","PLAY","LEAN"].map(t=>{const ps=done.filter(p=>p.tier===t);const n=ps.reduce((s,p)=>s+(p.profit||0),0);return ps.length?`<tr><td><span class="pill p-${t}" style="font-size:10px;padding:4px 8px">${t}</span></td><td class="mono">${ps.filter(p=>p.res==="W").length}-${ps.filter(p=>p.res==="L").length}</td><td class="mono ${n>=0?"pos":"neg"}">${n>=0?"+":"-"}$${Math.abs(n).toFixed(0)}</td></tr>`:""}).join("");
   if(tiers) h+=`<h2 class="sec"><span>By tag</span><span></span></h2><table class="cmp" style="margin-bottom:12px">${tiers}</table>`;
+  const sigs={}; for(const p of done) for(const s of (p.sig||[])){const o=sigs[s]=sigs[s]||{w:0,l:0,n:0,net:0,clv:0,cn:0};o.n++;if(p.res==="W")o.w++;if(p.res==="L")o.l++;o.net+=p.profit||0;if(p.clv!=null){o.clv+=p.clv;o.cn++}}
+  const sr=Object.entries(sigs).sort((a,b)=>b[1].n-a[1].n).map(([k,o])=>`<tr><td>${esc(k)}</td><td class="mono">${o.w}-${o.l}</td><td class="mono ${o.net>=0?"pos":"neg"}">${o.net>=0?"+":"-"}$${Math.abs(o.net).toFixed(0)}</td><td class="mono ${o.cn&&o.clv>=0?"pos":"neg"}">${o.cn?(o.clv/o.cn>0?"+":"")+(o.clv/o.cn).toFixed(1):"–"}</td></tr>`).join("");
+  h+=`<h2 class="sec"><span>Which signals work</span><span></span></h2><table class="cmp" style="margin-bottom:12px"><tr><th>Signal</th><th>W-L</th><th>$</th><th>CLV</th></tr>${sr||`<tr><td colspan="4" style="color:var(--mut)">Fills in as plays finish. After ~50 graded plays, the ones that beat the close get trusted more.</td></tr>`}</table>`;
   const rows=list.sort((a,b)=>b.start.localeCompare(a.start)).slice(0,60);
   if(!rows.length) return h+`<div class="empty"><b>📈</b>No plays tracked yet.<br>Every play the page calls from now on lands here and grades itself.</div>`;
   h+=`<h2 class="sec"><span>Plays</span><span>${list.length}</span></h2>`;
@@ -812,6 +829,8 @@ function viewHow(){
   <p>Only <b>My Book</b> pays even money: any −110 there is figured at +100. My Book uses the typical market line since I can't see its board — check your line matches before betting. A coin flip at even money is break-even, so a side becomes a PLAY when Pinnacle's fair price has it at 51% or better (+2% EV). The crossed-out price is what the book lists. Other prices (−105, −115…) are used as listed.</p>
   <h3>Shop the line</h3>
   <p>The tag is based on the book ESPN lists. If another of your books has a better number, take it — the edge only grows.</p>
+  <h3>What the model knows</h3>
+  <p>Market ratings built from every closing line this season (how the market has priced each team), each team's results vs the market (ATS, cover margin, O/U), injuries valued in points (NBA by scoring and minutes, NFL starting QBs), rest and travel (back-to-backs, byes, time zones, west-coast teams at 1 PM), wind and rain for football totals, and reverse line moves (most bets one way, line moves the other). Every adjustment is listed on the game under "Model adjusted for".</p>
   <h3>Record</h3>
   <p>Every PLAY and LEAN the page calls gets tracked and graded on its own, at the stake shown — whether you bet it or not. That's how you'll know if it works.</p>
   <h3>My Bets</h3>

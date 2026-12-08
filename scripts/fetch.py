@@ -211,6 +211,8 @@ def parse_event(ev):
              hs=num(cs["home"].get("score")), as_=num(cs["away"].get("score")),
              note=((comp.get("notes") or [{}])[0].get("headline") if comp.get("notes") else None),
              venue=(comp.get("venue") or {}).get("fullName"),
+             city=((comp.get("venue") or {}).get("address") or {}).get("city"),
+             vstate=((comp.get("venue") or {}).get("address") or {}).get("state"),
              indoor=(comp.get("venue") or {}).get("indoor"),
              tv=", ".join(b.get("names", [""])[0] for b in comp.get("broadcasts", []) if b.get("names")) or None)
     w = comp.get("weather") or ev.get("weather")
@@ -348,6 +350,131 @@ def flip_line(b):
     return dict(book=b.get("book"), sp=-b["sp"] if b.get("sp") is not None else None, sp_h=b.get("sp_a"), sp_a=b.get("sp_h"),
                 tot=b.get("tot"), o=b.get("o"), u=b.get("u"), ml_h=b.get("ml_a"), ml_a=b.get("ml_h"))
 
+# ---------------------------------------------------------------- player values for injuries
+def player_values(key, L):
+    """name -> dict(ppg, mpg, gp, team) for NBA; name -> passing yards for NFL QBs."""
+    out = {}
+    if key not in ("nba", "nfl"):
+        return out
+    sport = L["path"]
+    sort = "offensive.avgPoints%3Adesc" if key == "nba" else "passing.passingYards%3Adesc"
+    url = (f"https://site.web.api.espn.com/apis/common/v3/sports/{sport}/statistics/byathlete?region=us&lang=en"
+           f"&contentorigin=espn&isqualified=false&page=1&limit={600 if key == 'nba' else 80}&sort={sort}")
+    js = get_json(url, tries=2)
+    names = {c.get("name"): c.get("names") or [] for c in js.get("categories", [])}
+    for a in js.get("athletes", []):
+        vals = {}
+        for c in a.get("categories", []):
+            for k, v in zip(names.get(c.get("name"), []), c.get("values", [])):
+                vals.setdefault(k, v)
+        nm = (a.get("athlete") or {}).get("displayName")
+        if nm:
+            out[nm] = vals
+    return out
+
+STATUS_W = {"out": 1.0, "doubtful": 0.8, "questionable": 0.4, "day-to-day": 0.3}
+
+def injury_impact(key, lst, pv, team_gp):
+    """points the team is worse by, plus who."""
+    tot, who = 0.0, []
+    for i in lst or []:
+        w = STATUS_W.get((i.get("s") or "").lower(), 0)
+        if not w:
+            continue
+        v = pv.get(i.get("p")) or {}
+        pts = 0.0
+        if key == "nba":
+            ppg, gp = v.get("avgPoints", 0) or 0, v.get("gamesPlayed", 0) or 0
+            share = min(1.0, gp / team_gp) if team_gp else 1.0
+            pts = max(0.0, ppg - 5) * 0.28 * share
+        elif key == "nfl" and i.get("pos") == "QB":
+            pts = 4.5 if (v.get("passingYards", 0) or 0) >= 800 else 0.5
+        pts *= w
+        if pts >= 0.3:
+            tot += pts; who.append(f"{i.get('p')} {i.get('s')} −{pts:.1f}")
+    return round(min(tot, 12.0), 1), who
+
+# ---------------------------------------------------------------- weather (football, outdoor)
+GEO = {}
+
+def weather_for(g):
+    if g.get("indoor") or not g.get("city"):
+        return None
+    try:
+        st = dt.datetime.fromisoformat(g["start"].replace("Z", "+00:00"))
+    except Exception:
+        return None
+    if (st - dt.datetime.now(UTC)).days > 6:
+        return None
+    k = f"{g['city']},{g.get('vstate') or ''}"
+    if k not in GEO:
+        try:
+            js = get_json(f"https://geocoding-api.open-meteo.com/v1/search?name={urllib.request.quote(g['city'])}&count=5&country_code=US", tries=2)
+            rs = js.get("results") or []
+            pick = next((r for r in rs if (g.get("vstate") or "").lower() in (r.get("admin1") or "").lower()), rs[0] if rs else None)
+            GEO[k] = [pick["latitude"], pick["longitude"]] if pick else None
+        except Exception:
+            GEO[k] = None
+    ll = GEO.get(k)
+    if not ll:
+        return None
+    js = get_json(f"https://api.open-meteo.com/v1/forecast?latitude={ll[0]}&longitude={ll[1]}&hourly=wind_speed_10m,wind_gusts_10m,precipitation,temperature_2m&wind_speed_unit=mph&temperature_unit=fahrenheit&forecast_days=7&timezone=UTC", tries=2)
+    hr = js.get("hourly") or {}
+    key = st.strftime("%Y-%m-%dT%H:00")
+    times = hr.get("time") or []
+    if key not in times:
+        return None
+    i = times.index(key)
+    pick = lambda n: (hr.get(n) or [None] * (i + 3))[i:i + 3]
+    wind = max(x for x in pick("wind_speed_10m") if x is not None)
+    rain = sum(x or 0 for x in pick("precipitation"))
+    temp = pick("temperature_2m")[0]
+    return dict(wind=round(wind), gust=round(max(x for x in pick("wind_gusts_10m") if x is not None)), rain=round(rain, 1), temp=round(temp) if temp is not None else None)
+
+# ---------------------------------------------------------------- rest / travel
+TZ = {"ME": -5, "NH": -5, "VT": -5, "MA": -5, "RI": -5, "CT": -5, "NY": -5, "NJ": -5, "PA": -5, "DE": -5, "MD": -5, "DC": -5,
+      "VA": -5, "WV": -5, "NC": -5, "SC": -5, "GA": -5, "FL": -5, "OH": -5, "MI": -5, "IN": -5, "KY": -5, "ON": -5, "QC": -5,
+      "TN": -6, "AL": -6, "MS": -6, "LA": -6, "AR": -6, "MO": -6, "IA": -6, "MN": -6, "WI": -6, "IL": -6, "TX": -6, "OK": -6,
+      "KS": -6, "NE": -6, "SD": -6, "ND": -6, "MB": -6, "CO": -7, "WY": -7, "MT": -7, "NM": -7, "UT": -7, "ID": -7, "AZ": -7,
+      "AB": -7, "CA": -8, "NV": -8, "OR": -8, "WA": -8, "BC": -8, "AK": -9, "HI": -10}
+
+def rest_travel(key, g, th, ta):
+    """home-margin adjustment (+ favours home) and notes."""
+    adj, notes = 0.0, []
+    gday = dt.datetime.fromisoformat(g["start"].replace("Z", "+00:00")).astimezone(ET).date()
+    def rest(t):
+        if not t or not t.get("last"):
+            return None
+        return (gday - dt.date.fromisoformat(t["last"])).days - 1
+    for side, t, team, sgn in (("home", th, g["home"], 1), ("away", ta, g["away"], -1)):
+        r = rest(t)
+        if r is None:
+            continue
+        nm = team.get("short") or team.get("name")
+        if key == "nba":
+            if r <= 0:
+                adj -= sgn * 1.5; notes.append(f"{nm} back-to-back −1.5")
+            if (t.get("g7") or 0) >= 4:
+                adj -= sgn * 0.7; notes.append(f"{nm} 4 games in 7 days −0.7")
+        elif key == "nfl":
+            if r >= 12:
+                adj += sgn * 1.0; notes.append(f"{nm} off a bye +1.0")
+            elif r <= 4:
+                adj -= sgn * 0.5; notes.append(f"{nm} short week −0.5")
+        elif key in ("cbb", "cfb") and r <= 0:
+            adj -= sgn * 1.0; notes.append(f"{nm} no rest −1.0")
+    # travel: away team's home time zone vs venue
+    if not g.get("neutral"):
+        hz, az = TZ.get(g.get("vstate") or ""), TZ.get(TEAMS.get(g["away"]["id"], ""))
+        if hz is not None and az is not None and abs(hz - az) >= 2:
+            pen = {"nba": 0.6, "nfl": 0.8, "cbb": 0.5, "cfb": 0.5}[key]
+            nm = g["away"].get("short")
+            adj += pen; notes.append(f"{nm} {abs(hz - az)} time zones −{pen}")
+            et_hour = dt.datetime.fromisoformat(g["start"].replace("Z", "+00:00")).astimezone(ET).hour
+            if key == "nfl" and az <= -7 and et_hour <= 13:
+                adj += 0.5; notes.append(f"{nm} west coast team, 1 PM ET body clock −0.5")
+    return round(adj, 1), notes
+
 # ---------------------------------------------------------------- Pinnacle
 def pinnacle(L):
     h = {"X-API-Key": PIN_KEY, "Referer": "https://www.pinnacle.com/", "Origin": "https://www.pinnacle.com"}
@@ -403,6 +530,14 @@ def action_network(key, days):
             base = dict(home=ht.get("full_name") or ht.get("display_name"), away=at.get("full_name") or at.get("display_name"),
                         start=g.get("start_time"), books=[])
             cons = ((g.get("markets") or {}).get("15") or {}).get("event") or {}
+            def cside(lst, nm):
+                for o in lst or []:
+                    if o.get("side") == nm:
+                        return o
+            ch, ca = cside(cons.get("spread"), "home"), cside(cons.get("spread"), "away")
+            co = cside(cons.get("total"), "over")
+            base["cons_sp"] = num(ch.get("value")) if ch else None
+            base["cons_tot"] = num(co.get("value")) if co else None
             pub = {}
             for mkt, sides in (("spread", ("home", "away")), ("total", ("over", "under")), ("moneyline", ("home", "away"))):
                 for o in cons.get(mkt) or []:
@@ -436,7 +571,7 @@ def action_network(key, days):
                     b.update(ml_h=num(mh.get("odds")), ml_a=num(ma.get("odds")))
                 if len(b) > 1:
                     base["books"].append(b)
-            if base["books"] or base.get("pub"):
+            if base["books"] or base.get("pub") or base.get("cons_sp") is not None:
                 out.append(base)
     return out
 
@@ -478,6 +613,56 @@ def bovada(key):
     return out
 
 # ---------------------------------------------------------------- results + ratings
+PV = {}
+TEAMS = {}  # team id -> home state (from venues), persisted in data/teams.json
+
+def note_home(g):
+    if not g.get("neutral") and g.get("vstate") and g["home"].get("id"):
+        TEAMS[g["home"]["id"]] = g["vstate"]
+
+def backfill_market(key, L, res, max_days=130):
+    """Fill closing spread/total for this season's finished games from Action Network's consensus line."""
+    done_days = set(res.get("mkt_days", []))
+    byday = {}
+    for rg in res["games"]:
+        if rg.get("sp") is None or rg.get("tot") is None:
+            byday.setdefault(rg["d"], []).append(rg)
+    todo = sorted(d for d in byday if d not in done_days)[:max_days]
+    filled = 0
+    for ds in todo:
+        d = dt.date.fromisoformat(ds)
+        try:
+            an = action_network(key, [d])
+        except Exception as e:
+            log(f"  backfill {ds} failed {str(e)[-60:]}")
+            continue
+        eg = espn_day(L, d)
+        for g in eg:
+            note_home(g)
+        mp = match_games(eg, an, "backfill") if an else {}
+        rid = {rg["id"]: rg for rg in byday[ds]}
+        for gid, (x, flipped) in mp.items():
+            rg = rid.get(gid)
+            if not rg:
+                continue
+            sp = x.get("cons_sp")
+            if sp is None and x.get("books"):
+                v = sorted(b["sp"] for b in x["books"] if b.get("sp") is not None)
+                sp = v[len(v) // 2] if v else None
+            tot = x.get("cons_tot")
+            if tot is None and x.get("books"):
+                v = sorted(b["tot"] for b in x["books"] if b.get("tot") is not None)
+                tot = v[len(v) // 2] if v else None
+            if sp is not None and rg.get("sp") is None:
+                rg["sp"] = -sp if flipped else sp; filled += 1
+            if tot is not None and rg.get("tot") is None:
+                rg["tot"] = tot
+        done_days.add(ds)
+    res["mkt_days"] = sorted(done_days)
+    if todo:
+        log(f"  market backfill: {len(todo)} days, {filled} closing lines")
+    return res
+
 def update_results(key, L, today):
     res = load(f"results/{key}.json", {"through": None, "games": []})
     start = dt.date.fromisoformat(L["start"])
@@ -485,6 +670,10 @@ def update_results(key, L, today):
         start = max(start, dt.date.fromisoformat(res["through"]) - dt.timedelta(days=1))
     end = today - dt.timedelta(days=1)
     if start > end:
+        try:
+            backfill_market(key, L, res); save(f"results/{key}.json", res)
+        except Exception as e:
+            log(f"  backfill failed {e}")
         return res
     for rg in res["games"]:
         c = CLOSES.get(rg["id"]) or {}
@@ -497,6 +686,7 @@ def update_results(key, L, today):
     n = 0
     while d <= end:
         for g in espn_day(L, d):
+            note_home(g)
             if g["completed"] and g["hs"] is not None and g["id"] in CLOSES and not CLOSES[g["id"]].get("final"):
                 CLOSES[g["id"]].update(hs=g["hs"], as_=g["as_"], final=True)
             if not g["completed"] or g["hs"] is None or g["as_"] is None or g["id"] in have:
@@ -513,6 +703,10 @@ def update_results(key, L, today):
             n += 1
         d += dt.timedelta(days=1)
     res["through"] = end.isoformat()
+    try:
+        backfill_market(key, L, res)
+    except Exception as e:
+        log(f"  backfill failed {e}")
     save(f"results/{key}.json", res)
     log(f"  results +{n} (total {len(res['games'])})")
     return res
@@ -594,7 +788,14 @@ def fit_ratings(key, L, res, today):
                 road += 1
             else:
                 break
-        out["teams"][t] = dict(pg=priced[t], r=round(R[t], 2), o=round(O[t], 2), d=round(D[t], 2), rk=rank[t], gp=len(lst),
+        ats_all = [x for x in lst if x[3] is not None]
+        sw = sum(1 for x in ats_all if x[1] + x[3] > 0); sl = sum(1 for x in ats_all if x[1] + x[3] < 0)
+        cov = round(sum(x[1] + x[3] for x in ats_all) / len(ats_all), 1) if ats_all else None
+        ou_all = [x for x in lst if x[5] is not None]
+        so = sum(1 for x in ou_all if x[6] > x[5]); su = sum(1 for x in ou_all if x[6] < x[5])
+        tdiff = round(sum(x[6] - x[5] for x in ou_all) / len(ou_all), 1) if ou_all else None
+        out["teams"][t] = dict(pg=priced[t], ats_s=f"{sw}-{sl}" if ats_all else None, cov=cov,
+                               ou_s=f"{so}-{su}" if ou_all else None, tdiff=tdiff, mk=round(M[t], 2), r=round(R[t], 2), o=round(O[t], 2), d=round(D[t], 2), rk=rank[t], gp=len(lst),
                                last=lst[-1][0] if lst else None,
                                form="".join("W" if x[1] > 0 else "L" for x in last5),
                                l5=round(sum(x[1] for x in last5) / len(last5), 1) if last5 else None,
@@ -730,6 +931,44 @@ def evaluate(key, L, g, rt, inj):
         tot_m = (rt["avg"] + th["o"] + ta["d"] + hh) + (rt["avg"] + ta["o"] + th["d"] - hh)
     model_ok = bool(th and ta and th.get("pg", 0) >= 5 and ta.get("pg", 0) >= 5)
     e["model_ok"] = model_ok
+    adjs = []
+    if mu_m is not None:
+        a, notes = rest_travel(key, g, th, ta)
+        mu_m += a; adjs += notes
+        ih, wh = injury_impact(key, (inj.get(hm["id"]) or inj.get(hm["name"]) or []), PV.get(key, {}), (th or {}).get("gp", 0))
+        ia, wa = injury_impact(key, (inj.get(aw["id"]) or inj.get(aw["name"]) or []), PV.get(key, {}), (ta or {}).get("gp", 0))
+        if ih or ia:
+            mu_m += ia - ih
+            adjs += [f"{hm['short']}: " + "; ".join(wh)] if wh else []
+            adjs += [f"{aw['short']}: " + "; ".join(wa)] if wa else []
+    wx = g.get("wx")
+    if tot_m is not None and wx and key in ("nfl", "cfb"):
+        cut = 0.0
+        if wx.get("wind", 0) > 12:
+            cut += min(6.0, (wx["wind"] - 12) * 0.3)
+        if wx.get("rain", 0) >= 2:
+            cut += 1.5
+        if cut:
+            tot_m -= cut; adjs.append(f"Weather: {wx['wind']} mph wind{', rain' if wx.get('rain', 0) >= 2 else ''} → total −{cut:.1f}")
+    # reverse line movement: most bets on one side, line moves the other way
+    rlm = None
+    pub = (g.get("pub") or {}).get("spread") or {}
+    h = g.get("hist") or []
+    k_ = "psp" if any(x.get("psp") is not None for x in h) else "bsp"
+    vals = [x.get(k_) for x in h if x.get(k_) is not None]
+    if pub.get("home") and pub.get("away") and len(vals) >= 2:
+        mv = vals[-1] - vals[0]  # + means home got more points (moved toward away)
+        heavy = "home" if (pub["home"].get("t") or 0) >= 60 else ("away" if (pub["away"].get("t") or 0) >= 60 else None)
+        if heavy == "home" and mv >= 0.5:
+            rlm = dict(side="away", t=pub["home"]["t"], mv=mv)
+        elif heavy == "away" and mv <= -0.5:
+            rlm = dict(side="home", t=pub["away"]["t"], mv=mv)
+    if rlm:
+        e["rlm"] = rlm
+        if mu_m is not None:
+            mu_m += 0.5 if rlm["side"] == "home" else -0.5
+            adjs.append(f"Reverse line move toward {(hm if rlm['side']=='home' else aw)['short']} +0.5")
+    e["adj"] = adjs
     e["model_sp"] = round(-mu_m, 1) if mu_m is not None else None
     e["model_tot"] = round(tot_m, 1) if tot_m is not None else None
     def med(v):
@@ -947,6 +1186,32 @@ def update_props():
         log("  props: " + ", ".join(f"{v['player']} {v['value']:g}" for v in props.values()))
 
 # ---------------------------------------------------------------- play tracking
+def play_signals(g, e, pk):
+    s = []
+    if e.get("model_ok") and pk.get("p_mod") is not None:
+        s.append("model agrees" if pk["p_mod"] >= 0.5 else "model disagrees")
+    r = e.get("rlm")
+    if r and pk["mk"] == "spread":
+        s.append("reverse move with" if r["side"] == pk["side"] else "reverse move against")
+    pub = (g.get("pub") or {}).get("spread") or {}
+    if pk["mk"] == "spread" and pub.get(pk["side"]):
+        x = pub[pk["side"]]
+        if (x.get("m") or 0) - (x.get("t") or 0) >= 15:
+            s.append("sharp money with")
+        if (x.get("t") or 0) >= 65:
+            s.append("public side")
+        elif (x.get("t") or 100) <= 35:
+            s.append("fade the public")
+    if e.get("src") == "pin":
+        s.append("vs Pinnacle")
+    elif e.get("src") == "cons":
+        s.append("vs book average")
+    if g.get("wx") and pk["mk"] == "total":
+        s.append("weather game")
+    if any("back-to-back" in a or "time zones" in a or "bye" in a for a in e.get("adj", [])):
+        s.append("rest/travel spot")
+    return s
+
 def track_plays(g, key, plays, ts):
     e = g.get("edge") or {}
     pid = g["id"]
@@ -957,7 +1222,8 @@ def track_plays(g, key, plays, ts):
         p = plays.get(pid) or dict(first=ts)
         p.update(lg=key, game=f"{g['away']['short']} @ {g['home']['short']}", start=g["start"], label=pk["label"],
                  mk=pk["mk"], side=pk["side"], line=pk["line"], price=pk["price"], listed=pk["listed"], book=pk["book"],
-                 ev=pk["ev"], stake=e["stake"], tier=e["tier"], src=e["src"], last=ts, status="open")
+                 ev=pk["ev"], stake=e["stake"], tier=e["tier"], src=e["src"], last=ts, status="open",
+                 sig=play_signals(g, e, pk))
         plays[pid] = p
     elif pid in plays and plays[pid].get("status") == "open":
         plays[pid]["status"] = "pulled"
@@ -1071,6 +1337,19 @@ def refresh_league(key, L, now, full, hist, closes, plays):
     log(f"  games {len(games)}")
     status = gather_books(key, L, games, days)
     inj = espn_injuries(L)
+    if key not in PV:
+        try:
+            PV[key] = player_values(key, L)
+            log(f"  player values: {len(PV[key])}")
+        except Exception as ex:
+            PV[key] = {}; log(f"  player values failed {str(ex)[-80:]}")
+    for g in games:
+        note_home(g)
+        if key in ("nfl", "cfb") and g["state"] == "pre":
+            try:
+                g["wx"] = weather_for(g)
+            except Exception as ex:
+                log(f"  weather failed {str(ex)[-60:]}")
     ts = now.strftime("%Y-%m-%dT%H:%MZ")
     for g in games:
         if g["state"] == "pre":
@@ -1138,6 +1417,8 @@ def main():
                 log(f"props failed {e}")
             return
     log(f"mode={mode} leagues={keys} at {et:%Y-%m-%d %H:%M} ET")
+    TEAMS.update(load("teams.json", {}))
+    GEO.update(load("geo.json", {}))
     hist = load("history.json", {})
     closes = load("closes.json", {})
     CLOSES.update(closes)
@@ -1167,6 +1448,8 @@ def main():
     save("history.json", hist)
     save("closes.json", closes)
     save("plays.json", plays)
+    save("teams.json", TEAMS)
+    save("geo.json", GEO)
     log("saved")
 
 if __name__ == "__main__":
