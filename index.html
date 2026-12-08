@@ -280,7 +280,8 @@ function allGames(){
 function vclass(g){ const e=g.edge||{}; if(e.verdict==="NO BET") return "NOBET"; if(e.tier==="STRONG") return "STRONG"; return e.verdict||"PASS"; }
 
 /* ---------- cooldown ---------- */
-function coolInfo(){
+function coolInfo(){ return null; }
+function coolInfoOld(){
   const bets=store.get().filter(b=>b.res==="L" && b.gradedAt);
   if(!bets.length) return null;
   const last=bets.sort((a,b)=>b.gradedAt-a.gradedAt)[0];
@@ -705,7 +706,6 @@ function viewHow(){
   <p>Every PLAY and LEAN the page calls gets tracked and graded on its own, at the stake shown — whether you bet it or not. That's how you'll know if it works.</p>
   <h3>My Bets</h3>
   <p>Saved on this phone. Bets grade themselves after the final. <b>CLV</b> = how much better your number was than the closing line. Beat the close over time and you're doing it right.</p>
-  <p>Log a loss and plays lock for 2 hours. No chasing.</p>
   <h3>Honest note</h3>
   <p>Nothing here guarantees a win. Pinnacle's lines are very hard to beat, so most days will show lots of PASS. That's the point.</p>
   </div>`;
