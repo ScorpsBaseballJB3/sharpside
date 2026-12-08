@@ -537,13 +537,32 @@ def pinnacle(L):
     mu = get_json(f"{PIN}/leagues/{L['pin']}/matchups", h)
     mk = get_json(f"{PIN}/leagues/{L['pin']}/markets/straight", h)
     games = {}
+    props = {}
     for m in mu:
+        sp_ = m.get("special") or {}
+        if m.get("type") == "special" and sp_.get("category") == "Player Props":
+            par = m.get("parentId") or (m.get("parent") or {}).get("id")
+            parts = {p.get("id"): (p.get("name") or "").lower() for p in m.get("participants", [])}
+            if par:
+                props.setdefault(par, {})[m["id"]] = dict(desc=sp_.get("description") or m.get("description"), parts=parts)
+            continue
         if m.get("type") != "matchup" or m.get("parent") or m.get("parentId"):
             continue
         parts = {p.get("alignment"): p.get("name") for p in m.get("participants", [])}
         if "home" not in parts or "away" not in parts:
             continue
-        games[m["id"]] = dict(book="Pinnacle", home=parts["home"], away=parts["away"], start=m.get("startTime"))
+        games[m["id"]] = dict(book="Pinnacle", home=parts["home"], away=parts["away"], start=m.get("startTime"), pid=m["id"])
+    propmk = {pid: pm for par in props.values() for pid, pm in par.items()}
+    for k in mk:
+        if k.get("matchupId") in propmk and k.get("period") == 0 and k.get("type") == "total":
+            pm = propmk[k["matchupId"]]
+            o = u = None
+            for pr in k.get("prices", []):
+                nm = pm["parts"].get(pr.get("participantId"), "")
+                if nm.startswith("over"): o = pr
+                elif nm.startswith("under"): u = pr
+            if o and u:
+                pm.update(line=o.get("points"), o=o.get("price"), u=u.get("price"))
     for k in mk:
         g = games.get(k.get("matchupId"))
         if not g or k.get("period") != 0 or k.get("isAlternate"):
@@ -556,6 +575,17 @@ def pinnacle(L):
             g["tot"] = pr["over"].get("points"); g["o"] = pr["over"].get("price"); g["u"] = pr["under"].get("price")
         elif t == "moneyline" and "home" in pr and "away" in pr:
             g["ml_h"] = pr["home"].get("price"); g["ml_a"] = pr["away"].get("price")
+    for gid, g in games.items():
+        lst = []
+        for pm in (props.get(gid) or {}).values():
+            if pm.get("line") is None:
+                continue
+            m = re.match(r"^(.*?)\s*\((.*)\)\s*$", pm.get("desc") or "")
+            player, stat = (m.group(1), m.group(2)) if m else (pm.get("desc"), "")
+            fo = devig(pm["o"], pm["u"])
+            lst.append(dict(p=player, s=stat, line=pm["line"], o=pm["o"], u=pm["u"], fo=round(fo, 3) if fo else None))
+        if lst:
+            g["props"] = sorted(lst, key=lambda x: (x["p"], x["s"]))
     return [g for g in games.values() if "sp" in g or "ml_h" in g or "tot" in g]
 
 # ---------------------------------------------------------------- Action Network (public scoreboard, many books)
@@ -683,6 +713,7 @@ def bovada(key):
 
 # ---------------------------------------------------------------- results + ratings
 PV = {}
+PREDLOG = {}
 TEAMS = {}  # team id -> home state (from venues), persisted in data/teams.json
 
 def note_home(g):
@@ -790,14 +821,18 @@ def update_results(key, L, today):
     log(f"  results +{n} (total {len(res['games'])})")
     return res
 
-def fit_ratings(key, L, res, today):
-    games = res["games"]
+TUNE = {}
+
+def fit_ratings(key, L, res, today, games=None, params=None, store=True):
+    games = res["games"] if games is None else games
+    P = params if params is not None else TUNE.get(key, {})
     teams = set()
     for g in games:
         teams.add(g["h"]); teams.add(g["a"])
     if not games:
         return None
-    hfa, cap, half = L["hfa"], L["cap"], L["half"]
+    hfa, cap, half = P.get("hfa", L["hfa"]), L["cap"], P.get("half", L["half"])
+    wmk = P.get("wmk", 0.7)
     W = []
     tot_pts = tot_w = 0
     for g in games:
@@ -845,7 +880,17 @@ def fit_ratings(key, L, res, today):
     for g in games:
         if g.get("sp") is not None:
             priced[g["h"]] += 1; priced[g["a"]] += 1
-    R = {t: (0.7 * M[t] + 0.3 * R[t]) if priced[t] >= 3 else R[t] for t in teams}
+    R = {t: (wmk * M[t] + (1 - wmk) * R[t]) if priced[t] >= 3 else R[t] for t in teams}
+    # team-specific home court from the market: how much more the market gives each team at home
+    hres = {t: [0.0, 0] for t in teams}
+    for g in games:
+        if g.get("sp") is None or g["n"]:
+            continue
+        hres[g["h"]][0] += (-g["sp"]) - (M[g["h"]] - M[g["a"]]); hres[g["h"]][1] += 1
+    kh = 10.0
+    HCA = {t: round((v[0] + kh * hfa) / (v[1] + kh), 2) for t, v in hres.items()}
+    if not store:
+        return dict(R=R, O=O, D=D, avg=avg, HCA=HCA, hfa=hfa)
     # team form
     by = {t: [] for t in teams}
     for g in sorted(games, key=lambda x: x["d"]):
@@ -873,7 +918,7 @@ def fit_ratings(key, L, res, today):
         ou_all = [x for x in lst if x[5] is not None]
         so = sum(1 for x in ou_all if x[6] > x[5]); su = sum(1 for x in ou_all if x[6] < x[5])
         tdiff = round(sum(x[6] - x[5] for x in ou_all) / len(ou_all), 1) if ou_all else None
-        out["teams"][t] = dict(pg=priced[t], ats_s=f"{sw}-{sl}" if ats_all else None, cov=cov,
+        out["teams"][t] = dict(hca=HCA.get(t), pg=priced[t], ats_s=f"{sw}-{sl}" if ats_all else None, cov=cov,
                                ou_s=f"{so}-{su}" if ou_all else None, tdiff=tdiff, mk=round(M[t], 2), r=round(R[t], 2), o=round(O[t], 2), d=round(D[t], 2), rk=rank[t], gp=len(lst),
                                last=lst[-1][0] if lst else None,
                                form="".join("W" if x[1] > 0 else "L" for x in last5),
@@ -882,7 +927,9 @@ def fit_ratings(key, L, res, today):
                                road=road,
                                g7=sum(1 for x in lst if (today - dt.date.fromisoformat(x[0])).days <= 7))
     out["count"] = len(teams)
-    save(f"ratings/{key}.json", out)
+    out["hfa"] = hfa
+    if store:
+        save(f"ratings/{key}.json", out)
     return out
 
 # ---------------------------------------------------------------- probability (push-aware, NFL key numbers)
@@ -993,6 +1040,64 @@ def reprice(p):
         return 100.0
     return p
 
+# ---------------------------------------------------------------- backtest + tuning
+def tune_league(key, L, res, today):
+    """Walk-forward test on the last ~2 weeks: fit on earlier games, predict later ones, keep the best settings.
+    Also sets the spread/total spread-of-outcomes (sigma) from how far results land from closing lines."""
+    games = sorted(res["games"], key=lambda g: g["d"])
+    if len(games) < 60:
+        return None
+    cut = (today - dt.timedelta(days=14)).isoformat()
+    train = [g for g in games if g["d"] < cut]; test = [g for g in games if g["d"] >= cut]
+    if len(train) < 40 or len(test) < 15:
+        n = int(len(games) * 0.8); train, test = games[:n], games[n:]
+    base = L["hfa"]
+    grid_h = sorted({round(base - 1, 1), base, round(base + 1, 1)})
+    grid_w = [0.5, 0.7, 0.85, 1.0]
+    grid_l = [L["half"]] if key in ("nfl", "cfb") else [20, 35, 60]
+    best = None
+    cday = dt.date.fromisoformat(test[0]["d"])
+    for hf in grid_h:
+        for wm in grid_w:
+            for hl in grid_l:
+                fit = fit_ratings(key, L, res, cday, games=train, params=dict(hfa=hf, wmk=wm, half=hl), store=False)
+                if not fit:
+                    continue
+                err = []; errL = []
+                for g in test:
+                    if g["h"] not in fit["R"] or g["a"] not in fit["R"]:
+                        continue
+                    pred = fit["R"][g["h"]] - fit["R"][g["a"]] + (0 if g["n"] else hf)
+                    err.append(abs((g["hs"] - g["as_"]) - pred))
+                if len(err) < 10:
+                    continue
+                mae = sum(err) / len(err)
+                if best is None or mae < best["mae"]:
+                    best = dict(hfa=hf, wmk=wm, half=hl, mae=round(mae, 2), n=len(err))
+    if not best:
+        return None
+    closeerr = [abs((g["hs"] - g["as_"]) + g["sp"]) for g in test if g.get("sp") is not None]
+    best["mae_close"] = round(sum(closeerr) / len(closeerr), 2) if closeerr else None
+    sp_res = [(g["hs"] - g["as_"]) + g["sp"] for g in games if g.get("sp") is not None]
+    tt_res = [(g["hs"] + g["as_"]) - g["tot"] for g in games if g.get("tot") is not None]
+    sd = lambda v: (sum(x * x for x in v) / len(v)) ** 0.5 if len(v) >= 30 else None
+    s1, s2 = sd(sp_res), sd(tt_res)
+    if s1:
+        best["sigma"] = round(min(L["sigma"] * 1.25, max(L["sigma"] * 0.8, s1)), 2)
+    if s2:
+        best["tsigma"] = round(min(L["tsigma"] * 1.25, max(L["tsigma"] * 0.8, s2)), 2)
+    best["date"] = today.isoformat()
+    log(f"  tuned: home {best['hfa']}, market weight {best['wmk']}, half-life {best['half']}d, "
+        f"model miss {best['mae']} vs closing line {best['mae_close']}, sigma {best.get('sigma')}/{best.get('tsigma')}")
+    return best
+
+def apply_tune():
+    for k, t in TUNE.items():
+        if k in LEAGUES:
+            for f in ("sigma", "tsigma"):
+                if t.get(f):
+                    LEAGUES[k][f] = t[f]
+
 # ---------------------------------------------------------------- edges
 def evaluate(key, L, g, rt, inj):
     hm, aw = g["home"], g["away"]
@@ -1004,9 +1109,11 @@ def evaluate(key, L, g, rt, inj):
     th = (rt or {}).get("teams", {}).get(hm["id"]); ta = (rt or {}).get("teams", {}).get(aw["id"])
     mu_m = tot_m = None
     if th and ta and th["gp"] >= 3 and ta["gp"] >= 3:
-        hfa = 0 if g["neutral"] else L["hfa"]
+        lhfa = (rt or {}).get("hfa", L["hfa"])
+        hfa = 0 if g["neutral"] else (th.get("hca") if th.get("hca") is not None else lhfa)
+        e["hca"] = None if g["neutral"] else round(hfa, 1)
         mu_m = th["r"] - ta["r"] + hfa
-        hh = 0 if g["neutral"] else L["hfa"] / 2
+        hh = 0 if g["neutral"] else hfa / 2
         tot_m = (rt["avg"] + th["o"] + ta["d"] + hh) + (rt["avg"] + ta["o"] + th["d"] - hh)
     model_ok = bool(th and ta and th.get("pg", 0) >= 5 and ta.get("pg", 0) >= 5)
     e["model_ok"] = model_ok
@@ -1197,6 +1304,34 @@ def evaluate(key, L, g, rt, inj):
         verdict, stake, tier = "NO BET", 0, None
         why.insert(0, flag)
     e.update(verdict=verdict, stake=stake, tier=tier, why=why, flag=flag)
+    # predicted closing line (home view): start from the sharpest current number, then lean on known movers
+    mk_sp = pin.get("sp") if pin and pin.get("sp") is not None else med([b.get("sp") for b in books if b.get("book") != "My Book"])
+    mk_tot = pin.get("tot") if pin and pin.get("tot") is not None else med([b.get("tot") for b in books if b.get("book") != "My Book"])
+    if mk_sp is not None:
+        pc = mk_sp
+        ps = (g.get("pub") or {}).get("spread") or {}
+        for side, sg in (("home", -1), ("away", 1)):
+            x = ps.get(side) or {}
+            gap = (x.get("m") or 0) - (x.get("t") or 0)
+            if gap >= 10:
+                pc += sg * min(1.0, gap / 40)
+        if model_ok and e.get("model_sp") is not None:
+            pc += 0.15 * (e["model_sp"] - mk_sp)
+        hv = [x.get("psp") for x in (g.get("hist") or []) if x.get("psp") is not None]
+        if len(hv) >= 2:
+            pc += 0.3 * (hv[-1] - hv[-2])
+        e["pred_sp"] = round(pc * 2) / 2
+    if mk_tot is not None:
+        pt = mk_tot
+        pt_ = (g.get("pub") or {}).get("total") or {}
+        for side, sg in (("over", 1), ("under", -1)):
+            x = pt_.get(side) or {}
+            gap = (x.get("m") or 0) - (x.get("t") or 0)
+            if gap >= 10:
+                pt += sg * min(1.5, gap / 30)
+        if model_ok and e.get("model_tot") is not None:
+            pt += 0.15 * (e["model_tot"] - mk_tot)
+        e["pred_tot"] = round(pt * 2) / 2
     r3 = lambda v: None if v is None else round(v, 3)
     if pick and pin and verdict in ("PLAY", "LEAN"):
         h = g.get("hist") or []
@@ -1280,6 +1415,20 @@ def update_props():
         log("  props: " + ", ".join(f"{v['player']} {v['value']:g}" for v in props.values()))
 
 # ---------------------------------------------------------------- play tracking
+def log_pred(g, predlog, closes):
+    e = g.get("edge") or {}
+    if g["state"] == "pre" and (e.get("pred_sp") is not None or e.get("pred_tot") is not None):
+        o = g.get("odds") or {}; p = g.get("pin") or {}
+        predlog[g["id"]] = dict(start=g["start"], psp=e.get("pred_sp"), ptot=e.get("pred_tot"),
+                                nsp=p.get("sp") if p.get("sp") is not None else o.get("sp"),
+                                ntot=p.get("tot") if p.get("tot") is not None else o.get("tot"))
+    c = closes.get(g["id"])
+    if c and g["id"] in predlog and "csp" not in predlog[g["id"]]:
+        csp = c.get("psp") if c.get("psp") is not None else c.get("bsp")
+        ctot = c.get("ptot") if c.get("ptot") is not None else c.get("btot")
+        if csp is not None or ctot is not None:
+            predlog[g["id"]].update(csp=csp, ctot=ctot)
+
 def play_signals(g, e, pk):
     s = []
     if e.get("model_ok") and pk.get("p_mod") is not None:
@@ -1390,6 +1539,8 @@ def gather_books(key, L, games, days):
             if g["id"] in mp:
                 x, flipped = mp[g["id"]]
                 g["pin"] = flip_line(x) if flipped else {k: x.get(k) for k in ("book", "sp", "sp_h", "sp_a", "tot", "o", "u", "ml_h", "ml_a")}
+                if x.get("props"):
+                    g["props"] = x["props"]
         status["Pinnacle"] = len(mp)
         log(f"  pinnacle: {len(pg)} games, matched {len(mp)}")
     except Exception as ex:
@@ -1416,6 +1567,13 @@ def refresh_league(key, L, now, full, hist, closes, plays):
     today = now.astimezone(ET).date()
     if full:
         res = update_results(key, L, today)
+        if (TUNE.get(key) or {}).get("date") != today.isoformat():
+            try:
+                t = tune_league(key, L, res, today)
+                if t:
+                    TUNE[key] = t; apply_tune()
+            except Exception as ex:
+                log(f"  tuning failed {ex}")
         rt = fit_ratings(key, L, res, today)
     else:
         rt = load(f"ratings/{key}.json", None)
@@ -1461,6 +1619,7 @@ def refresh_league(key, L, now, full, hist, closes, plays):
         g["hist"] = hist.get(g["id"], [])
         evaluate(key, L, g, rt, inj)
         track_plays(g, key, plays, ts)
+        log_pred(g, PREDLOG, closes)
         if g["state"] in ("in", "post"):
             c = closes.setdefault(g["id"], dict(lg=key, start=g["start"], home=g["home"]["short"], away=g["away"]["short"]))
             if "bsp" not in c and g["hist"]:
@@ -1512,6 +1671,8 @@ def main():
             return
     log(f"mode={mode} leagues={keys} at {et:%Y-%m-%d %H:%M} ET")
     TEAMS.update(load("teams.json", {}))
+    TUNE.update(load("tune.json", {})); apply_tune()
+    PREDLOG.update(load("predlog.json", {}))
     GEO.update(load("geo.json", {}))
     hist = load("history.json", {})
     closes = load("closes.json", {})
@@ -1543,6 +1704,9 @@ def main():
     save("closes.json", closes)
     save("plays.json", plays)
     save("teams.json", TEAMS)
+    save("tune.json", TUNE)
+    cut2 = (now - dt.timedelta(days=60)).isoformat()[:10]
+    save("predlog.json", {k: v for k, v in PREDLOG.items() if (v.get("start") or "") >= cut2})
     save("geo.json", GEO)
     log("saved")
 
