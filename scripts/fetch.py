@@ -351,28 +351,83 @@ def flip_line(b):
                 tot=b.get("tot"), o=b.get("o"), u=b.get("u"), ml_h=b.get("ml_a"), ml_a=b.get("ml_h"))
 
 # ---------------------------------------------------------------- player values for injuries
-def player_values(key, L):
-    """name -> dict(ppg, mpg, gp, team) for NBA; name -> passing yards for NFL QBs."""
-    out = {}
-    if key not in ("nba", "nfl"):
-        return out
-    sport = L["path"]
-    sort = "offensive.avgPoints%3Adesc" if key == "nba" else "passing.passingYards%3Adesc"
+def _byathlete(sport, sort, limit):
     url = (f"https://site.web.api.espn.com/apis/common/v3/sports/{sport}/statistics/byathlete?region=us&lang=en"
-           f"&contentorigin=espn&isqualified=false&page=1&limit={600 if key == 'nba' else 80}&sort={sort}")
+           f"&contentorigin=espn&isqualified=false&page=1&limit={limit}&sort={sort}")
     js = get_json(url, tries=2)
     names = {c.get("name"): c.get("names") or [] for c in js.get("categories", [])}
+    out = {}
     for a in js.get("athletes", []):
-        vals = {}
+        ath = a.get("athlete") or {}
+        vals = {"_team": str(ath.get("teamId") or ""), "_pos": ((ath.get("position") or {}).get("abbreviation") or "")}
         for c in a.get("categories", []):
             for k, v in zip(names.get(c.get("name"), []), c.get("values", [])):
+                vals[f"{c.get('name')}.{k}"] = v
                 vals.setdefault(k, v)
-        nm = (a.get("athlete") or {}).get("displayName")
-        if nm:
-            out[nm] = vals
+        if ath.get("displayName"):
+            out[ath["displayName"]] = vals
+    return out
+
+def player_values(key, L):
+    """name -> {'val': points of margin the player is worth, 'why': short reason}."""
+    out = {}
+    if key == "nba":
+        raw = _byathlete(L["path"], "offensive.avgPoints%3Adesc", 600)
+        for nm, v in raw.items():
+            g = lambda k: v.get(k) or 0.0
+            pts, fgm, fga = g("avgPoints"), g("avgFieldGoalsMade"), g("avgFieldGoalsAttempted")
+            ftm, fta = g("avgFreeThrowsMade"), g("avgFreeThrowsAttempted")
+            gmsc = (pts + 0.4 * fgm - 0.7 * fga - 0.4 * (fta - ftm) + 0.45 * g("avgRebounds") + g("avgSteals")
+                    + 0.7 * g("avgAssists") + 0.7 * g("avgBlocks") - 0.4 * g("avgFouls") - g("avgTurnovers"))
+            box = max(0.0, gmsc - 4) * 0.42
+            mins = max(0.0, g("avgMinutes") - 15) * 0.2
+            out[nm] = dict(val=round(0.6 * box + 0.4 * mins, 2), gp=g("gamesPlayed"), team=v["_team"],
+                           why=f"game score {gmsc:.1f}, {g('avgMinutes'):.0f} min")
+        return out
+    if key == "nfl":
+        raw = {}
+        for sort in ("passing.passingYards", "receiving.receivingYards", "rushing.rushingYards",
+                     "defensive.sacks", "defensive.passesDefended", "defensive.totalTackles"):
+            try:
+                for nm, v in _byathlete(L["path"], sort + "%3Adesc", 250).items():
+                    raw.setdefault(nm, {}).update(v)
+            except Exception as e:
+                log(f"  nfl stats {sort} failed {str(e)[-60:]}")
+        team = {}
+        for nm, v in raw.items():
+            t = team.setdefault(v.get("_team"), dict(rec=0.0, rush=0.0, qb=None, qby=-1))
+            t["rec"] += v.get("receiving.receivingYards", 0) or 0
+            t["rush"] += v.get("rushing.rushingYards", 0) or 0
+            py = v.get("passing.passingYards", 0) or 0
+            if v.get("_pos") == "QB" and py > t["qby"]:
+                t["qb"], t["qby"] = nm, py
+        for nm, v in raw.items():
+            t = team.get(v.get("_team")) or {}
+            pos = v.get("_pos")
+            val, why = 0.0, ""
+            if pos == "QB":
+                if t.get("qb") == nm:
+                    q = v.get("passing.adjQBR") or v.get("passing.QBR") or 50
+                    val = max(2.5, min(7.0, 4.0 + (q - 50) * 0.06)); why = f"starting QB, QBR {q:.0f}"
+                else:
+                    val, why = 0.3, "backup QB"
+            elif pos in ("WR", "TE"):
+                sh = (v.get("receiving.receivingYards", 0) or 0) / t["rec"] if t.get("rec") else 0
+                val = min(1.5, 0.3 + 3.0 * sh); why = f"{sh*100:.0f}% of team receiving yds"
+            elif pos in ("RB", "FB"):
+                sh = (v.get("rushing.rushingYards", 0) or 0) / t["rush"] if t.get("rush") else 0
+                val = min(0.8, 0.2 + 1.0 * sh); why = f"{sh*100:.0f}% of team rushing yds"
+            else:
+                sk, pd = v.get("defensive.sacks", 0) or 0, v.get("defensive.passesDefended", 0) or 0
+                tk = v.get("defensive.totalTackles", 0) or 0
+                val = min(1.2, 0.2 + 0.08 * sk + 0.04 * pd + 0.004 * tk)
+                why = f"{sk:g} sacks, {pd:g} PD, {tk:g} tackles"
+            out[nm] = dict(val=round(val, 2), gp=v.get("general.gamesPlayed") or v.get("gamesPlayed") or 0, team=v.get("_team"), why=why)
+        return out
     return out
 
 STATUS_W = {"out": 1.0, "doubtful": 0.8, "questionable": 0.4, "day-to-day": 0.3}
+NFL_POS_DEFAULT = {"OT": 0.35, "T": 0.35, "G": 0.25, "C": 0.3, "OL": 0.3, "K": 0.4, "PK": 0.4, "P": 0.1, "LS": 0.1}
 
 def injury_impact(key, lst, pv, team_gp):
     """points the team is worse by, plus who."""
@@ -381,18 +436,19 @@ def injury_impact(key, lst, pv, team_gp):
         w = STATUS_W.get((i.get("s") or "").lower(), 0)
         if not w:
             continue
-        v = pv.get(i.get("p")) or {}
-        pts = 0.0
-        if key == "nba":
-            ppg, gp = v.get("avgPoints", 0) or 0, v.get("gamesPlayed", 0) or 0
-            share = min(1.0, gp / team_gp) if team_gp else 1.0
-            pts = max(0.0, ppg - 5) * 0.28 * share
-        elif key == "nfl" and i.get("pos") == "QB":
-            pts = 4.5 if (v.get("passingYards", 0) or 0) >= 800 else 0.5
+        v = pv.get(i.get("p"))
+        if v:
+            pts = v["val"]
+            if key == "nba" and team_gp:
+                pts *= min(1.0, (v.get("gp") or 0) / team_gp)
+        elif key == "nfl":
+            pts = NFL_POS_DEFAULT.get(i.get("pos") or "", 0.15)
+        else:
+            pts = 0.0
         pts *= w
         if pts >= 0.3:
             tot += pts; who.append(f"{i.get('p')} {i.get('s')} −{pts:.1f}")
-    return round(min(tot, 12.0), 1), who
+    return round(min(tot, 14.0), 1), who
 
 # ---------------------------------------------------------------- weather (football, outdoor)
 GEO = {}
