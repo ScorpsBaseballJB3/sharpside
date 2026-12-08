@@ -1,0 +1,10 @@
+https://www.sportsbookri.com/ ERR HTTP Error 403: Forbidden
+https://sportsbookri.com/ ERR HTTP Error 403: Forbidden
+https://ri.ballybet.com/sports ERR <urlopen error [Errno -5] No address associated with hostname>
+https://www.ballybet.com/ -> 200 https://www.ballybet.com/ len=129249
+   https://assets.ballys.com/asset/eea60ccb-189b-4add-9d0d-40c704706c16/ballybet-banner-why-bally-bet-sportsbook-1.webp
+   https://assets.ballys.com/transform/eea60ccb-189b-4add-9d0d-40c704706c16/ballybet-banner-why-bally-bet-sportsbook-1
+   https://seo-api.eks00.prod.na03.aws.ballys.tech/api/rest
+   https://seo-api.eks00.prod.na03.aws.ballys.tech/na/graphql
+   https://www.facebook.com/BallyBetSportsbook/
+AN books matching RI/Bally: 3324 Bally Bet VA ['VA']; 3848 Bally Bet TN ['TN']; 3320 Bally Bet CO ['CO']; 2194 PrizePicks ['AK', 'AL', 'AR', 'AZ', 'CA', 'CO', 'DC', 'FL', 'GA', 'IL', 'KS', 'KY', 'MA', 'MI', 'MN', 'NE', 'NM', 'NC', 'ND', 'NY', 'OK', 'OR', 'RI', 'SC', 'SD', 'TX', 'UT', 'VT', 'VA', 'WI', 'WY']; 2426 Sportsbook RI ['RI']; 3321 Bally Bet IA ['IA']; 2292 Fliff ['AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'ND', 'NC', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WV', 'WI', 'WY', 'DC']; 5203 Polymarket US ['AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'ND', 'NC', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WV', 'WI', 'WY', 'DC', 'WA']; 1905 Bally Bet KS ['KS']; 1904 Bally Bet AZ ['AZ']
