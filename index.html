@@ -174,6 +174,9 @@ input,select,textarea{font-size:16px!important}
 [data-open],[data-prow],[data-day],[data-more],[data-log],[data-t],[data-lg],[data-bday]{cursor:pointer;-webkit-tap-highlight-color:rgba(52,232,158,.15)}
 .gtop *,.pickline *,.prow *{cursor:pointer}
 .whyhint{font-size:11px;font-weight:800;color:var(--play);margin-top:6px;letter-spacing:.3px}
+html,body{touch-action:manipulation}
+.gtop:active,.prow:active,.pickline:active{opacity:.75;transform:scale(.995)}
+.gtop,.prow,.pickline{transition:opacity .08s,transform .08s;user-select:none;-webkit-user-select:none}
 .fade{animation:fd .35s ease}
 @keyframes fd{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 </style>
@@ -511,14 +514,29 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v14";
+const VERSION="v15";
+function redrawGame(id){
+  const g=allGames().find(x=>x.id===id); if(!g) return false;
+  const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
+  if(!el) return false;
+  const html=(tab==="plays"&&g.state==="pre"&&["PLAY","LEAN"].includes(g.edge?.verdict))?playRow(g):card(g);
+  const t=document.createElement("div"); t.innerHTML=html.trim(); el.replaceWith(t.firstElementChild);
+  return true;
+}
+function toggleGame(id){
+  const prev=openId; openId=openId===id?null:id; moreId=null;
+  let ok=true;
+  if(prev&&prev!==id) ok=redrawGame(prev)&&ok;
+  ok=redrawGame(id)&&ok;
+  if(!ok) render();
+}
 function tapOpen(ev,id){
-  if(ev.target.closest("[data-log]")) return;
-  ev.stopPropagation(); openId=openId===id?null:id; moreId=null; render();
+  if(ev.target.closest("[data-log]")||ev.target.closest("[data-more]")) return;
+  ev.stopPropagation(); toggleGame(id);
 }
 function tapRow(ev,id){
   if(ev.target.closest("[data-log]")) return;
-  ev.stopPropagation(); openId=openId===id?null:id; moreId=null; render();
+  ev.stopPropagation(); toggleGame(id);
 }
 function playRow(g){
   if(openId===g.id) return card(g);
@@ -902,7 +920,7 @@ document.addEventListener("click",e=>{
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
   const lgb=e.target.closest("[data-log]"); if(lgb){openSheet(allGames().find(g=>g.id===lgb.dataset.log));return}
   const nr=e.target.closest("[data-open-near]"); if(nr){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
-  const mo=e.target.closest("[data-more]"); if(mo){moreId=moreId===mo.dataset.more?null:mo.dataset.more;render();return}
+  const mo=e.target.closest("[data-more]"); if(mo){const id=mo.dataset.more;moreId=moreId===id?null:id;if(!redrawGame(id))render();return}
   const bd=e.target.closest("[data-bday]"); if(bd){boardDay=bd.dataset.bday;render();return}
   if(e.target.closest("#help")){openHelp();return}
   if(e.target.closest("#recTog")){showRec=!showRec;render();return}
