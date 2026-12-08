@@ -398,7 +398,7 @@ def action_network(key, days):
         if d == days[0]:
             gs = js.get("games", []) if isinstance(js, dict) else []
             log(f"    AN shape: top={list(js)[:6] if isinstance(js, dict) else type(js).__name__} games={len(gs)}"
-                + (f" g0keys={sorted(gs[0])[:30]} odds0={json.dumps((gs[0].get('odds') or [{}])[0])[:400]} team0={json.dumps((gs[0].get('teams') or [{}])[0])[:200]}" if gs else ""))
+                + (f" g0keys={sorted(gs[0])[:30]} mk={json.dumps(gs[0].get('markets'))[:900]} team0={json.dumps((gs[0].get('teams') or [{}])[0])[:200]}" if gs else ""))
         for g in js.get("games", []):
             teams = {t.get("id"): t for t in g.get("teams", [])}
             ht, at = teams.get(g.get("home_team_id")), teams.get(g.get("away_team_id"))
