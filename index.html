@@ -488,10 +488,12 @@ function viewPlays(){
 function viewBoard(){
   const today=dayKey(new Date().toISOString());
   let gs=filtered().sort((a,b)=>(a.state==="in")-(b.state==="in")||a.start.localeCompare(b.start));
+  const tmr=dayKey(new Date(Date.now()+864e5).toISOString());
   if(boardDay==="today") gs=gs.filter(g=>dayKey(g.start)===today||g.state==="in");
+  if(boardDay==="tomorrow") gs=gs.filter(g=>dayKey(g.start)===tmr);
   if(playsOnly) gs=gs.filter(g=>["PLAY","LEAN"].includes(g.edge?.verdict));
   if(q){const s=q.toLowerCase(); gs=gs.filter(g=>[g.home.name,g.away.name,g.home.abbr,g.away.abbr].join(" ").toLowerCase().includes(s))}
-  let h=`<div class="chips" style="margin:0 0 10px">${[["today","Today"],["all","Upcoming"]].map(([k,t])=>`<button class="chip ${boardDay===k?"on":""}" data-bday="${k}">${t}</button>`).join("")}</div>
+  let h=`<div class="chips" style="margin:0 0 10px">${[["today","Today"],["tomorrow","Tomorrow"],["all","All upcoming"]].map(([k,t])=>`<button class="chip ${boardDay===k?"on":""}" data-bday="${k}">${t}</button>`).join("")}</div>
    <input class="search" id="q" placeholder="Search a team…" value="${esc(q)}">
    <div class="tog"><span>Show plays only</span><div class="sw ${playsOnly?"on":""}" id="po"></div></div>`;
   if(!gs.length) return h+`<div class="empty"><b>📭</b>No games match.</div>`;
