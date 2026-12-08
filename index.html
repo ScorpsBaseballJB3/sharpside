@@ -190,7 +190,8 @@ html,body{touch-action:manipulation}
 .vline{font-size:13.5px;line-height:1.45;padding:9px 11px;border-radius:10px;background:var(--card);border:1px solid var(--line);margin-bottom:10px}
 .vline.good{border-color:#34e89e66}.vline.bad{border-color:#ff5c7a77;color:#ffb3c1}
 .fact{font-size:12.5px;line-height:1.45;margin:4px 0}
-.tbadge{display:inline-block;font-size:11px;font-weight:800;border-radius:7px;padding:3px 7px;margin-top:5px}
+.twhy{display:none;font-size:12.5px;line-height:1.45;color:var(--tx);background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-top:6px}
+.tbadge{cursor:pointer;display:inline-block;font-size:11px;font-weight:800;border-radius:7px;padding:3px 7px;margin-top:5px}
 .tbadge.now{background:#ffc83d22;color:var(--strong);border:1px solid #ffc83d66}
 .tbadge.wait{background:#5fb3ff1f;color:var(--lean);border:1px solid #5fb3ff55}
 .kchip.key{border-color:#ffc83d77;color:var(--strong)}
@@ -411,21 +412,25 @@ function adjParts(e){
   }
   return {inj,other};
 }
-/* bet now / wait */
+/* bet now / wait — tap the tag for the reason */
 function timing(g){
   const e=g.edge||{}, pk=e.pick; if(!pk||g.state!=="pre"||!["PLAY","LEAN"].includes(e.verdict)) return "";
-  if(e.stale) return `<span class="tbadge now">⚡ Stale line — bet now</span>`;
+  const tag=(cls,label,why)=>`<span class="tbadge ${cls}" onclick="event.stopPropagation();const n=this.nextElementSibling;n.style.display=n.style.display==='block'?'none':'block'">${label} <span style="opacity:.7">ⓘ</span></span><div class="twhy">${why}</div>`;
+  const ab=esc(g.home.abbr||"");
+  if(e.stale){ const st=e.stale; return tag("now","⚡ Stale line — bet now",
+     `Pinnacle (the sharpest book) moved this from <b>${sp(st.was)}</b> to <b>${sp(st.now)}</b>, but ${esc(pk.book||"this book")} still has <b>${esc(pk.label)}</b>. Books usually catch up within minutes — this number won't last.`); }
   const h=g.hist||[];
-  let moveAgainst=false;
+  let first=null,last=null;
   if(pk.mk==="spread"){ const k=h.some(x=>x.psp!=null)?"psp":"bsp"; const v=h.map(x=>x[k]).filter(x=>x!=null); const sg=pk.side==="home"?1:-1;
-    if(v.length>=2&&(v[v.length-1]-v[0])*sg<0) moveAgainst=true; }
+    if(v.length>=2&&(v[v.length-1]-v[0])*sg<0){first=sp(v[0]*sg);last=sp(v[v.length-1]*sg);} }
   if(pk.mk==="total"){ const k=h.some(x=>x.ptot!=null)?"ptot":"btot"; const v=h.map(x=>x[k]).filter(x=>x!=null); const sg=pk.side==="under"?1:-1;
-    if(v.length>=2&&(v[v.length-1]-v[0])*sg<0) moveAgainst=true; }
+    if(v.length>=2&&(v[v.length-1]-v[0])*sg<0){first=v[0];last=v[v.length-1];} }
   const pub=(g.pub||{})[pk.mk==="total"?"total":"spread"]||{};
   const mine=(pub[pk.side]||{}).t, other=pk.mk==="total"?(pub[pk.side==="over"?"under":"over"]||{}).t:(pub[pk.side==="home"?"away":"home"]||{}).t;
   const hrs=(new Date(g.start)-Date.now())/36e5;
-  if(moveAgainst||(mine||0)>=60) return `<span class="tbadge now">⏱️ Bet now</span>`;
-  if((other||0)>=65&&hrs>3) return `<span class="tbadge wait">⏳ Wait — public may push it your way</span>`;
+  if(first!=null) return tag("now","⏱️ Bet now",`The line has moved <b>against your side</b>: ${first} → ${last} for your bet. It's trending worse — the edge can disappear if it keeps going.`);
+  if((mine||0)>=60) return tag("now","⏱️ Bet now",`<b>${mine}%</b> of bets are on your side. Books move lines toward where the public bets, so your number will likely get worse before game time.`);
+  if((other||0)>=65&&hrs>3) return tag("wait","⏳ Wait",`<b>${other}%</b> of bets are on the other side and the game is <b>${Math.round(hrs)} hours</b> away. Books often shade the line toward the public, which would give you a better number. Check back about an hour before ${pk.mk==="total"?"tip/kickoff":"the game"} — if the edge is gone, it'll drop off Plays.`);
   return "";
 }
 /* NFL key numbers: better side of 3 or 7 at another book */
@@ -635,7 +640,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v17";
+const VERSION="v18";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
