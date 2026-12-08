@@ -750,8 +750,14 @@ def evaluate(key, L, g, rt, inj):
             src = "cons"
         else:
             mu_f = tot_f = ml_f = None
+    # "My Book": Coach's own book. We can't see its board, so use the typical market line; every -110 there pays +100.
+    if EVEN_MONEY and books:
+        msp, mtot = med([b.get("sp") for b in books]), med([b.get("tot") for b in books])
+        if msp is not None or mtot is not None:
+            books = books + [dict(book="My Book", sp=msp, sp_h=-110 if msp is not None else None, sp_a=-110 if msp is not None else None,
+                                  tot=mtot, o=-110 if mtot is not None else None, u=-110 if mtot is not None else None)]
     e["src"] = src or ("book" if books else None)
-    e["nbooks"] = len(books)
+    e["nbooks"] = len([b for b in books if b.get("book") != "My Book"])
     if mu_f is not None:
         e["fair_sp"] = round(-mu_f, 1)
     if tot_f is not None:
@@ -764,7 +770,7 @@ def evaluate(key, L, g, rt, inj):
         if price is None:
             return
         price = float(price)
-        rp = reprice(price)
+        rp = reprice(price) if book == "My Book" else price
         c = dict(mk=mk, side=side, label=label, line=line, price=rp, listed=price, book=book,
                  p_fair=None if pw_f is None else pw_f / max(1e-9, 1 - pp_f),
                  ev_fair=None if pw_f is None else ev_of(pw_f, pp_f, rp),
