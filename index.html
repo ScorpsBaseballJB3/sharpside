@@ -142,6 +142,12 @@ nav.tabs button.on{color:var(--play)}
 .howto p{line-height:1.55;font-size:14px;color:#cfd5f5}
 .howto h3{margin:20px 0 6px;font-size:16px}
 .legendrow{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:13.5px}
+.prow{display:grid;grid-template-columns:1fr auto;grid-template-rows:auto auto;column-gap:10px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--play);border-radius:14px;padding:11px 14px;margin-bottom:8px;cursor:pointer}
+.prow.v-STRONG{border-left-color:var(--strong)}.prow.v-LEAN{border-left-color:var(--lean)}.prow.v-PASS{border-left-color:var(--pass)}
+.prow .pl1{font-size:16px}.prow .pl1 .mono{color:var(--mut);font-size:13px}
+.prow .pl2{grid-column:1;font-size:12px;color:var(--mut);margin-top:3px}
+.prow .pst{grid-column:2;grid-row:1/3;align-self:center;font-weight:800;font-size:18px}
+.hbtn{margin-left:10px;width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--bg2);color:var(--mut);font-weight:800;font-size:15px;cursor:pointer;flex:none}
 .fade{animation:fd .35s ease}
 @keyframes fd{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 </style>
@@ -152,6 +158,7 @@ nav.tabs button.on{color:var(--play)}
     <div class="logo"><svg width="20" height="20" viewBox="0 0 64 64"><path d="M8 48 L28 24 L38 36 L56 14" stroke="#34e89e" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <h1>Sharp<span>Side</span></h1>
     <div class="upd" id="upd">Loading…</div>
+    <button class="hbtn" id="help" aria-label="Guide">?</button>
   </div>
   <div class="chips" id="lgchips"></div>
 </header>
@@ -160,9 +167,7 @@ nav.tabs button.on{color:var(--play)}
 <nav class="tabs" id="tabs">
   <button data-t="plays" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>Plays</button>
   <button data-t="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 4v16"/></svg>Board</button>
-  <button data-t="record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Record</button>
   <button data-t="bets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>My Bets</button>
-  <button data-t="how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/></svg>Guide</button>
 </nav>
 
 <div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
@@ -170,6 +175,7 @@ nav.tabs button.on{color:var(--play)}
 <script>
 const LG = {nfl:"NFL",cfb:"CFB",nba:"NBA",cbb:"CBB"};
 const COOL_MIN = 120;
+let moreId=null, boardDay="today", showRec=false;
 let DATA=null, CLOSES={}, PLAYS={}, recLg="all", tab="plays", lg="all", day="all", q="", playsOnly=false, openId=null;
 
 const store = {
@@ -275,6 +281,18 @@ function moveTxt(g){
   return spPart+" · "+tPart;
 }
 
+/* ---------- injuries (essentials view) ---------- */
+function injList(g){
+  const one=(t,lst)=>{
+    const imp=(lst||[]).filter(i=>/out|doubt|quest/i.test(i.s)).slice(0,6);
+    if(!imp.length) return "";
+    return `<div class="inj"><b>${esc(t.short||t.name)}:</b> ${imp.map(i=>`<span class="st ${/out|doubt/i.test(i.s)?"st-out":"st-q"}">${esc(i.s)}</span>${esc(i.p)}${i.pos?` <span style="color:var(--mut)">${esc(i.pos)}</span>`:""}`).join(" &nbsp;")}</div>`;
+  };
+  const h=one(g.away,(g.inj||{}).away)+one(g.home,(g.inj||{}).home);
+  if(h) return h;
+  return `<div class="inj" style="color:var(--mut)">${(g.lg==="cfb"||g.lg==="cbb")?"No college injury feed — check news before betting.":"No one listed out or questionable."}</div>`;
+}
+
 /* ---------- team column ---------- */
 function teamCol(t,s,inj,g,side){
   const logo=t.logo?`<img src="${esc(t.logo)}" alt="">`:"";
@@ -341,18 +359,22 @@ function card(g){
      ${coolNote}
      ${e.flag?`<div class="warn" style="margin:0 0 12px">⛔ ${esc(e.flag)}</div>`:""}
      <ul class="why">${(e.why||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
-     <div class="grid3">
-       <div class="box"><small>Fair spread</small><b class="mono">${e.fair_sp!=null?sp(e.fair_sp):"–"}</b><em>${e.src==="pin"?"Pinnacle no-vig":e.src==="cons"?"book average":"—"}</em></div>
-       <div class="box"><small>Books</small><b class="mono">${(g.books||[]).length+(g.pin?1:0)}</b><em>${g.pin?"incl. Pinnacle":"no Pinnacle"}</em></div>
-       ${wx||`<div class="box"><small>Venue</small><b style="font-size:12px">${esc(g.venue||"–")}</b></div>`}
-     </div>
      <div class="subh">Line movement</div>${spark(g)}
-     <div class="subh">Every book side by side</div>${cmp}
-     <div class="subh">Best price on every bet</div><table class="cmp">${cands||"<tr><td>No prices yet</td></tr>"}</table>
-     <div class="subh">Matchup</div>
-     <div class="tcols">${teamCol(g.away,(g.teamstats||{}).away,(g.inj||{}).away,g,"away")}${teamCol(g.home,(g.teamstats||{}).home,(g.inj||{}).home,g,"home")}</div>
-     ${g.note?`<div class="meta" style="margin-top:10px">${esc(g.note)}</div>`:""}
+     <div class="subh">Injuries</div>${injList(g)}
      ${g.state==="pre"?`<button class="btn go" data-log="${g.id}" ${e.flag?"disabled":""}>${e.flag?"Blocked by your rule":"Log a bet on this game"}</button>`:""}
+     <button class="btn ghost more" data-more="${g.id}" style="width:100%;margin-top:8px">${moreId===g.id?"Hide details ▲":"More details ▼"}</button>
+     ${moreId===g.id?`<div class="fade">
+       <div class="grid3" style="margin-top:12px">
+         <div class="box"><small>Fair spread</small><b class="mono">${e.fair_sp!=null?sp(e.fair_sp):"–"}</b><em>${e.src==="pin"?"Pinnacle no-vig":e.src==="cons"?"book average":"—"}</em></div>
+         <div class="box"><small>Books</small><b class="mono">${(g.books||[]).length+(g.pin?1:0)}</b><em>${g.pin?"incl. Pinnacle":"no Pinnacle"}</em></div>
+         ${wx||`<div class="box"><small>Venue</small><b style="font-size:12px">${esc(g.venue||"–")}</b></div>`}
+       </div>
+       <div class="subh">Every book side by side</div>${cmp}
+       <div class="subh">Best price on every bet</div><table class="cmp">${cands||"<tr><td>No prices yet</td></tr>"}</table>
+       <div class="subh">Matchup</div>
+       <div class="tcols">${teamCol(g.away,(g.teamstats||{}).away,(g.inj||{}).away,g,"away")}${teamCol(g.home,(g.teamstats||{}).home,(g.inj||{}).home,g,"home")}</div>
+       ${g.note?`<div class="meta" style="margin-top:10px">${esc(g.note)}</div>`:""}
+     </div>`:""}
    </div></div>`;
 }
 
@@ -362,48 +384,46 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
+function playRow(g){
+  if(openId===g.id) return card(g);
+  const e=g.edge, pk=e.pick, v=vclass(g);
+  const star=e.tier==="STRONG"?` <span style="color:var(--strong)">★</span>`:"";
+  return `<div class="prow v-${v}" data-prow="${g.id}">
+    <div class="pl1"><b>${esc(pk.label)}</b> <span class="mono">${pk.listed!=null&&pk.listed!==pk.price?"+100":am(pk.price)}</span>${star}</div>
+    <div class="pl2">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{hour:"numeric",minute:"2-digit"})} · ${esc(pk.book||"")}</div>
+    <div class="pst">$${e.stake}</div></div>`;
+}
 function viewPlays(){
   const cool=coolInfo();
   const gs=filtered();
-  const plays=gs.filter(g=>g.state==="pre"&&["PLAY","LEAN"].includes(g.edge?.verdict)).sort((a,b)=>(b.edge.tier==="STRONG")-(a.edge.tier==="STRONG")||(b.edge.pick?.ev||0)-(a.edge.pick?.ev||0));
-  const strong=plays.filter(g=>g.edge.tier==="STRONG").length, risk=plays.reduce((s,g)=>s+(g.edge.stake||0),0);
-  const pinLg=DATA.leagues.filter(l=>l.pin).length;
+  const plays=gs.filter(g=>g.state==="pre"&&["PLAY","LEAN"].includes(g.edge?.verdict)&&g.edge.pick).sort((a,b)=>a.start.localeCompare(b.start)||(b.edge.pick?.ev||0)-(a.edge.pick?.ev||0));
   let h="";
-  if(cool) h+=`<div class="banner cool fade"><span class="big">🧊</span><div>You just took a loss.<br><span style="font-weight:500;font-size:13px">Plays are hidden for ${cool.left} more minutes. No chasing.</span></div></div>`;
-  h+=`<div class="hero fade"><div class="stat"><small>Plays</small><b style="color:var(--play)">${cool?"–":plays.length}</b></div>
-      <div class="stat"><small>Strong</small><b style="color:var(--strong)">${cool?"–":strong}</b></div>
-      <div class="stat"><small>Risk</small><b>${cool?"–":"$"+risk}</b></div></div>`;
-  if(DATA.even) h+=`<div class="srcp" style="display:inline-block;margin-bottom:8px;color:var(--strong);border-color:#ffc83d55">⚡ Even money on every −110 is ON</div>`;
-  const srcs={}; DATA.leagues.forEach(l=>Object.entries(l.sources||{}).forEach(([k,v])=>{srcs[k]=(srcs[k]||0)+(v||0); if(v==null&&!(k in srcs)) srcs[k]=0;}));
-  h+=`<div class="src">${Object.entries(srcs).map(([k,v])=>`<span class="srcp"><i style="background:${v?"var(--pin)":"var(--nobet)"}"></i>${esc(k)} · ${v?v+" games":"down"}</span>`).join("")}</div>`;
-  if(!pinLg) h+=`<div class="banner info">Pinnacle didn't load this refresh, so fair prices come from the book average (LEAN). A step weaker.</div>`;
-  if(cool){ h+=`<div class="empty"><b>🧊</b>Take a walk. Your plays come back in ${cool.left} min.</div>`; return h; }
+  if(cool){ h+=`<div class="banner cool fade"><span class="big">🧊</span><div>You just took a loss.<br><span style="font-weight:500;font-size:13px">Plays come back in ${cool.left} min. No chasing.</span></div></div>`; return h; }
   if(!plays.length){
     h+=`<div class="empty"><b>🧘</b>No edges right now.<br>Passing is a winning bet.</div>`;
     const near=gs.filter(g=>g.state==="pre"&&(g.edge?.src==="pin"||g.edge?.src==="cons")&&g.edge?.pick&&!g.edge.flag&&g.edge.pick.ev!=null).sort((a,b)=>b.edge.pick.ev-a.edge.pick.ev).slice(0,5);
-    if(near.length){
-      h+=`<h2 class="sec"><span>Closest calls · watch these</span><span>EV</span></h2>`;
-      h+=near.map(g=>`<div class="bet" data-open-near="${g.id}" style="cursor:pointer"><div class="r r-open" style="font-size:10px">${LG[g.lg]}</div>
-        <div class="b1"><b>${esc(g.edge.pick.label)} <span class="mono" style="color:var(--mut);font-weight:500">${am(g.edge.pick.price)}</span></b>
-        <div>${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"})}</div></div>
-        <div class="mono ${g.edge.pick.ev>0?"pos":"neg"}" style="font-weight:700">${g.edge.pick.ev>0?"+":""}${g.edge.pick.ev}%</div></div>`).join("");
-      h+=`<div class="banner info" style="margin-top:10px">Needs +2% to be a PLAY. If one of your other books has a better number than this, it can become a play — shop it.</div>`;
-    }
+    if(near.length) h+=`<h2 class="sec"><span>Closest calls</span><span></span></h2>`+near.map(playRow).join("");
+    return h;
   }
-  else{
-    const byDay={}; for(const g of plays){(byDay[dayKey(g.start)]=byDay[dayKey(g.start)]||[]).push(g)}
-    for(const [d,list] of Object.entries(byDay)){
-      h+=`<h2 class="sec"><span>${tET(list[0].start,{weekday:"long",month:"short",day:"numeric"})}</span><span>${list.length}</span></h2>`;
-      h+=list.map(card).join("");
-    }
+  const risk=plays.reduce((s,g)=>s+(g.edge.stake||0),0);
+  const byDay={}; for(const g of plays){(byDay[dayKey(g.start)]=byDay[dayKey(g.start)]||[]).push(g)}
+  const today=dayKey(new Date().toISOString());
+  for(const [d,list] of Object.entries(byDay)){
+    const lbl=d===today?"Today":tET(list[0].start,{weekday:"long",month:"short",day:"numeric"});
+    h+=`<h2 class="sec"><span>${lbl}</span><span>${list.length} · $${list.reduce((s,g)=>s+g.edge.stake,0)}</span></h2>`;
+    h+=list.map(playRow).join("");
   }
+  h+=`<div class="meta" style="text-align:center;margin:14px 0">Tap a play for the why. ${plays.length} plays · $${risk} total.</div>`;
   return h;
 }
 function viewBoard(){
+  const today=dayKey(new Date().toISOString());
   let gs=filtered().sort((a,b)=>(a.state==="in")-(b.state==="in")||a.start.localeCompare(b.start));
+  if(boardDay==="today") gs=gs.filter(g=>dayKey(g.start)===today||g.state==="in");
   if(playsOnly) gs=gs.filter(g=>["PLAY","LEAN"].includes(g.edge?.verdict));
   if(q){const s=q.toLowerCase(); gs=gs.filter(g=>[g.home.name,g.away.name,g.home.abbr,g.away.abbr].join(" ").toLowerCase().includes(s))}
-  let h=`<input class="search" id="q" placeholder="Search a team…" value="${esc(q)}">
+  let h=`<div class="chips" style="margin:0 0 10px">${[["today","Today"],["all","Upcoming"]].map(([k,t])=>`<button class="chip ${boardDay===k?"on":""}" data-bday="${k}">${t}</button>`).join("")}</div>
+   <input class="search" id="q" placeholder="Search a team…" value="${esc(q)}">
    <div class="tog"><span>Show plays only</span><div class="sw ${playsOnly?"on":""}" id="po"></div></div>`;
   if(!gs.length) return h+`<div class="empty"><b>📭</b>No games match.</div>`;
   const byDay={}; for(const g of gs){(byDay[dayKey(g.start)]=byDay[dayKey(g.start)]||[]).push(g)}
@@ -437,12 +457,19 @@ function importBets(list){
 }
 function autoGrade(){ const bs=store.get(); bs.forEach(gradeBet); store.set(bs); }
 function profit(b){ if(b.res==="W") return b.stake*(b.price>0?b.price/100:100/Math.abs(b.price)); if(b.res==="L") return -b.stake; return 0; }
+function recSummary(){
+  const all=Object.values(PLAYS).filter(p=>p.status==="open"), done=all.filter(p=>p.res);
+  const w=done.filter(p=>p.res==="W").length, l=done.filter(p=>p.res==="L").length, net=done.reduce((s,p)=>s+(p.profit||0),0);
+  const cl=all.filter(p=>p.clv!=null), beat=cl.filter(p=>p.clv>0).length;
+  return `<div class="tog" id="recTog" style="cursor:pointer"><span>📈 Page's record: <b>${w}-${l}</b> · <b style="color:${net>=0?"var(--play)":"var(--nobet)"}">${net>=0?"+":"-"}$${Math.abs(net).toFixed(0)}</b>${cl.length?` · beat close ${Math.round(beat/cl.length*100)}%`:""}</span><span style="color:var(--mut)">${showRec?"▲":"▼"}</span></div>`
+    + (showRec?`<div class="fade" style="margin-bottom:16px">${viewRecord()}</div>`:"");
+}
 function viewBets(){
   const bs=store.get().sort((a,b)=>b.at-a.at);
   const done=bs.filter(b=>b.res), w=done.filter(b=>b.res==="W").length, l=done.filter(b=>b.res==="L").length, p=done.filter(b=>b.res==="P").length;
   const net=done.reduce((s,b)=>s+profit(b),0), clvs=bs.filter(b=>b.clv!=null), clv=clvs.length?clvs.reduce((s,b)=>s+b.clv,0)/clvs.length:null;
   const beat=clvs.filter(b=>b.clv>0).length;
-  let h=`<div class="hero fade"><div class="stat"><small>Record</small><b>${w}-${l}${p?"-"+p:""}</b></div>
+  let h=recSummary()+`<h2 class="sec"><span>My bets</span><span></span></h2><div class="hero fade"><div class="stat"><small>Record</small><b>${w}-${l}${p?"-"+p:""}</b></div>
     <div class="stat"><small>Profit</small><b style="color:${net>=0?"var(--play)":"var(--nobet)"}">${net>=0?"+":"-"}$${Math.abs(net).toFixed(0)}</b></div>
     <div class="stat"><small>Avg CLV</small><b style="color:${clv==null?"var(--tx)":clv>=0?"var(--play)":"var(--nobet)"}">${clv==null?"–":(clv>0?"+":"")+clv.toFixed(1)}</b></div></div>`;
   if(clvs.length) h+=`<div class="banner info">You beat the closing line on <b style="color:var(--tx)">&nbsp;${beat} of ${clvs.length}&nbsp;</b> bets. That's the real scoreboard — beating the close long-term is what winning bettors do.</div>`;
@@ -529,6 +556,11 @@ function openSheet(g){
   }
   document.getElementById("closeS").onclick=closeSheet;
 }
+function openHelp(){
+  document.getElementById("sheetIn").innerHTML=viewHow()+`<button class="btn ghost" style="width:100%;margin-top:14px" id="closeS">Close</button>`;
+  document.getElementById("sheet").classList.add("on");
+  document.getElementById("closeS").onclick=closeSheet;
+}
 function closeSheet(){document.getElementById("sheet").classList.remove("on")}
 
 function viewHow(){
@@ -567,9 +599,9 @@ function render(){
   header();
   document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
   const m=document.getElementById("main");
-  if(!DATA&&tab!=="how"){ m.innerHTML=`<div class="empty"><b>⏳</b>First data pull is running. Check back in a few minutes.</div>`; return; }
-  m.innerHTML = tab==="plays"?viewPlays():tab==="board"?viewBoard():tab==="bets"?viewBets():tab==="record"?viewRecord():viewHow();
-  if(DATA&&DATA.log&&tab==="how") m.innerHTML+=`<details style="margin:20px 0;color:var(--mut);font-size:11px"><summary>Last refresh log</summary><pre style="white-space:pre-wrap">${esc(DATA.log.join("\n"))}</pre></details>`;
+  if(!DATA){ m.innerHTML=`<div class="empty"><b>⏳</b>First data pull is running. Check back in a few minutes.</div>`; return; }
+  m.innerHTML = tab==="plays"?viewPlays():tab==="board"?viewBoard():viewBets();
+  if(false) m.innerHTML+=`<details style="margin:20px 0;color:var(--mut);font-size:11px"><summary>Last refresh log</summary><pre style="white-space:pre-wrap">${esc(DATA.log.join("\n"))}</pre></details>`;
   const qi=document.getElementById("q"); if(qi){ qi.oninput=e=>{q=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById("q");n.focus();n.setSelectionRange(pos,pos)} }
   const po=document.getElementById("po"); if(po) po.onclick=()=>{playsOnly=!playsOnly;render()};
   const am_=document.getElementById("addManual"); if(am_) am_.onclick=()=>openSheet(null);
@@ -580,6 +612,11 @@ document.addEventListener("click",e=>{
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
   const lgb=e.target.closest("[data-log]"); if(lgb){openSheet(allGames().find(g=>g.id===lgb.dataset.log));return}
   const nr=e.target.closest("[data-open-near]"); if(nr){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
+  const mo=e.target.closest("[data-more]"); if(mo){moreId=moreId===mo.dataset.more?null:mo.dataset.more;render();return}
+  const bd=e.target.closest("[data-bday]"); if(bd){boardDay=bd.dataset.bday;render();return}
+  if(e.target.closest("#help")){openHelp();return}
+  if(e.target.closest("#recTog")){showRec=!showRec;render();return}
+  const pr=e.target.closest("[data-prow]"); if(pr){openId=openId===pr.dataset.prow?null:pr.dataset.prow;moreId=null;render();return}
   const o=e.target.closest("[data-open]"); if(o){openId=openId===o.dataset.open?null:o.dataset.open;render();return}
   const r=e.target.closest("[data-res]"); if(r){const bs=store.get();const b=bs.find(x=>String(x.at)===r.dataset.bid);if(b){b.res=b.res===r.dataset.res?null:r.dataset.res;b.manual=true;b.gradedAt=b.res?Date.now():null}store.set(bs);render();return}
   const d=e.target.closest("[data-del]"); if(d){if(confirmDel(d)){const bs=store.get().filter(x=>String(x.at)!==d.dataset.del);store.set(bs);render()}return}
