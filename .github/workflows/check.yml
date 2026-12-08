@@ -10,13 +10,21 @@ jobs:
       - run: |
           mkdir -p data/probe
           UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
-          curl -s -m 20 -A "$UA" -H "Origin: https://www.actionnetwork.com" "https://api.actionnetwork.com/web/v2/scoreboard/ncaab?period=game&bookIds=15,30,68,69&date=20261205&division=D1" | head -c 6000 > data/probe/an_past.txt
-          curl -s -m 20 -A "$UA" -H "Origin: https://www.actionnetwork.com" "https://api.actionnetwork.com/web/v2/scoreboard/nfl?period=game&bookIds=15,68&week=13&season=2026" | head -c 3000 > data/probe/an_nfl_week.txt
-          curl -s -m 20 -A "$UA" "https://barttorvik.com/2027_team_results.csv" | head -c 3000 > data/probe/torvik.txt
-          curl -s -m 20 -A "$UA" "https://barttorvik.com/2027_team_results.json" | head -c 1500 > data/probe/torvik_json.txt
-          curl -s -m 20 -A "$UA" "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?region=us&lang=en&contentorigin=espn&isqualified=false&page=1&limit=5&sort=offensive.avgPoints%3Adesc" | head -c 5000 > data/probe/espn_byathlete.txt
-          curl -s -m 20 -A "$UA" "https://geocoding-api.open-meteo.com/v1/search?name=Foxborough&count=3&country_code=US" | head -c 1500 > data/probe/geo.txt
-          curl -s -m 20 -A "$UA" "https://api.open-meteo.com/v1/forecast?latitude=42.09&longitude=-71.26&hourly=wind_speed_10m,precipitation&wind_speed_unit=mph&forecast_days=3" | head -c 800 > data/probe/wx.txt
+          curl -s -m 20 -A "$UA" -H "Origin: https://www.actionnetwork.com" "https://api.actionnetwork.com/web/v2/scoreboard/ncaab?period=game&bookIds=15,68&date=20261205&division=D1" > /tmp/an.json
+          python3 -c "
+import json;d=json.load(open('/tmp/an.json'));g=d.get('games',[]);print(len(g))
+x=g[0] if g else {}
+print(x.get('status'),x.get('start_time'),[t.get('full_name') for t in x.get('teams',[])])
+print(json.dumps(x.get('markets'))[:1500])
+" > data/probe/an_past2.txt
+          curl -s -m 20 -A "$UA" -H "Origin: https://www.actionnetwork.com" "https://api.actionnetwork.com/web/v2/scoreboard/nfl?period=game&bookIds=15,68&date=20261129" > /tmp/an2.json
+          python3 -c "
+import json;d=json.load(open('/tmp/an2.json'));g=d.get('games',[]);print(len(g),[ (x.get('start_time'),[t.get('abbr') for t in x.get('teams',[])]) for x in g[:4]])
+" > data/probe/an_nfl_date.txt
+          curl -s -m 20 -A "$UA" "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?region=us&lang=en&contentorigin=espn&isqualified=false&page=1&limit=2&sort=offensive.avgPoints%3Adesc" > /tmp/ba.json
+          python3 -c "
+import json;d=json.load(open('/tmp/ba.json'));print(json.dumps(d.get('categories'))[:1200]);a=d['athletes'][0];print(json.dumps({k:a[k] for k in a if k!='athlete'})[:1500]);print(a['athlete'].get('displayName'),a['athlete'].get('teamId'),a['athlete'].get('teamShortName'))
+" > data/probe/byath2.txt
           ls -la data/probe
           git config user.name sharpside-bot; git config user.email actions@users.noreply.github.com
           git add data/probe; git commit -m "source probe" && git pull --rebase origin main && git push || true
