@@ -1,0 +1,17 @@
+name: CORS check
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p data
+          curl -s -D - -o /dev/null -H "Origin: https://scorpsbaseballjb3.github.io" "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard" | grep -i -E "^HTTP|access-control|cache-control" > data/cors.txt || true
+          curl -s -D - -o /dev/null -H "Origin: https://scorpsbaseballjb3.github.io" "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401873108" | grep -i -E "^HTTP|access-control|cache-control" >> data/cors.txt || true
+          curl -s -D - -o /dev/null "https://scorpsbaseballjb3.github.io/sharpside/" | grep -i -E "^HTTP|cache-control|last-modified|age:" >> data/cors.txt || true
+          cat data/cors.txt
+          git config user.name sharpside-bot; git config user.email actions@users.noreply.github.com
+          git add data/cors.txt; git commit -m "cors check" && git pull --rebase origin main && git push || true
