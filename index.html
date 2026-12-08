@@ -518,8 +518,19 @@ function gradeBet(b){
   if(b.mk==="total"&&b.line!=null){const t=c.hs+c.as_;const x=b.side==="over"?t-b.line:b.line-t;r=x>0?"W":x<0?"L":"P"}
   if(r&&!b.res){b.res=r;b.gradedAt=Math.min(nowMs(),new Date(c.start).getTime()+ (b.lg==="nba"||b.lg==="cbb"?2.5:3.5)*3600e3)}
 }
-function importBets(list){
+function importBets(data){
+  let list=data, rev=0;
+  if(data&&!Array.isArray(data)){ list=data.bets||[]; rev=data.rev||0; }
   if(!Array.isArray(list)) return;
+  let myRev=0; try{myRev=+(localStorage.getItem("ss_rev")||0)}catch(e){}
+  if(rev>myRev){
+    // reset: put back any imported bet that was deleted and undo test marks, so grading is automatic again
+    let cur=store.get().filter(x=>!x.imp);
+    for(const b of list) cur.push(Object.assign({},b,{manual:!!b.res}));
+    store.set(cur);
+    try{localStorage.setItem("ss_rev",String(rev));localStorage.setItem("ss_imported",JSON.stringify(list.map(b=>b.at)))}catch(e){}
+    return;
+  }
   let done=[]; try{done=JSON.parse(localStorage.getItem("ss_imported")||"[]")}catch(e){}
   const bs=store.get(); let n=0;
   for(const b of list){
@@ -711,7 +722,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#recTog")){showRec=!showRec;render();return}
   const pr=e.target.closest("[data-prow]"); if(pr){openId=openId===pr.dataset.prow?null:pr.dataset.prow;moreId=null;render();return}
   const o=e.target.closest("[data-open]"); if(o){openId=openId===o.dataset.open?null:o.dataset.open;render();return}
-  const r=e.target.closest("[data-res]"); if(r){const bs=store.get();const b=bs.find(x=>String(x.at)===r.dataset.bid);if(b){b.res=b.res===r.dataset.res?null:r.dataset.res;b.manual=true;b.gradedAt=b.res?Date.now():null}store.set(bs);render();return}
+  const r=e.target.closest("[data-res]"); if(r){const bs=store.get();const b=bs.find(x=>String(x.at)===r.dataset.bid);if(b){b.res=b.res===r.dataset.res?null:r.dataset.res;b.manual=!!b.res;b.gradedAt=b.res?Date.now():null}store.set(bs);render();return}
   const d=e.target.closest("[data-del]"); if(d){if(confirmDel(d)){const bs=store.get().filter(x=>String(x.at)!==d.dataset.del);store.set(bs);render()}return}
   if(e.target.id==="sheet") closeSheet();
 });
