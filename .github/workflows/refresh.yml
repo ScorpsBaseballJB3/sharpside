@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "full or pregame"
+        description: "full, lines, pregame or auto"
         default: "full"
 permissions:
   contents: write

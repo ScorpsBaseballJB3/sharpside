@@ -201,6 +201,8 @@ html,body{touch-action:manipulation}
 .prop:active{background:var(--card2)}
 .skipb{width:38px;height:26px;border-radius:9px;border:1px solid var(--line);background:var(--bg2);color:var(--mut);font-size:13px;font-weight:800;cursor:pointer}
 .prow.kept{border-color:#34e89e88;background:linear-gradient(90deg,#34e89e14,var(--card))}
+#rfBtn.spin{animation:spin 1s linear infinite;color:var(--strong)}@keyframes spin{to{transform:rotate(360deg)}}
+.brand .upd{margin-left:auto}
 .fade{animation:fd .35s ease}
 @keyframes fd{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 </style>
@@ -211,6 +213,7 @@ html,body{touch-action:manipulation}
     <div class="logo"><svg width="20" height="20" viewBox="0 0 64 64"><path d="M8 48 L28 24 L38 36 L56 14" stroke="#34e89e" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <h1>Sharp<span>Side</span></h1>
     <div class="upd" id="upd">Loading…</div>
+    <button class="hbtn" id="rfBtn" aria-label="Refresh" style="margin-left:8px">↻</button>
     <button class="hbtn" id="help" aria-label="Guide">?</button>
   </div>
   <div class="chips" id="lgchips"></div>
@@ -262,8 +265,57 @@ async function load(){
   }catch(e){ DATA=null }
   autoGrade();
   render();
-  liveProps(); liveScores();
+  liveProps(); liveScores(); autoRefreshIfStale();
 }
+/* ---------- refresh lines from the page (GitHub Actions) ---------- */
+const GH_REPO="ScorpsBaseballJB3/sharpside";
+let REFRESHING=null;
+function ghToken(){ try{return localStorage.getItem("ss_gh")||""}catch(e){return ""} }
+async function triggerRefresh(mode,silent){
+  const t=ghToken(); if(!t){ if(!silent) openTokenSheet(); return; }
+  let last=0; try{last=+(localStorage.getItem("ss_lastdispatch")||0)}catch(e){}
+  if(silent&&Date.now()-last<10*60e3) return;
+  try{
+    const r=await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/refresh.yml/dispatches`,{method:"POST",
+      headers:{"Authorization":"Bearer "+t,"Accept":"application/vnd.github+json","Content-Type":"application/json"},
+      body:JSON.stringify({ref:"main",inputs:{mode:mode||"lines"}})});
+    if(r.status===204){ try{localStorage.setItem("ss_lastdispatch",String(Date.now()))}catch(e){}
+      REFRESHING={since:DATA?DATA.updated:null,at:Date.now()}; header(); pollRefresh(); }
+    else if(!silent){ alertBox(r.status===401||r.status===403?"GitHub didn't accept the token. Tap ↻ again to re-enter it.":"Refresh failed ("+r.status+"). Try again in a minute."); if(r.status===401||r.status===403){try{localStorage.removeItem("ss_gh")}catch(e){}} }
+  }catch(e){ if(!silent) alertBox("Couldn't reach GitHub. Check your connection."); }
+}
+async function pollRefresh(){
+  if(!REFRESHING) return;
+  if(Date.now()-REFRESHING.at>6*60e3){ REFRESHING=null; header(); return; }
+  try{ const g=await fetch("data/games.json?t="+Date.now()).then(r=>r.json());
+    if(g&&g.updated&&g.updated!==REFRESHING.since){ REFRESHING=null; await load(); return; } }catch(e){}
+  setTimeout(pollRefresh,15000);
+}
+function alertBox(msg){
+  document.getElementById("sheetIn").innerHTML=`<h3>Refresh</h3><div class="vline">${esc(msg)}</div><button class="btn ghost" style="width:100%;margin-top:8px" id="closeS">OK</button>`;
+  document.getElementById("sheet").classList.add("on"); document.getElementById("closeS").onclick=closeSheet;
+}
+function openTokenSheet(){
+  document.getElementById("sheetIn").innerHTML=`<h3>↻ Connect refresh (one time)</h3>
+   <div class="meta" style="line-height:1.55">Lets this page start a fresh pull of lines on your GitHub. Saved only on this phone.<br><br>
+   1. Open <b>github.com/settings/personal-access-tokens/new</b> in Safari (sign in).<br>
+   2. Name: <b>Sharp Side refresh</b> · Expiration: <b>1 year</b>.<br>
+   3. Repository access: <b>Only select repositories → sharpside</b>.<br>
+   4. Permissions → Repository → <b>Actions: Read and write</b>. Nothing else.<br>
+   5. Generate token, copy it, paste below.</div>
+   <label>Token</label><input id="tk" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_...">
+   <button class="btn go" id="tkSave">Save & refresh now</button><button class="btn ghost" style="width:100%;margin-top:8px" id="closeS">Cancel</button>`;
+  document.getElementById("sheet").classList.add("on"); document.getElementById("closeS").onclick=closeSheet;
+  document.getElementById("tkSave").onclick=()=>{ const v=document.getElementById("tk").value.trim(); if(!v) return; try{localStorage.setItem("ss_gh",v)}catch(e){} closeSheet(); triggerRefresh("lines",false); };
+}
+function autoRefreshIfStale(){
+  if(!DATA||!ghToken()||REFRESHING) return;
+  const age=(Date.now()-new Date(DATA.updated).getTime())/60e3;
+  const today=ETday(new Date().toISOString()), dataDay=DATA.day;
+  if(dataDay&&dataDay!==today) triggerRefresh("full",true);
+  else if(age>30) triggerRefresh("lines",true);
+}
+
 /* live scores straight from ESPN (doesn't wait on GitHub) */
 let LIVE_AT=null;
 async function liveScores(){
@@ -354,6 +406,8 @@ function header(){
   const u=document.getElementById("upd");
   if(!DATA){u.innerHTML="No data yet";return}
   const t=new Date(DATA.updated);
+  if(REFRESHING){ u.innerHTML=`<span style="font-size:9px;opacity:.6">${VERSION}</span> Refreshing…<br><b style="color:var(--strong)">⟳ ~1–2 min</b>`; const b=document.getElementById("rfBtn"); if(b) b.classList.add("spin"); return; }
+  { const b=document.getElementById("rfBtn"); if(b) b.classList.remove("spin"); }
   u.innerHTML=LIVE_AT?`<span style="font-size:9px;opacity:.6">${VERSION}</span> Scores live<br><b style="color:var(--play)">● ${LIVE_AT.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</b>`
     :`<span style="font-size:9px;opacity:.6">${VERSION}</span> Updated<br><b style="color:var(--tx)">${tET(DATA.updated,{weekday:"short",hour:"numeric",minute:"2-digit"})}</b>`;
   const games=allGames().filter(g=>g.state!=="post");
@@ -666,7 +720,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v21";
+const VERSION="v22";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1203,6 +1257,7 @@ document.addEventListener("click",e=>{
   const mo=e.target.closest("[data-more]"); if(mo){const id=mo.dataset.more;moreId=moreId===id?null:id;if(!redrawGame(id))render();return}
   const bd=e.target.closest("[data-bday]"); if(bd){boardDay=bd.dataset.bday;render();return}
   if(e.target.closest("#help")){openHelp();return}
+  if(e.target.closest("#rfBtn")){ if(REFRESHING) return; if(!ghToken()) openTokenSheet(); else triggerRefresh("lines",false); return; }
   if(e.target.closest("#recTog")){showRec=!showRec;render();return}
   if(e.target.closest("#cardTog")){showCard=!showCard;render();return}
   if(e.target.closest("#bankEdit")){openBank();return}

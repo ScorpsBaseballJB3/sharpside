@@ -1649,6 +1649,8 @@ def main():
     keys = list(LEAGUES)
     if only:
         keys = [k for k in keys if k in only]
+    if mode == "lines":
+        pass  # refresh every league's lines/injuries/plays, keep ratings as-is (fast)
     if mode == "pregame":
         due = set()
         for lg in (board or {}).get("leagues", []):
