@@ -157,7 +157,7 @@ def team_of(c):
     rank = (c.get("curatedRank") or {}).get("current")
     return dict(id=str(t.get("id")), name=t.get("displayName"), short=t.get("shortDisplayName"),
                 loc=t.get("location"), nick=t.get("name"), abbr=t.get("abbreviation"),
-                logo=t.get("logo"), color=t.get("color"), record=rec,
+                logo=t.get("logo"), color=t.get("color"), alt=t.get("alternateColor"), record=rec,
                 rank=rank if rank and rank < 99 else None)
 
 def parse_odds(o, home, away):
@@ -402,6 +402,15 @@ def action_network(key, days):
                 continue
             base = dict(home=ht.get("full_name") or ht.get("display_name"), away=at.get("full_name") or at.get("display_name"),
                         start=g.get("start_time"), books=[])
+            cons = ((g.get("markets") or {}).get("15") or {}).get("event") or {}
+            pub = {}
+            for mkt, sides in (("spread", ("home", "away")), ("total", ("over", "under")), ("moneyline", ("home", "away"))):
+                for o in cons.get(mkt) or []:
+                    bi = o.get("bet_info") or {}
+                    if o.get("side") in sides and bi:
+                        pub.setdefault(mkt, {})[o["side"]] = dict(t=(bi.get("tickets") or {}).get("percent"), m=(bi.get("money") or {}).get("percent"))
+            if pub:
+                base["pub"] = pub
             for bid, mk in (g.get("markets") or {}).items():
                 try:
                     bid = int(bid)
@@ -427,7 +436,7 @@ def action_network(key, days):
                     b.update(ml_h=num(mh.get("odds")), ml_a=num(ma.get("odds")))
                 if len(b) > 1:
                     base["books"].append(b)
-            if base["books"]:
+            if base["books"] or base.get("pub"):
                 out.append(base)
     return out
 
@@ -1000,6 +1009,11 @@ def gather_books(key, L, games, days):
             if g["id"] not in mp:
                 continue
             x, flipped = mp[g["id"]]
+            if x.get("pub"):
+                pb = x["pub"]
+                if flipped:
+                    pb = {k: ({"home": v.get("away"), "away": v.get("home")} if k != "total" else v) for k, v in pb.items()}
+                g["pub"] = pb
             have = {norm(b["book"]) for b in g["books"]}
             for b in x["books"]:
                 b2 = flip_line(b) if flipped else b
