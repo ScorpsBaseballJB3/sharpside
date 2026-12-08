@@ -454,7 +454,8 @@ function importBets(list){
   const bs=store.get(); let n=0;
   for(const b of list){
     const ex=bs.find(x=>x.at===b.at);
-    if(ex){ if(ex.imp){ for(const k of ["label","mk","side","line","listed","price","stake","gid","game","lg"]) if(ex[k]!==b[k]){ex[k]=b[k];n++} } continue; }
+    if(ex){ if(ex.imp){ for(const k of ["label","mk","side","line","listed","price","stake","gid","game","lg"]) if(ex[k]!==b[k]){ex[k]=b[k];n++}
+        if(b.res&&!ex.res){ex.res=b.res;ex.gradedAt=b.gradedAt||Date.now();ex.manual=true;n++} } continue; }
     if(done.includes(b.at)) continue;
     bs.push(Object.assign({},b)); done.push(b.at); n++;
   }
