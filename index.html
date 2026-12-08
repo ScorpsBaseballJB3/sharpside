@@ -293,7 +293,7 @@ function card(g){
   const srcTag = e.src==="pin"?`<span style="color:var(--pin)">● Pinnacle</span>`:e.src==="espn"?`<span style="color:var(--espn)">● ESPN fallback</span>`:`<span>● no line</span>`;
   const lineTxt = `<span class="lbl">${esc(g.home.abbr||"")}</span> <span class="mono">${sp(o.sp)}</span> · <span class="lbl">O/U</span> <span class="mono">${o.tot??"–"}</span>`;
   const pk=e.pick;
-  const pickRow = showPick&&pk&&!cool ? `<div class="pickline"><div class="pickbox"><div class="l">${esc(pk.label)} <span class="mono" style="color:var(--mut);font-size:13px">${am(pk.price)}</span></div>
+  const pickRow = showPick&&pk&&!cool ? `<div class="pickline"><div class="pickbox"><div class="l">${esc(pk.label)} <span class="mono" style="color:var(--mut);font-size:13px">${pk.listed!=null&&pk.listed!==pk.price?`<s>${am(pk.listed)}</s> `:""}${am(pk.price)}</span></div>
       <div class="s">${pk.ev!=null?`<span class="pos">${pk.ev>0?"+":""}${pk.ev}% EV</span> · `:""}${e.src==="pin"?"vs Pinnacle fair":"model only"}${pk.pts!=null?` · ${pk.pts>0?"+":""}${pk.pts} pts`:""}</div></div>
       <div class="stake">$${e.stake}<small>STAKE</small></div></div>` : "";
   // comparison table
@@ -304,7 +304,7 @@ function card(g){
     ${row(esc(g.home.abbr||"Home")+" ML", am(o.ml_h)||"–", am(p.ml_h)||"–", e.fair_ml_h!=null?(e.fair_ml_h*100).toFixed(0)+"%":"–", "–")}
     ${row(esc(g.away.abbr||"Away")+" ML", am(o.ml_a)||"–", am(p.ml_a)||"–", e.fair_ml_h!=null?((1-e.fair_ml_h)*100).toFixed(0)+"%":"–", "–")}
   </table>`;
-  const cands=(e.cands||[]).map(c=>{const ev=c.evp??c.evm;return `<tr><td>${esc(c.label)} <small style="color:var(--mut)">${am(c.price)}</small></td><td class="mono ${ev>0?"pos":"neg"}">${ev==null?"–":(ev>0?"+":"")+ev+"%"}</td><td style="color:var(--mut);font-size:11px">${c.evp!=null?"vs Pinnacle":"model"}</td></tr>`}).join("");
+  const cands=(e.cands||[]).map(c=>{const ev=c.evp??c.evm;return `<tr><td>${esc(c.label)} <small style="color:var(--mut)">${c.listed!=null&&c.listed!==c.price?`<s>${am(c.listed)}</s> `:""}${am(c.price)}</small></td><td class="mono ${ev>0?"pos":"neg"}">${ev==null?"–":(ev>0?"+":"")+ev+"%"}</td><td style="color:var(--mut);font-size:11px">${c.evp!=null?"vs Pinnacle":"model"}</td></tr>`}).join("");
   const wx = g.weather?`<div class="box"><small>Weather</small><b>${g.weather.temp!=null?g.weather.temp+"°":""}</b><em>${esc(g.weather.text||"")}</em></div>`:
              g.indoor?`<div class="box"><small>Weather</small><b>Indoors</b><em>no factor</em></div>`:"";
   const coolNote = cool&&showPick?`<div class="warn">You just took a loss. This pick stays hidden for ${cool.left} more min — no chasing.</div>`:"";
@@ -352,6 +352,7 @@ function viewPlays(){
   h+=`<div class="hero fade"><div class="stat"><small>Plays</small><b style="color:var(--play)">${cool?"–":plays.length}</b></div>
       <div class="stat"><small>Strong</small><b style="color:var(--strong)">${cool?"–":strong}</b></div>
       <div class="stat"><small>Risk</small><b>${cool?"–":"$"+risk}</b></div></div>`;
+  if(DATA.even) h+=`<div class="srcp" style="display:inline-block;margin-bottom:8px;color:var(--strong);border-color:#ffc83d55">⚡ Even money on every −110 is ON</div>`;
   h+=`<div class="src">${DATA.leagues.map(l=>`<span class="srcp"><i style="background:${l.pin?"var(--pin)":"var(--espn)"}"></i>${LG[l.key]} · ${l.pin?"Pinnacle":"ESPN fallback"}</span>`).join("")}</div>`;
   if(!pinLg) h+=`<div class="banner info">Pinnacle's feed was blocked this refresh, so every call below is from my ratings only (LEAN). Treat these as weaker.</div>`;
   if(cool){ h+=`<div class="empty"><b>🧊</b>Take a walk. Your plays come back in ${cool.left} min.</div>`; return h; }
@@ -482,6 +483,8 @@ function viewHow(){
   <p><b>My ratings</b> rebuild every morning from every game this season, weighting recent games more and cutting off blowouts. They also project the total from each team's offense and defense.</p>
   <h3>When it updates</h3>
   <p>Every morning around 7 AM, then again about 90 minutes before each game so late injury news and line moves get caught. Pull down to refresh the page.</p>
+  <h3>Even money</h3>
+  <p>Every bet listed at exactly −110 is figured at +100, because that's what you get. A coin flip at even money is break-even, so a side becomes a PLAY when Pinnacle's fair price has it at 51% or better (+2% EV). The crossed-out price is what the book lists. Other prices (−105, −115…) are used as listed.</p>
   <h3>Shop the line</h3>
   <p>The tag is based on the book ESPN lists. If another of your books has a better number, take it — the edge only grows.</p>
   <h3>My Bets</h3>

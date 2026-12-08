@@ -35,6 +35,7 @@ LEAGUES = {
 ESPN = "https://site.api.espn.com/apis/site/v2/sports"
 PIN = "https://guest.api.arcadia.pinnacle.com/0.1"
 PIN_KEY = "CmX2KcMrXuFmNg6YFbmTxE0y9CIrOi0R"  # the key Pinnacle's own public website sends
+EVEN_MONEY = True  # Coach gets +100 on every exact -110 bet
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
 
 LOG = []
@@ -539,6 +540,9 @@ def evaluate(key, L, g, rt, inj):
             cands.append(dict(mk="ml", side=side, label=f"{team['short'] or team['name']} ML",
                               price=price, p_pin=pp, p_mod=pm, pts=None, team=team))
     for c in cands:
+        c["listed"] = c["price"]
+        if EVEN_MONEY and c["price"] is not None and round(c["price"]) == -110:
+            c["price"] = 100.0
         d = dec(c["price"])
         c["ev_pin"] = None if c["p_pin"] is None else c["p_pin"] * d - 1
         c["ev_mod"] = None if c["p_mod"] is None else c["p_mod"] * d - 1
@@ -560,7 +564,8 @@ def evaluate(key, L, g, rt, inj):
             pick, verdict = best, "PLAY"
             strong = best["ev_pin"] >= 0.04 and (not model_ok or (best["p_mod"] is not None and best["p_mod"] >= 0.52))
             stake, tier = (15, "STRONG") if strong else (10, "PLAY")
-            why.append(f"{bk} has {best['label']} {fmt_am(best['price'])}. Pinnacle's no-vig price says it hits "
+            got = f"{fmt_am(best['listed'])} (you get +100)" if best["listed"] != best["price"] else fmt_am(best["price"])
+            why.append(f"{bk} has {best['label']} {got}. Pinnacle's no-vig price says it hits "
                        f"{best['p_pin']*100:.1f}% → {best['ev_pin']*100:+.1f}% expected value.")
             if best["p_mod"] is not None and model_ok:
                 why.append(f"My ratings give it {best['p_mod']*100:.0f}% ({'agrees' if best['p_mod'] >= 0.5 else 'neutral'}).")
@@ -570,6 +575,7 @@ def evaluate(key, L, g, rt, inj):
             why.append("Book price is not better than Pinnacle's fair price on any side — no real edge.")
             if best:
                 why.append(f"Closest: {best['label']} {fmt_am(best['price'])} at {best['ev_pin']*100:+.1f}% EV.")
+                why.append("Needs the fair price to have this side at 51%+ to beat even money.")
                 pick = best
     else:
         best = max((c for c in cands if c["mk"] != "ml" and c["pts"] is not None and c["ev_mod"] is not None),
@@ -595,12 +601,12 @@ def evaluate(key, L, g, rt, inj):
         why.insert(0, flag)
     e.update(verdict=verdict, stake=stake, tier=tier, why=why, flag=flag)
     if pick:
-        e["pick"] = dict(mk=pick["mk"], side=pick["side"], label=pick["label"], price=pick["price"],
+        e["pick"] = dict(mk=pick["mk"], side=pick["side"], label=pick["label"], price=pick["price"], listed=pick["listed"],
                          p_pin=None if pick["p_pin"] is None else round(pick["p_pin"], 3),
                          p_mod=None if pick["p_mod"] is None else round(pick["p_mod"], 3),
                          ev=round((pick["ev_pin"] if pick["ev_pin"] is not None else pick["ev_mod"] or 0) * 100, 1),
                          pts=None if pick["pts"] is None else round(pick["pts"], 1))
-    e["cands"] = [dict(label=c["label"], mk=c["mk"], price=c["price"],
+    e["cands"] = [dict(label=c["label"], mk=c["mk"], price=c["price"], listed=c["listed"],
                        evp=None if c["ev_pin"] is None else round(c["ev_pin"] * 100, 1),
                        evm=None if c["ev_mod"] is None else round(c["ev_mod"] * 100, 1)) for c in cands]
     g["edge"] = e
@@ -706,7 +712,7 @@ def main():
     cutoff = (now - dt.timedelta(days=200)).isoformat()
     closes = {k: v for k, v in closes.items() if (v.get("start") or "") >= cutoff[:10]}
     order = [k for k in LEAGUES if k in old]
-    board = dict(day=et.date().isoformat(), updated=now.strftime("%Y-%m-%dT%H:%M:%SZ"), mode=mode,
+    board = dict(even=EVEN_MONEY, day=et.date().isoformat(), updated=now.strftime("%Y-%m-%dT%H:%M:%SZ"), mode=mode,
                  leagues=[old[k] for k in order], log=LOG[-60:])
     save("games.json", board)
     save("history.json", hist)
