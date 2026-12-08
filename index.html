@@ -67,6 +67,7 @@ h2.sec{font-size:13px;text-transform:uppercase;letter-spacing:1px;color:var(--mu
 .p-LEAN{background:#5fb3ff22;color:var(--lean);border:1px solid #5fb3ff66}
 .p-PASS{background:#6b739922;color:var(--mut);border:1px solid #6b739955}
 .p-NOBET{background:#ff5c7a22;color:var(--nobet);border:1px solid #ff5c7a77}
+.p-LIVE{background:#ff5c7a;color:#fff;animation:pl 1.6s infinite}@keyframes pl{50%{opacity:.6}}
 .p-COOL{background:#ff5c7a22;color:var(--nobet);border:1px dashed #ff5c7a77}
 .ln{font-size:12.5px;margin-top:6px;color:var(--tx)}
 .ln .lbl{color:var(--mut)}
@@ -284,8 +285,9 @@ function card(g){
   let v=vclass(g);
   const showPick=(v==="PLAY"||v==="STRONG"||v==="LEAN");
   const pillTxt = v==="NOBET"?"NO BET":v==="STRONG"?"★ STRONG":v;
-  const pill = cool&&showPick?`<span class="pill p-COOL">COOL OFF</span>`:`<span class="pill p-${v}">${pillTxt}</span>`;
-  const tm=(t,isHome)=>`<div class="tm">${t.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy">`:`<span class="ph">${esc((t.abbr||"").slice(0,3))}</span>`}
+  const live = g.state==="in";
+  const pill = live?`<span class="pill p-LIVE">● LIVE</span>`: cool&&showPick?`<span class="pill p-COOL">COOL OFF</span>`:`<span class="pill p-${v}">${pillTxt}</span>`;
+  const tm=(t,isHome)=>`<div class="tm">${t.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:`<span class="ph">${esc((t.abbr||"").slice(0,3))}</span>`}
      ${t.rank?`<span class="rk">${t.rank}</span>`:""}<span class="nm">${esc(t.short||t.name)}</span><span class="rc">${esc(t.record||"")}</span></div>`;
   const when = g.state==="pre" ? tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"}) : esc(g.status||"");
   const srcTag = e.src==="pin"?`<span style="color:var(--pin)">● Pinnacle</span>`:e.src==="espn"?`<span style="color:var(--espn)">● ESPN fallback</span>`:`<span>● no line</span>`;
@@ -311,7 +313,7 @@ function card(g){
      <div class="teams">${tm(g.away)}${tm(g.home,1)}
        <div class="meta">${when}${g.neutral?" · Neutral":""}${g.tv?" · "+esc(g.tv):""} · ${LG[g.lg]}</div>
        <div class="ln">${lineTxt}</div></div>
-     <div class="side">${pill}<div class="meta" style="margin-top:8px">${srcTag}</div></div>
+     <div class="side">${pill}<div class="meta" style="margin-top:8px">${live?`<b class="mono" style="color:var(--tx);font-size:14px">${g.as_??""}-${g.hs??""}</b>`:srcTag}</div></div>
    </div>
    ${pickRow}
    <div class="det">
@@ -320,7 +322,7 @@ function card(g){
      <ul class="why">${(e.why||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
      <div class="grid3">
        <div class="box"><small>Fair spread</small><b class="mono">${e.fair_sp!=null?sp(e.fair_sp):"–"}</b><em>Pinnacle no-vig</em></div>
-       <div class="box"><small>Model spread</small><b class="mono">${e.model_sp!=null?sp(e.model_sp):"–"}</b><em>my ratings</em></div>
+       <div class="box"><small>Model spread</small><b class="mono">${e.model_sp!=null?sp(e.model_sp):"–"}</b><em>${e.model_ok?"my ratings":"still learning"}</em></div>
        ${wx||`<div class="box"><small>Venue</small><b style="font-size:12px">${esc(g.venue||"–")}</b></div>`}
      </div>
      <div class="subh">Line movement</div>${spark(g)}
@@ -342,7 +344,7 @@ function filtered(){
 function viewPlays(){
   const cool=coolInfo();
   const gs=filtered();
-  const plays=gs.filter(g=>["PLAY","LEAN"].includes(g.edge?.verdict)).sort((a,b)=>(b.edge.tier==="STRONG")-(a.edge.tier==="STRONG")||(b.edge.pick?.ev||0)-(a.edge.pick?.ev||0));
+  const plays=gs.filter(g=>g.state==="pre"&&["PLAY","LEAN"].includes(g.edge?.verdict)).sort((a,b)=>(b.edge.tier==="STRONG")-(a.edge.tier==="STRONG")||(b.edge.pick?.ev||0)-(a.edge.pick?.ev||0));
   const strong=plays.filter(g=>g.edge.tier==="STRONG").length, risk=plays.reduce((s,g)=>s+(g.edge.stake||0),0);
   const pinLg=DATA.leagues.filter(l=>l.pin).length;
   let h="";
@@ -353,7 +355,18 @@ function viewPlays(){
   h+=`<div class="src">${DATA.leagues.map(l=>`<span class="srcp"><i style="background:${l.pin?"var(--pin)":"var(--espn)"}"></i>${LG[l.key]} · ${l.pin?"Pinnacle":"ESPN fallback"}</span>`).join("")}</div>`;
   if(!pinLg) h+=`<div class="banner info">Pinnacle's feed was blocked this refresh, so every call below is from my ratings only (LEAN). Treat these as weaker.</div>`;
   if(cool){ h+=`<div class="empty"><b>🧊</b>Take a walk. Your plays come back in ${cool.left} min.</div>`; return h; }
-  if(!plays.length) h+=`<div class="empty"><b>🧘</b>No edges right now.<br>Passing is a winning bet. Check the Board for everything else.</div>`;
+  if(!plays.length){
+    h+=`<div class="empty"><b>🧘</b>No edges right now.<br>Passing is a winning bet.</div>`;
+    const near=gs.filter(g=>g.state==="pre"&&g.edge?.src==="pin"&&g.edge?.pick&&!g.edge.flag&&g.edge.pick.ev!=null).sort((a,b)=>b.edge.pick.ev-a.edge.pick.ev).slice(0,5);
+    if(near.length){
+      h+=`<h2 class="sec"><span>Closest calls · watch these</span><span>EV</span></h2>`;
+      h+=near.map(g=>`<div class="bet" data-open-near="${g.id}" style="cursor:pointer"><div class="r r-open" style="font-size:10px">${LG[g.lg]}</div>
+        <div class="b1"><b>${esc(g.edge.pick.label)} <span class="mono" style="color:var(--mut);font-weight:500">${am(g.edge.pick.price)}</span></b>
+        <div>${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"})}</div></div>
+        <div class="mono ${g.edge.pick.ev>0?"pos":"neg"}" style="font-weight:700">${g.edge.pick.ev>0?"+":""}${g.edge.pick.ev}%</div></div>`).join("");
+      h+=`<div class="banner info" style="margin-top:10px">Needs +2% to be a PLAY. If one of your other books has a better number than this, it can become a play — shop it.</div>`;
+    }
+  }
   else{
     const byDay={}; for(const g of plays){(byDay[dayKey(g.start)]=byDay[dayKey(g.start)]||[]).push(g)}
     for(const [d,list] of Object.entries(byDay)){
@@ -364,7 +377,7 @@ function viewPlays(){
   return h;
 }
 function viewBoard(){
-  let gs=filtered();
+  let gs=filtered().sort((a,b)=>(a.state==="in")-(b.state==="in")||a.start.localeCompare(b.start));
   if(playsOnly) gs=gs.filter(g=>["PLAY","LEAN"].includes(g.edge?.verdict));
   if(q){const s=q.toLowerCase(); gs=gs.filter(g=>[g.home.name,g.away.name,g.home.abbr,g.away.abbr].join(" ").toLowerCase().includes(s))}
   let h=`<input class="search" id="q" placeholder="Search a team…" value="${esc(q)}">
@@ -495,6 +508,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("[data-t]"); if(t){tab=t.dataset.t;openId=null;render();window.scrollTo({top:0});return}
   const c=e.target.closest("[data-lg]"); if(c){lg=c.dataset.lg;render();return}
   const lgb=e.target.closest("[data-log]"); if(lgb){openSheet(allGames().find(g=>g.id===lgb.dataset.log));return}
+  const nr=e.target.closest("[data-open-near]"); if(nr){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
   const o=e.target.closest("[data-open]"); if(o){openId=openId===o.dataset.open?null:o.dataset.open;render();return}
   const r=e.target.closest("[data-res]"); if(r){const bs=store.get();const b=bs.find(x=>String(x.at)===r.dataset.bid);if(b){b.res=b.res===r.dataset.res?null:r.dataset.res;b.manual=true;b.gradedAt=b.res?Date.now():null}store.set(bs);render();return}
   const d=e.target.closest("[data-del]"); if(d){if(confirmDel(d)){const bs=store.get().filter(x=>String(x.at)!==d.dataset.del);store.set(bs);render()}return}

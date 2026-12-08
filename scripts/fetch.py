@@ -28,7 +28,7 @@ LEAGUES = {
     "nba": dict(name="NBA", path="basketball/nba", pin=487, sigma=12.0, tsigma=17.0, hfa=2.0,
                 cap=25, half=35, start="2026-10-18", groups=None, thresh=5.0, days=2, injuries=True),
     "cbb": dict(name="College Basketball", path="basketball/mens-college-basketball", pin=493,
-                sigma=11.0, tsigma=15.0, hfa=3.0, cap=25, half=35, start="2026-11-01", groups="50",
+                sigma=11.0, tsigma=15.0, hfa=3.0, cap=30, half=35, start="2026-11-01", groups="50",
                 thresh=5.0, days=2, injuries=False),
 }
 
@@ -38,6 +38,7 @@ PIN_KEY = "CmX2KcMrXuFmNg6YFbmTxE0y9CIrOi0R"  # the key Pinnacle's own public we
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
 
 LOG = []
+CLOSES = {}
 def log(*a):
     s = " ".join(str(x) for x in a)
     print(s, flush=True)
@@ -104,10 +105,21 @@ def implied(am):
     return 1 / d if d else None
 
 def devig(a, b):
+    """Power-method no-vig probability of side a (handles favorite/longshot bias)."""
     pa, pb = implied(a), implied(b)
     if not pa or not pb:
         return None
-    return pa / (pa + pb)
+    if pa + pb <= 1:
+        return pa / (pa + pb)
+    lo, hi = 1.0, 3.0
+    for _ in range(60):
+        k = (lo + hi) / 2
+        if pa ** k + pb ** k > 1:
+            lo = k
+        else:
+            hi = k
+    k = (lo + hi) / 2
+    return pa ** k / (pa ** k + pb ** k)
 
 def num(x):
     try:
@@ -329,6 +341,12 @@ def update_results(key, L, today):
     end = today - dt.timedelta(days=1)
     if start > end:
         return res
+    for rg in res["games"]:
+        c = CLOSES.get(rg["id"]) or {}
+        if rg.get("sp") is None and (c.get("psp") is not None or c.get("bsp") is not None):
+            rg["sp"] = c.get("psp") if c.get("psp") is not None else c.get("bsp")
+        if rg.get("tot") is None and (c.get("ptot") is not None or c.get("btot") is not None):
+            rg["tot"] = c.get("ptot") if c.get("ptot") is not None else c.get("btot")
     have = {g["id"] for g in res["games"]}
     d = start
     n = 0
@@ -337,8 +355,13 @@ def update_results(key, L, today):
             if not g["completed"] or g["hs"] is None or g["as_"] is None or g["id"] in have:
                 continue
             o = g.get("odds") or {}
+            c = CLOSES.get(g["id"]) or {}
+            csp = c.get("psp") if c.get("psp") is not None else c.get("bsp")
+            ctot = c.get("ptot") if c.get("ptot") is not None else c.get("btot")
             res["games"].append(dict(id=g["id"], d=d.isoformat(), h=g["home"]["id"], a=g["away"]["id"],
-                                     hs=g["hs"], as_=g["as_"], n=g["neutral"], sp=o.get("sp"), tot=o.get("tot")))
+                                     hs=g["hs"], as_=g["as_"], n=g["neutral"],
+                                     sp=csp if csp is not None else o.get("sp"),
+                                     tot=ctot if ctot is not None else o.get("tot")))
             have.add(g["id"])
             n += 1
         d += dt.timedelta(days=1)
@@ -364,7 +387,8 @@ def fit_ratings(key, L, res, today):
         tot_pts += w * (g["hs"] + g["as_"]); tot_w += 2 * w
     avg = tot_pts / tot_w
     R = {t: 0.0 for t in teams}; O = {t: 0.0 for t in teams}; D = {t: 0.0 for t in teams}
-    k = 2.0  # pull toward average (prior games)
+    M = {t: 0.0 for t in teams}
+    k = 1.0  # pull toward average (prior games)
     for _ in range(60):
         nr = {t: [0.0, k] for t in teams}
         for g, w in zip(games, W):
@@ -375,6 +399,18 @@ def fit_ratings(key, L, res, today):
         R = {t: v[0] / v[1] for t, v in nr.items()}
         mean = sum(R.values()) / len(R)
         R = {t: v - mean for t, v in R.items()}
+        # market-implied ratings from closing spreads (expected home margin = -sp)
+        nm = {t: [0.0, 0.5] for t in teams}
+        for g, w in zip(games, W):
+            if g.get("sp") is None:
+                continue
+            h = 0 if g["n"] else hfa
+            exp = -g["sp"]
+            nm[g["h"]][0] += w * (exp - h + M[g["a"]]); nm[g["h"]][1] += w
+            nm[g["a"]][0] += w * (-exp + h + M[g["h"]]); nm[g["a"]][1] += w
+        M = {t: v[0] / v[1] for t, v in nm.items()}
+        mm = sum(M.values()) / len(M)
+        M = {t: v - mm for t, v in M.items()}
         no = {t: [0.0, k] for t in teams}; nd = {t: [0.0, k] for t in teams}
         for g, w in zip(games, W):
             h = 0 if g["n"] else hfa / 2
@@ -384,6 +420,12 @@ def fit_ratings(key, L, res, today):
             nd[g["h"]][0] += w * (g["as_"] - avg - O[g["a"]] + h); nd[g["h"]][1] += w
         O = {t: v[0] / v[1] for t, v in no.items()}
         D = {t: v[0] / v[1] for t, v in nd.items()}
+    # blend: market-implied ratings carry most weight once a team has 3+ priced games
+    priced = {t: 0 for t in teams}
+    for g in games:
+        if g.get("sp") is not None:
+            priced[g["h"]] += 1; priced[g["a"]] += 1
+    R = {t: (0.7 * M[t] + 0.3 * R[t]) if priced[t] >= 3 else R[t] for t in teams}
     # team form
     by = {t: [] for t in teams}
     for g in sorted(games, key=lambda x: x["d"]):
@@ -405,7 +447,7 @@ def fit_ratings(key, L, res, today):
                 road += 1
             else:
                 break
-        out["teams"][t] = dict(r=round(R[t], 2), o=round(O[t], 2), d=round(D[t], 2), rk=rank[t], gp=len(lst),
+        out["teams"][t] = dict(pg=priced[t], r=round(R[t], 2), o=round(O[t], 2), d=round(D[t], 2), rk=rank[t], gp=len(lst),
                                last=lst[-1][0] if lst else None,
                                form="".join("W" if x[1] > 0 else "L" for x in last5),
                                l5=round(sum(x[1] for x in last5) / len(last5), 1) if last5 else None,
@@ -452,6 +494,8 @@ def evaluate(key, L, g, rt, inj):
         avg = rt["avg"]
         hh = 0 if g["neutral"] else L["hfa"] / 2
         tot_m = (avg + th["o"] + ta["d"] + hh) + (avg + ta["o"] + th["d"] - hh)
+    model_ok = bool(th and ta and th.get("pg", 0) >= 5 and ta.get("pg", 0) >= 5)
+    e["model_ok"] = model_ok
     e["model_sp"] = round(-mu_m, 1) if mu_m is not None else None
     e["model_tot"] = round(tot_m, 1) if tot_m is not None else None
     # pinnacle fair
@@ -512,14 +556,16 @@ def evaluate(key, L, g, rt, inj):
         why.append("No line posted yet.")
     elif p:
         best = max((c for c in cands if c["ev_pin"] is not None), key=lambda c: c["ev_pin"], default=None)
-        if best and best["ev_pin"] >= 0.02 and (best["p_mod"] is None or best["p_mod"] >= 0.47):
+        if best and best["ev_pin"] >= 0.02 and (not model_ok or best["p_mod"] is None or best["p_mod"] >= 0.47):
             pick, verdict = best, "PLAY"
-            strong = best["ev_pin"] >= 0.04 and best["p_mod"] is not None and best["p_mod"] >= 0.52
+            strong = best["ev_pin"] >= 0.04 and (not model_ok or (best["p_mod"] is not None and best["p_mod"] >= 0.52))
             stake, tier = (15, "STRONG") if strong else (10, "PLAY")
             why.append(f"{bk} has {best['label']} {fmt_am(best['price'])}. Pinnacle's no-vig price says it hits "
                        f"{best['p_pin']*100:.1f}% → {best['ev_pin']*100:+.1f}% expected value.")
-            if best["p_mod"] is not None:
+            if best["p_mod"] is not None and model_ok:
                 why.append(f"My ratings give it {best['p_mod']*100:.0f}% ({'agrees' if best['p_mod'] >= 0.5 else 'neutral'}).")
+            elif not model_ok:
+                why.append("My ratings are still learning these teams' market prices, so this rides on Pinnacle alone.")
         else:
             why.append("Book price is not better than Pinnacle's fair price on any side — no real edge.")
             if best:
@@ -528,6 +574,9 @@ def evaluate(key, L, g, rt, inj):
     else:
         best = max((c for c in cands if c["mk"] != "ml" and c["pts"] is not None and c["ev_mod"] is not None),
                    key=lambda c: c["pts"], default=None)
+        if not model_ok:
+            why.append("No Pinnacle line yet, and my ratings haven't seen enough closing lines for these teams to trust alone — pass.")
+            best = None
         if best and best["pts"] >= L["thresh"] and best["ev_mod"] >= 0.04:
             pick, verdict, stake, tier = best, "LEAN", 10, "LEAN"
             why.append(f"Model-only lean: my ratings are {best['pts']:.1f} pts off the {bk} line on {best['label']}. "
@@ -537,9 +586,8 @@ def evaluate(key, L, g, rt, inj):
                 if qb or (key == "nba" and len(outs) >= 2):
                     verdict, stake, tier = "PASS", 0, None
                     why.append("Passed: that team has key players out, and my ratings don't know that — the line probably does.")
-        else:
-            why.append("No Pinnacle line today, and my ratings aren't far enough off the book to bet." if mu_m is not None
-                       else "No Pinnacle line and not enough games yet for my ratings — pass.")
+        elif model_ok:
+            why.append("No Pinnacle line yet, and my ratings aren't far enough off the book to bet.")
             if best:
                 pick = best
     if flag:
@@ -645,6 +693,7 @@ def main():
     log(f"mode={mode} leagues={keys} at {et:%Y-%m-%d %H:%M} ET")
     hist = load("history.json", {})
     closes = load("closes.json", {})
+    CLOSES.update(closes)
     old = {lg["key"]: lg for lg in (board or {}).get("leagues", [])}
     for k in keys:
         try:
@@ -654,7 +703,7 @@ def main():
     # prune
     live_ids = {g["id"] for lg in old.values() for g in lg["games"]}
     hist = {k: v for k, v in hist.items() if k in live_ids}
-    cutoff = (now - dt.timedelta(days=45)).isoformat()
+    cutoff = (now - dt.timedelta(days=200)).isoformat()
     closes = {k: v for k, v in closes.items() if (v.get("start") or "") >= cutoff[:10]}
     order = [k for k in LEAGUES if k in old]
     board = dict(day=et.date().isoformat(), updated=now.strftime("%Y-%m-%dT%H:%M:%SZ"), mode=mode,
