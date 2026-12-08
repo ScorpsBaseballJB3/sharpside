@@ -1047,6 +1047,8 @@ def main():
         due = set()
         for lg in (board or {}).get("leagues", []):
             for g in lg["games"]:
+                if g.get("state") == "in":
+                    due.add(lg["key"]); continue
                 if g.get("state") != "pre":
                     continue
                 try:
@@ -1055,6 +1057,10 @@ def main():
                     continue
                 mins = (st - now).total_seconds() / 60
                 if 55 <= mins <= 125:
+                    due.add(lg["key"])
+            # live games: keep scores, closing lines and grading moving
+            for g in lg["games"]:
+                if g.get("state") == "in" or (g.get("state") == "pre" and g.get("start", "") <= now.strftime("%Y-%m-%dT%H:%MZ")):
                     due.add(lg["key"])
         keys = [k for k in keys if k in due]
         if not keys:
