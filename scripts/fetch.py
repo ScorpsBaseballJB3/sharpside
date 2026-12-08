@@ -922,7 +922,7 @@ def update_props():
             try:
                 games[b["gid"]] = box_stats(L["path"], b["gid"])
             except Exception as e:
-                log(f"  props: {b['gid']} failed {str(e)[-80:]}")
+                log("  props: " + ", ".join(f"{v['player']} {v['value']:g}" for v in props.values()))
                 games[b["gid"]] = None
         g = games[b["gid"]]
         if not g:
@@ -935,7 +935,7 @@ def update_props():
                           final=done, status=det)
     save("props.json", props)
     if props:
-        log(f"  props: {', '.join(f'{v[\'player\']} {v[\'value\']:g}' for v in props.values())}")
+        log("  props: " + ", ".join(f"{v['player']} {v['value']:g}" for v in props.values()))
 
 # ---------------------------------------------------------------- play tracking
 def track_plays(g, key, plays, ts):
