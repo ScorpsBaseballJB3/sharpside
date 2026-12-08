@@ -324,8 +324,8 @@ function header(){
   const u=document.getElementById("upd");
   if(!DATA){u.innerHTML="No data yet";return}
   const t=new Date(DATA.updated);
-  u.innerHTML=LIVE_AT?`Scores live<br><b style="color:var(--play)">● ${LIVE_AT.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</b>`
-    :`Updated<br><b style="color:var(--tx)">${tET(DATA.updated,{weekday:"short",hour:"numeric",minute:"2-digit"})}</b>`;
+  u.innerHTML=LIVE_AT?`<span style="font-size:9px;opacity:.6">${VERSION}</span> Scores live<br><b style="color:var(--play)">● ${LIVE_AT.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</b>`
+    :`<span style="font-size:9px;opacity:.6">${VERSION}</span> Updated<br><b style="color:var(--tx)">${tET(DATA.updated,{weekday:"short",hour:"numeric",minute:"2-digit"})}</b>`;
   const games=allGames().filter(g=>g.state!=="post");
   const counts={all:games.length}; for(const g of games) counts[g.lg]=(counts[g.lg]||0)+1;
   const keys=["all",...DATA.leagues.map(l=>l.key)];
@@ -454,7 +454,7 @@ function card(g){
   const srcTag = e.src==="pin"?`<span style="color:var(--pin)">● Pinnacle</span>`:e.src==="cons"?`<span style="color:var(--lean)">● ${e.nbooks}-book avg</span>`:e.src==="book"?`<span style="color:var(--espn)">● 1 book</span>`:`<span>● no line</span>`;
   const lineTxt = moveTxt(g);
   const pk=e.pick;
-  const pickRow = showPick&&pk&&!cool ? `<div class="pickline" data-open="${g.id}"><div class="pickbox"><div class="l">${esc(pk.label)} <span class="mono" style="color:var(--mut);font-size:13px">${pk.listed!=null&&pk.listed!==pk.price?`<s>${am(pk.listed)}</s> `:""}${am(pk.price)}</span></div>
+  const pickRow = showPick&&pk&&!cool ? `<div class="pickline" data-open="${g.id}" onclick="tapOpen(event,'${g.id}')"><div class="pickbox"><div class="l">${esc(pk.label)} <span class="mono" style="color:var(--mut);font-size:13px">${pk.listed!=null&&pk.listed!==pk.price?`<s>${am(pk.listed)}</s> `:""}${am(pk.price)}</span></div>
       <div class="s">${pk.ev!=null?`<span class="pos">${pk.ev>0?"+":""}${pk.ev}% EV</span> · `:""}<b style="color:var(--tx)">${esc(pk.book||"")}</b> · ${e.src==="pin"?"vs Pinnacle":e.src==="cons"?"vs book avg":"model"}</div></div>
       <div class="stake">$${stakeFor(e.tier)}<small>STAKE</small></div></div>` : "";
   // comparison table: every book side by side
@@ -474,7 +474,7 @@ function card(g){
   const stripe=`<div class="stripe" style="background:linear-gradient(180deg,${col(g.away)} 0 50%,${col(g.home)} 50% 100%)"></div>`;
   const slipBtn=g.state==="pre"&&!e.flag?`<button class="addb sm" data-log="${g.id}" aria-label="Add to slip">＋</button>`:"";
   return `<div class="game v-${cool&&showPick?"PASS":v} ${openId===g.id?"open":""}" data-id="${g.id}">${stripe}
-   <div class="gtop" data-open="${g.id}">
+   <div class="gtop" data-open="${g.id}" onclick="tapOpen(event,'${g.id}')">
      <div class="teams">${tm(g.away)}${tm(g.home,1)}
        <div class="meta">${when}${g.neutral?" · Neutral":""}${g.tv?" · "+esc(g.tv):""} · ${LG[g.lg]}</div>
        <div class="ln">${lineTxt}</div>${pubTag(g)}</div>
@@ -511,11 +511,20 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
+const VERSION="v14";
+function tapOpen(ev,id){
+  if(ev.target.closest("[data-log]")) return;
+  ev.stopPropagation(); openId=openId===id?null:id; moreId=null; render();
+}
+function tapRow(ev,id){
+  if(ev.target.closest("[data-log]")) return;
+  ev.stopPropagation(); openId=openId===id?null:id; moreId=null; render();
+}
 function playRow(g){
   if(openId===g.id) return card(g);
   const e=g.edge, pk=e.pick, v=vclass(g);
   const star=e.tier==="STRONG"?` <span style="color:var(--strong)">★</span>`:"";
-  return `<div class="prow v-${v}" data-prow="${g.id}">
+  return `<div class="prow v-${v}" data-prow="${g.id}" onclick="tapRow(event,'${g.id}')">
     <div class="pl1"><b>${esc(pk.label)}</b> <span class="mono">${pk.listed!=null&&pk.listed!==pk.price?"+100":am(pk.price)}</span>${star}</div>
     <div class="pl2">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{hour:"numeric",minute:"2-digit"})} · ${esc(pk.book||"")} · <span style="color:var(--play);font-weight:700">Why ▾</span></div>
     <div class="pst">$${stakeFor(e.tier)}</div>
@@ -829,7 +838,7 @@ function openSheet(g){
   document.getElementById("closeS").onclick=closeSheet;
 }
 function openHelp(){
-  document.getElementById("sheetIn").innerHTML=viewHow()+`<button class="btn ghost" style="width:100%;margin-top:14px" id="closeS">Close</button>`;
+  document.getElementById("sheetIn").innerHTML=viewHow()+`<div class="meta" style="text-align:center;margin-top:10px">Sharp Side ${VERSION}</div>`+`<button class="btn ghost" style="width:100%;margin-top:14px" id="closeS">Close</button>`;
   document.getElementById("sheet").classList.add("on");
   document.getElementById("closeS").onclick=closeSheet;
 }
@@ -902,8 +911,8 @@ document.addEventListener("click",e=>{
   const bb=e.target.closest("#backupBtn"); if(bb){doBackup(bb);return}
   if(e.target.closest("#slipbar")){tab="bets";openId=null;render();window.scrollTo({top:0});return}
   const dh=e.target.closest("[data-day]"); if(dh){const d=dh.dataset.day; openDays.has(d)?openDays.delete(d):openDays.add(d); render(); return}
-  const pr=e.target.closest("[data-prow]"); if(pr){openId=openId===pr.dataset.prow?null:pr.dataset.prow;moreId=null;render();return}
-  const o=e.target.closest("[data-open]"); if(o){openId=openId===o.dataset.open?null:o.dataset.open;render();return}
+
+
   const r=e.target.closest("[data-res]"); if(r){const bs=store.get();const b=bs.find(x=>String(x.at)===r.dataset.bid);if(b&&b.auto){r.textContent="✓";setTimeout(render,700);return}if(b){b.res=b.res===r.dataset.res?null:r.dataset.res;b.manual=!!b.res;b.gradedAt=b.res?Date.now():null}store.set(bs);render();return}
   const d=e.target.closest("[data-del]"); if(d){if(confirmDel(d)){const bs=store.get().filter(x=>String(x.at)!==d.dataset.del);store.set(bs);render()}return}
   if(e.target.id==="sheet") closeSheet();
