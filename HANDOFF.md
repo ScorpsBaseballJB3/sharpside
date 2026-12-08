@@ -12,7 +12,10 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Skip a play: ✕ under ＋ on Plays tab → "Skipped (n)" per day, ↩︎ to restore (saved per device).
 - Dec 8: "Buying points?" button replaced by a tag on spreads/totals: green "✓ Buy ½ pt" or red "✗ Don't buy" with EV change (½ pt at ~-15 cents more juice).
 
+- Dec 8: Any bet listed at -110 is ALWAYS treated as even money (+100). Parlays also get a boost at his book, amount unknown yet; until known, price parlays at listed odds and flag that they may be better.
+
 ## Open items
+- Find out the parlay boost size (compare slip "to win" vs ticket after placing, or a past parlay ticket).
 - (none)
 
 ## Speed notes (Dec 8)
