@@ -14,3 +14,6 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 ## Open items
 - (none)
+
+## Speed notes (Dec 8)
+- Fixed laggy taps: game details only built for the open game; cached date formatters, bets and game list per tap; removed blur effects on header/tab bar. Board render ~180ms → ~30ms (throttled test).

@@ -24,7 +24,7 @@
 html,body{margin:0;background:var(--bg);color:var(--tx);font-family:Inter,system-ui,sans-serif;font-size:15px}
 body{background:radial-gradient(1200px 600px at 10% -10%,#1d2a6b55,transparent),radial-gradient(900px 500px at 110% 0%,#0f6b5a33,transparent),var(--bg);min-height:100vh;padding-bottom:92px}
 .mono{font-family:"JetBrains Mono",monospace}
-header{position:sticky;top:0;z-index:20;background:linear-gradient(#0b1020f2,#0b1020d9);backdrop-filter:blur(12px);border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 12px) 16px 10px}
+header{position:sticky;top:0;z-index:20;background:#0b1020;border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top) + 12px) 16px 10px}
 .brand{display:flex;align-items:center;gap:10px}
 .logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,#1e2a66,#0b1020);display:grid;place-items:center;border:1px solid var(--line)}
 .brand h1{font-size:21px;margin:0;font-weight:800;letter-spacing:-.4px}
@@ -116,7 +116,7 @@ table.cmp td:first-child,table.cmp th:first-child{text-align:left}
 .btn:disabled{opacity:.4}
 .empty{text-align:center;color:var(--mut);padding:40px 20px;background:var(--card);border:1px dashed var(--line);border-radius:var(--r)}
 .empty b{display:block;font-size:34px;margin-bottom:6px}
-nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#0b1020f0;backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 6px calc(env(safe-area-inset-bottom) + 8px)}
+nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#0b1020f0;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 6px calc(env(safe-area-inset-bottom) + 8px)}
 nav.tabs button{flex:1;min-width:0;background:none;border:0;color:var(--dim);font-family:inherit;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;cursor:pointer}
 nav.tabs button svg{width:24px;height:24px}
 nav.tabs button.on{color:var(--play)}
@@ -167,14 +167,14 @@ nav.tabs button.on{color:var(--play)}
 .dayh{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0 8px;cursor:pointer}
 .dayh.on{border-color:#34e89e55}
 .dayh b{font-size:15px}.dayh small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}
-.slipbar{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 74px);z-index:29;background:#151d3bf2;backdrop-filter:blur(10px);border:1px solid #34e89e55;border-radius:14px;padding:11px 14px;justify-content:space-between;align-items:center;font-size:13.5px;cursor:pointer;box-shadow:0 8px 24px -8px #000}
+.slipbar{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 74px);z-index:29;background:#151d3bf2;border:1px solid #34e89e55;border-radius:14px;padding:11px 14px;justify-content:space-between;align-items:center;font-size:13.5px;cursor:pointer;box-shadow:0 8px 24px -8px #000}
 body{padding-bottom:150px!important}
 input,select,textarea{font-size:16px!important}
 .adjs{font-size:12.5px;color:var(--mut);margin:-4px 0 10px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:10px;line-height:1.5}
 [data-open],[data-prow],[data-day],[data-more],[data-log],[data-t],[data-lg],[data-bday]{cursor:pointer;-webkit-tap-highlight-color:rgba(52,232,158,.15)}
 .gtop *,.pickline *,.prow *{cursor:pointer}
 .whyhint{font-size:11px;font-weight:800;color:var(--play);margin-top:6px;letter-spacing:.3px}
-html,body{touch-action:manipulation}
+html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .gtop:active,.prow:active,.pickline:active{opacity:.75;transform:scale(.995)}
 .gtop,.prow,.pickline{transition:opacity .08s,transform .08s;user-select:none;-webkit-user-select:none}
 .chiprow{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
@@ -239,13 +239,15 @@ const LEAGUE_HFA={nfl:1.5,cfb:2.5,nba:2.0,cbb:3.0};
 let DATA=null, CLOSES={}, PLAYS={}, recLg="all", tab="plays", lg="all", day="all", q="", playsOnly=false, openId=null;
 
 const store = {
-  get(){ try{ return JSON.parse(localStorage.getItem("ss_bets")||"[]") }catch(e){ return [] } },
-  set(v){ try{ localStorage.setItem("ss_bets", JSON.stringify(v)) }catch(e){} }
+  _c:null,
+  get(){ if(this._c) return this._c; let v; try{ v=JSON.parse(localStorage.getItem("ss_bets")||"[]") }catch(e){ v=[] } this._c=v; queueMicrotask(()=>{this._c=null}); return v; },
+  set(v){ this._c=null; try{ localStorage.setItem("ss_bets", JSON.stringify(v)) }catch(e){} }
 };
 const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const am = v => v==null?"":(v>0?"+":"")+Math.round(v);
 const sp = v => v==null?"–":(v==0?"PK":(v>0?"+":"")+(+v));
-const tET = (iso,opt) => new Date(iso).toLocaleString("en-US",Object.assign({timeZone:"America/New_York"},opt));
+const _fmt={};
+const tET = (iso,opt) => { const k=JSON.stringify(opt||{}); const f=_fmt[k]||(_fmt[k]=new Intl.DateTimeFormat("en-US",Object.assign({timeZone:"America/New_York"},opt))); return f.format(new Date(iso)); };
 const dayKey = iso => tET(iso,{year:"numeric",month:"2-digit",day:"2-digit"});
 const nowMs = () => Date.now();
 
@@ -383,11 +385,13 @@ async function liveProps(){
   if(changed){ autoGrade(); softRender(); }
 }
 
+let _ag=null;
 function allGames(){
   if(!DATA) return [];
+  if(_ag) return _ag;
   const out=[];
   for(const L of DATA.leagues) for(const g of L.games) out.push(Object.assign({lg:L.key},g));
-  return out.sort((a,b)=>a.start.localeCompare(b.start));
+  _ag=out.sort((a,b)=>a.start.localeCompare(b.start)); queueMicrotask(()=>{_ag=null}); return _ag;
 }
 function vclass(g){ const e=g.edge||{}; if(e.verdict==="NO BET") return "NOBET"; if(e.tier==="STRONG") return "STRONG"; return e.verdict||"PASS"; }
 
@@ -668,13 +672,13 @@ function card(g){
   // comparison table: every book side by side
   const bk=(g.books||[]);
   const rowB=(name,b,cls)=>`<tr${cls?` class="${cls}"`:""}><td>${name}</td><td class="mono">${b.sp!=null?sp(b.sp)+` <small>${am(b.sp_h)}</small>`:"–"}</td><td class="mono">${b.tot??"–"}${b.o?` <small>${am(b.o)}</small>`:""}</td><td class="mono">${b.ml_h?am(b.ml_h)+" / "+am(b.ml_a):"–"}</td></tr>`;
-  const cmp=`<table class="cmp"><tr><th>Book</th><th>${esc(g.home.abbr||"Home")} spread</th><th>Total</th><th>ML ${esc(g.home.abbr||"")}/${esc(g.away.abbr||"")}</th></tr>
+  const cmp=moreId!==g.id?"":`<table class="cmp"><tr><th>Book</th><th>${esc(g.home.abbr||"Home")} spread</th><th>Total</th><th>ML ${esc(g.home.abbr||"")}/${esc(g.away.abbr||"")}</th></tr>
     ${p.sp!=null||p.tot!=null?rowB(`<b style="color:var(--pin)">Pinnacle</b>`,p):""}
     ${bk.map(b=>rowB(esc(b.book),b)).join("")}
     <tr><td><b>Fair</b></td><td class="mono">${e.fair_sp!=null?sp(e.fair_sp):"–"}</td><td class="mono">${e.fair_tot??"–"}</td><td class="mono">${e.fair_ml_h!=null?(e.fair_ml_h*100).toFixed(0)+"% / "+((1-e.fair_ml_h)*100).toFixed(0)+"%":"–"}</td></tr>
     <tr><td><b>My model</b>${e.model_ok?"":` <small style="color:var(--mut)">(learning)</small>`}</td><td class="mono">${e.model_sp!=null?sp(e.model_sp):"–"}</td><td class="mono">${e.model_tot??"–"}</td><td>–</td></tr>
   </table>`;
-  const cands=(e.cands||[]).map(c=>{const ev=c.evp??c.evm;return `<tr><td>${esc(c.label)} <small style="color:var(--mut)">${c.listed!=null&&c.listed!==c.price?`<s>${am(c.listed)}</s> `:""}${am(c.price)}</small></td><td class="mono ${ev>0?"pos":"neg"}">${ev==null?"–":(ev>0?"+":"")+ev+"%"}</td><td style="color:var(--mut);font-size:11px">${esc(c.book||"")}</td></tr>`}).join("");
+  const cands=moreId!==g.id?"":(e.cands||[]).map(c=>{const ev=c.evp??c.evm;return `<tr><td>${esc(c.label)} <small style="color:var(--mut)">${c.listed!=null&&c.listed!==c.price?`<s>${am(c.listed)}</s> `:""}${am(c.price)}</small></td><td class="mono ${ev>0?"pos":"neg"}">${ev==null?"–":(ev>0?"+":"")+ev+"%"}</td><td style="color:var(--mut);font-size:11px">${esc(c.book||"")}</td></tr>`}).join("");
   const wx = g.wx?`<div class="box"><small>Forecast</small><b>${g.wx.wind} mph</b><em>${g.wx.rain>=0.5?"rain "+g.wx.rain+"mm · ":""}${g.wx.temp!=null?g.wx.temp+"°":""}</em></div>` : g.weather?`<div class="box"><small>Weather</small><b>${g.weather.temp!=null?g.weather.temp+"°":""}</b><em>${esc(g.weather.text||"")}</em></div>`:
              g.indoor?`<div class="box"><small>Weather</small><b>Indoors</b><em>no factor</em></div>`:"";
   const coolNote = cool&&showPick?`<div class="warn">You just took a loss. This pick stays hidden for ${cool.left} more min — no chasing.</div>`:"";
@@ -689,7 +693,7 @@ function card(g){
      <div class="side">${slipBtn}${pill}<div class="whyhint">${openId===g.id?"Close ▲":"Why ▾"}</div><div class="meta" style="margin-top:6px">${live?`<b class="mono" style="color:var(--tx);font-size:14px">${g.as_??""}-${g.hs??""}</b>`:srcTag}</div></div>
    </div>
    ${moneyBars(g)}${pickRow}
-   <div class="det">
+   <div class="det">${openId!==g.id?"":`
      ${coolNote}
      ${e.flag?`<div class="warn" style="margin:0 0 12px">⛔ ${esc(e.flag)}</div>`:""}
      ${facts(g)}
@@ -710,7 +714,7 @@ function card(g){
        <div class="subh">Matchup</div>
        <div class="tcols">${teamCol(g.away,(g.teamstats||{}).away,(g.inj||{}).away,g,"away")}${teamCol(g.home,(g.teamstats||{}).home,(g.inj||{}).home,g,"home")}</div>
        ${g.note?`<div class="meta" style="margin-top:10px">${esc(g.note)}</div>`:""}
-     </div>`:""}
+     </div>`:""}`}
    </div></div>`;
 }
 
@@ -915,7 +919,8 @@ function stakeFor(tier,g){
   return Math.max(1,Math.round(bk*(tier==="STRONG"?0.0375:0.025)));
 }
 function back_(b){ return b.res==="L"?0:(b.res?b.stake+(b.res==="W"?profit(b):0):0); }
-const ETday=st=>new Date(st).toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+const _etd=new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"});
+const ETday=st=>_etd.format(new Date(st));
 function betDay(b){ const g=allGames().find(x=>x.id===b.gid);const c=CLOSES[b.gid];return ETday((g&&g.start)||(c&&c.start)||new Date(b.at).toISOString()); }
 let openDays=null, showCard=false;
 
