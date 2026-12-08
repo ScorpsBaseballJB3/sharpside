@@ -1198,6 +1198,19 @@ def evaluate(key, L, g, rt, inj):
         why.insert(0, flag)
     e.update(verdict=verdict, stake=stake, tier=tier, why=why, flag=flag)
     r3 = lambda v: None if v is None else round(v, 3)
+    if pick and pin and verdict in ("PLAY", "LEAN"):
+        h = g.get("hist") or []
+        if pick["mk"] == "spread" and pin.get("sp") is not None:
+            ps = [x.get("psp") for x in h if x.get("psp") is not None]
+            sgn = 1 if pick["side"] == "home" else -1
+            pin_side_now = pin["sp"] * sgn
+            if len(ps) >= 2 and (ps[-1] - ps[0]) * sgn <= -0.5 and pick["line"] - pin_side_now >= 0.5:
+                e["stale"] = dict(was=round(ps[0] * sgn, 1), now=pin_side_now)
+        elif pick["mk"] == "total" and pin.get("tot") is not None:
+            pt = [x.get("ptot") for x in h if x.get("ptot") is not None]
+            sgn = 1 if pick["side"] == "under" else -1  # under wants higher numbers
+            if len(pt) >= 2 and (pt[-1] - pt[0]) * sgn <= -0.5 and (pick["line"] - pin["tot"]) * sgn >= 0.5:
+                e["stale"] = dict(was=pt[0], now=pin["tot"])
     if pick:
         ev = pick["ev_fair"] if pick["ev_fair"] is not None else pick["ev_mod"]
         e["pick"] = dict(mk=pick["mk"], side=pick["side"], label=pick["label"], line=pick["line"], price=pick["price"],

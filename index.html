@@ -190,6 +190,11 @@ html,body{touch-action:manipulation}
 .vline{font-size:13.5px;line-height:1.45;padding:9px 11px;border-radius:10px;background:var(--card);border:1px solid var(--line);margin-bottom:10px}
 .vline.good{border-color:#34e89e66}.vline.bad{border-color:#ff5c7a77;color:#ffb3c1}
 .fact{font-size:12.5px;line-height:1.45;margin:4px 0}
+.tbadge{display:inline-block;font-size:11px;font-weight:800;border-radius:7px;padding:3px 7px;margin-top:5px}
+.tbadge.now{background:#ffc83d22;color:var(--strong);border:1px solid #ffc83d66}
+.tbadge.wait{background:#5fb3ff1f;color:var(--lean);border:1px solid #5fb3ff55}
+.kchip.key{border-color:#ffc83d77;color:var(--strong)}
+.kchip.warnc{border-color:#ff5c7a77;color:#ff8fa3}
 .fade{animation:fd .35s ease}
 @keyframes fd{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 </style>
@@ -406,6 +411,40 @@ function adjParts(e){
   }
   return {inj,other};
 }
+/* bet now / wait */
+function timing(g){
+  const e=g.edge||{}, pk=e.pick; if(!pk||g.state!=="pre"||!["PLAY","LEAN"].includes(e.verdict)) return "";
+  if(e.stale) return `<span class="tbadge now">⚡ Stale line — bet now</span>`;
+  const h=g.hist||[];
+  let moveAgainst=false;
+  if(pk.mk==="spread"){ const k=h.some(x=>x.psp!=null)?"psp":"bsp"; const v=h.map(x=>x[k]).filter(x=>x!=null); const sg=pk.side==="home"?1:-1;
+    if(v.length>=2&&(v[v.length-1]-v[0])*sg<0) moveAgainst=true; }
+  if(pk.mk==="total"){ const k=h.some(x=>x.ptot!=null)?"ptot":"btot"; const v=h.map(x=>x[k]).filter(x=>x!=null); const sg=pk.side==="under"?1:-1;
+    if(v.length>=2&&(v[v.length-1]-v[0])*sg<0) moveAgainst=true; }
+  const pub=(g.pub||{})[pk.mk==="total"?"total":"spread"]||{};
+  const mine=(pub[pk.side]||{}).t, other=pk.mk==="total"?(pub[pk.side==="over"?"under":"over"]||{}).t:(pub[pk.side==="home"?"away":"home"]||{}).t;
+  const hrs=(new Date(g.start)-Date.now())/36e5;
+  if(moveAgainst||(mine||0)>=60) return `<span class="tbadge now">⏱️ Bet now</span>`;
+  if((other||0)>=65&&hrs>3) return `<span class="tbadge wait">⏳ Wait — public may push it your way</span>`;
+  return "";
+}
+/* NFL key numbers: better side of 3 or 7 at another book */
+function keyNudge(g){
+  const e=g.edge||{}, pk=e.pick; if(g.lg!=="nfl"||!pk||pk.mk!=="spread"||pk.line==null) return "";
+  let best=null;
+  for(const b of (g.books||[])){ if(b.sp==null) continue; const L=pk.side==="home"?b.sp:-b.sp; const pr=pk.side==="home"?b.sp_h:b.sp_a;
+    for(const k of [-7,-3,3,7]) if(pk.line<k&&k<=L&&(!best||L>best.L)) best={L,book:b.book,pr}; }
+  return best?`<span class="kchip key">🔑 ${sp(best.L)} at ${esc(best.book)}${best.pr?` (${am(best.pr)})`:""}</span>`:"";
+}
+/* your record betting each team in this game */
+function myTeamRec(g){
+  const out=[];
+  for(const [t,nm] of [[g.away,g.away.short],[g.home,g.home.short]]){
+    const L=store.get().filter(b=>b.res&&b.mk!=="total"&&b.mk!=="prop"&&b.game&&((b.side==="home"&&b.game.split(" @ ")[1]===nm)||(b.side==="away"&&b.game.split(" @ ")[0]===nm)));
+    if(L.length>=3){ const w=L.filter(b=>b.res==="W").length,l=L.filter(b=>b.res==="L").length; out.push(`<span class="kchip ${w>=l?"":"warnc"}">🧾 You: ${w}-${l} on ${esc(nm)}</span>`); }
+  }
+  return out.join("");
+}
 function chips(g){
   const e=g.edge||{}, out=[];
   const h=g.hist||[], k=h.some(x=>x.psp!=null)?"psp":"bsp", f=h.find(x=>x[k]!=null), l=[...h].reverse().find(x=>x[k]!=null);
@@ -424,7 +463,8 @@ function chips(g){
   // same rest spot for both teams cancels out — don't show it
   for(const tag of ["short week","B2B","no rest"]){ const both=out.filter(c=>c.startsWith("😴")&&c.endsWith(tag)); if(both.length===2) for(const c of both) out.splice(out.indexOf(c),1); }
   if(g.wx&&(g.wx.wind>=12||g.wx.rain>=2)) out.push(`🌬️ ${g.wx.wind} mph${g.wx.rain>=2?" · rain":""}`);
-  return out.length?`<div class="chiprow">${out.map(c=>`<span class="kchip">${c}</span>`).join("")}</div>`:"";
+  const extra=keyNudge(g)+myTeamRec(g);
+  return (out.length||extra)?`<div class="chiprow">${out.map(c=>`<span class="kchip">${c}</span>`).join("")}${extra}</div>`:"";
 }
 function moneyBars(g){
   const p=(g.pub||{}).spread; if(!p||!p.home||!p.away||p.home.t==null) return "";
@@ -540,7 +580,7 @@ function card(g){
   const lineTxt = moveTxt(g);
   const pk=e.pick;
   const pickRow = showPick&&pk&&!cool ? `<div class="pickline" data-open="${g.id}" onclick="tapOpen(event,'${g.id}')"><div class="pickbox"><div class="l">${esc(pk.label)} <span class="mono" style="color:var(--mut);font-size:13px">${pk.listed!=null&&pk.listed!==pk.price?`<s>${am(pk.listed)}</s> `:""}${am(pk.price)}</span></div>
-      <div class="s">${pk.ev!=null?`<span class="pos">${pk.ev>0?"+":""}${pk.ev}% EV</span> · `:""}<b style="color:var(--tx)">${esc(pk.book||"")}</b> · ${e.src==="pin"?"vs Pinnacle":e.src==="cons"?"vs book avg":"model"}</div></div>
+      <div class="s">${pk.ev!=null?`<span class="pos">${pk.ev>0?"+":""}${pk.ev}% EV</span> · `:""}<b style="color:var(--tx)">${esc(pk.book||"")}</b> · ${e.src==="pin"?"vs Pinnacle":e.src==="cons"?"vs book avg":"model"}</div>${timing(g)}</div>
       <div class="stake">$${stakeFor(e.tier)}<small>STAKE</small></div></div>` : "";
   // comparison table: every book side by side
   const bk=(g.books||[]);
@@ -595,7 +635,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v16";
+const VERSION="v17";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -625,7 +665,7 @@ function playRow(g){
   const star=e.tier==="STRONG"?` <span style="color:var(--strong)">★</span>`:"";
   return `<div class="prow v-${v}" data-prow="${g.id}" onclick="tapRow(event,'${g.id}')">
     <div class="pl1"><b>${esc(pk.label)}</b> <span class="mono">${pk.listed!=null&&pk.listed!==pk.price?"+100":am(pk.price)}</span>${star}</div>
-    <div class="pl2">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{hour:"numeric",minute:"2-digit"})} · ${esc(pk.book||"")} · <span style="color:var(--play);font-weight:700">Why ▾</span></div>
+    ${timing(g)?`<div style="grid-column:1">${timing(g)}</div>`:""}<div class="pl2">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{hour:"numeric",minute:"2-digit"})} · ${esc(pk.book||"")} · <span style="color:var(--play);font-weight:700">Why ▾</span></div>
     <div class="pst">$${stakeFor(e.tier)}</div>
     <button class="addb" data-log="${g.id}" aria-label="Add to slip">＋</button></div>`;
 }
@@ -966,6 +1006,8 @@ function viewHow(){
   <p>The tag is based on the book ESPN lists. If another of your books has a better number, take it — the edge only grows.</p>
   <h3>What the model knows</h3>
   <p>Market ratings built from every closing line this season (how the market has priced each team), each team's results vs the market (ATS, cover margin, O/U), injuries valued in points (NBA by scoring and minutes, NFL starting QBs), rest and travel (back-to-backs, byes, time zones, west-coast teams at 1 PM), wind and rain for football totals, and reverse line moves (most bets one way, line moves the other). Every adjustment is listed on the game under "Model adjusted for".</p>
+  <h3>Tags</h3>
+  <p>⚡ Stale line: Pinnacle already moved and this book hasn't — bet before it adjusts. ⏱️ Bet now: the line is moving away from you or the public is on your side. ⏳ Wait: the public is on the other side, so the number may get better. 🔑 Key number: another book has the better side of 3 or 7. 🧾 Your record betting that team (3+ bets). The slip bar shows today's money at risk as a % of your bankroll — yellow at 20%, red at 35%.</p>
   <h3>Record</h3>
   <p>Every PLAY and LEAN the page calls gets tracked and graded on its own, at the stake shown — whether you bet it or not. That's how you'll know if it works.</p>
   <h3>My Bets</h3>
@@ -982,7 +1024,11 @@ function slipBar(){
   if(!pend.length||tab==="bets"){el.style.display="none";return}
   const live=pend.filter(b=>{const g=allGames().find(x=>x.id===b.gid);return g&&g.state==="in"}).length;
   el.style.display="flex";
-  el.innerHTML=`<span>🧾 <b>Slip</b> · ${pend.length} bet${pend.length==1?"":"s"} · $${pend.reduce((s,b)=>s+(+b.stake||0),0).toFixed(0)} riding${live?` · <span style="color:var(--nobet)">● ${live} live</span>`:""}</span><span style="color:var(--mut)">View ›</span>`;
+  const today=ETday(new Date().toISOString());
+  const risk=store.get().filter(b=>betDay(b)===today).reduce((s,b)=>s+(+b.stake||0),0);
+  const bk=Math.max(1,bankCfg().amt), pct=Math.round(risk/bk*100), col=pct>=35?"var(--nobet)":pct>=20?"var(--strong)":"var(--play)";
+  el.innerHTML=`<div style="flex:1"><div style="display:flex;justify-content:space-between"><span>🧾 <b>Slip</b> · ${pend.length} bet${pend.length==1?"":"s"} · $${pend.reduce((s,b)=>s+(+b.stake||0),0).toFixed(0)} riding${live?` · <span style="color:var(--nobet)">● ${live} live</span>`:""}</span><span style="color:var(--mut)">View ›</span></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:11px;color:var(--mut)"><span>Today ${pct}% of bankroll</span><div style="flex:1;height:5px;background:var(--line);border-radius:3px;overflow:hidden"><div style="height:100%;width:${Math.min(100,pct)}%;background:${col}"></div></div></div></div>`;
 }
 function render(){
   header(); slipBar();
