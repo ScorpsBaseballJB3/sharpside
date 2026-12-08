@@ -507,12 +507,25 @@ AN_SPORT = {"nfl": "nfl", "cfb": "ncaaf", "nba": "nba", "cbb": "ncaab"}
 AN_BOOKS = {15: "Consensus", 30: "Open", 68: "DraftKings", 69: "FanDuel", 71: "BetRivers", 75: "BetMGM",
             79: "bet365", 123: "Caesars", 972: "Fanatics", 76: "PointsBet", 247: "ESPN BET", 1006: "Fanatics"}
 
+WEEK1 = {"nfl": dt.date(2026, 9, 8), "cfb": dt.date(2026, 8, 25)}  # Tuesday before week 1
+
 def action_network(key, days):
     out = []
+    seen_weeks = set()
     for d in days:
-        url = (f"https://api.actionnetwork.com/web/v1/scoreboard/{AN_SPORT[key]}?period=game"
-               f"&bookIds=15,30,68,69,71,75,79,123,972,247&date={d:%Y%m%d}")
-        if key in ("cbb", "cfb"):
+        if key in WEEK1:
+            wk = max(1, (d - WEEK1[key]).days // 7 + 1)
+            if wk in seen_weeks:
+                continue
+            seen_weeks.add(wk)
+            url = (f"https://api.actionnetwork.com/web/v1/scoreboard/{AN_SPORT[key]}?period=game"
+                   f"&bookIds=15,30,68,69,71,75,79,123,972,247&week={wk}&season=2026")
+            if key == "cfb":
+                url += "&division=FBS"
+        else:
+            url = (f"https://api.actionnetwork.com/web/v1/scoreboard/{AN_SPORT[key]}?period=game"
+                   f"&bookIds=15,30,68,69,71,75,79,123,972,247&date={d:%Y%m%d}")
+        if key == "cbb":
             url += "&division=D1"
         hdr = {"Origin": "https://www.actionnetwork.com", "Referer": "https://www.actionnetwork.com/"}
         try:
@@ -622,6 +635,9 @@ def note_home(g):
 
 def backfill_market(key, L, res, max_days=130):
     """Fill closing spread/total for this season's finished games from Action Network's consensus line."""
+    if res.get("mkt_v") != 2:
+        res["mkt_days"] = [] if key in ("nfl", "cfb") else res.get("mkt_days", [])
+        res["mkt_v"] = 2
     done_days = set(res.get("mkt_days", []))
     byday = {}
     for rg in res["games"]:
@@ -629,17 +645,24 @@ def backfill_market(key, L, res, max_days=130):
             byday.setdefault(rg["d"], []).append(rg)
     todo = sorted(d for d in byday if d not in done_days)[:max_days]
     filled = 0
+    an_week = {}
     for ds in todo:
         d = dt.date.fromisoformat(ds)
         try:
-            an = action_network(key, [d])
+            if key in WEEK1:
+                wk = max(1, (d - WEEK1[key]).days // 7 + 1)
+                if wk not in an_week:
+                    an_week[wk] = action_network(key, [d])
+                an = an_week[wk]
+            else:
+                an = action_network(key, [d])
         except Exception as e:
             log(f"  backfill {ds} failed {str(e)[-60:]}")
             continue
         eg = espn_day(L, d)
         for g in eg:
             note_home(g)
-        mp = match_games(eg, an, "backfill") if an else {}
+        mp = match_games(eg, [x for x in an if abs((dt.datetime.fromisoformat(str(x.get('start')).replace('Z', '+00:00')).astimezone(ET).date() - d).days) <= 1], "backfill") if an else {}
         rid = {rg["id"]: rg for rg in byday[ds]}
         for gid, (x, flipped) in mp.items():
             rg = rid.get(gid)
@@ -1155,6 +1178,8 @@ def box_stats(path, gid):
 
 def update_props():
     bets = load("mybets.json", [])
+    if isinstance(bets, dict):
+        bets = bets.get("bets", [])
     props = load("props.json", {})
     games = {}
     for b in bets:
