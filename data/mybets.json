@@ -23,13 +23,16 @@
   "game": "Cowboys @ Seahawks",
   "label": "Cooper Kupp over 27.5 rec yds (prop)",
   "mk": "prop",
-  "side": null,
-  "line": null,
+  "side": "over",
+  "line": 27.5,
   "listed": -112,
   "price": -112,
   "stake": 15,
   "res": null,
-  "book": "My Book"
+  "book": "My Book",
+  "player": "Cooper Kupp",
+  "stat": "receivingYards",
+  "statLabel": "rec yds"
  },
  {
   "at": 1765150000003,
@@ -39,13 +42,16 @@
   "game": "Cowboys @ Seahawks",
   "label": "Smith-Njigba under 112.5 rec yds (prop)",
   "mk": "prop",
-  "side": null,
-  "line": null,
+  "side": "under",
+  "line": 112.5,
   "listed": -115,
   "price": -115,
   "stake": 15,
   "res": null,
-  "book": "My Book"
+  "book": "My Book",
+  "player": "Jaxon Smith-Njigba",
+  "stat": "receivingYards",
+  "statLabel": "rec yds"
  },
  {
   "at": 1765150000004,
@@ -55,14 +61,17 @@
   "game": "Cowboys @ Seahawks",
   "label": "CeeDee Lamb anytime rec TD (prop)",
   "mk": "prop",
-  "side": null,
-  "line": null,
+  "side": "over",
+  "line": 0.5,
   "listed": 124,
   "price": 124,
   "stake": 15,
   "res": "W",
   "book": "My Book",
-  "gradedAt": 1765163000000
+  "gradedAt": 1765163000000,
+  "player": "CeeDee Lamb",
+  "stat": "receivingTouchdowns",
+  "statLabel": "rec TD"
  },
  {
   "at": 1765150000005,

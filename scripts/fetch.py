@@ -884,6 +884,59 @@ def evaluate(key, L, g, rt, inj):
     g["inj"] = {"home": inj.get(hm["id"]) or inj.get(hm["name"]) or [],
                 "away": inj.get(aw["id"]) or inj.get(aw["name"]) or []}
 
+
+# ---------------------------------------------------------------- live player props (Coach's logged prop bets)
+LG_BY_PATH = {L["path"]: k for k, L in LEAGUES.items()}
+
+def box_stats(path, gid):
+    js = get_json(f"{ESPN}/{path}/summary?event={gid}", tries=2)
+    out = {}
+    for team in (js.get("boxscore") or {}).get("players", []) or []:
+        for cat in team.get("statistics", []) or []:
+            keys = cat.get("keys") or []
+            for a in cat.get("athletes", []) or []:
+                nm = (a.get("athlete") or {}).get("displayName")
+                for k, v in zip(keys, a.get("stats", []) or []):
+                    try:
+                        out.setdefault(nm, {})[k] = float(str(v).replace(",", ""))
+                    except Exception:
+                        pass
+    comp = ((js.get("header") or {}).get("competitions") or [{}])[0]
+    st = (comp.get("status") or {}).get("type") or {}
+    return out, st.get("state"), bool(st.get("completed")), st.get("shortDetail")
+
+def update_props():
+    bets = load("mybets.json", [])
+    props = load("props.json", {})
+    games = {}
+    for b in bets:
+        if b.get("mk") != "prop" or not b.get("player") or not b.get("stat"):
+            continue
+        key = str(b["at"])
+        if props.get(key, {}).get("final"):
+            continue
+        L = LEAGUES.get(b.get("lg"))
+        if not L:
+            continue
+        if b["gid"] not in games:
+            try:
+                games[b["gid"]] = box_stats(L["path"], b["gid"])
+            except Exception as e:
+                log(f"  props: {b['gid']} failed {str(e)[-80:]}")
+                games[b["gid"]] = None
+        g = games[b["gid"]]
+        if not g:
+            continue
+        stats, state, done, det = g
+        if state == "pre":
+            continue
+        val = (stats.get(b["player"]) or {}).get(b["stat"], 0.0)
+        props[key] = dict(player=b["player"], stat=b["stat"], value=val, line=b["line"], side=b["side"],
+                          final=done, status=det)
+    save("props.json", props)
+    if props:
+        log(f"  props: {', '.join(f'{v[\'player\']} {v[\'value\']:g}' for v in props.values())}")
+
 # ---------------------------------------------------------------- play tracking
 def track_plays(g, key, plays, ts):
     e = g.get("edge") or {}
@@ -1065,6 +1118,10 @@ def main():
         keys = [k for k in keys if k in due]
         if not keys:
             log("pregame: nothing starting in the next 1-2 hours")
+            try:
+                update_props()
+            except Exception as e:
+                log(f"props failed {e}")
             return
     log(f"mode={mode} leagues={keys} at {et:%Y-%m-%d %H:%M} ET")
     hist = load("history.json", {})
@@ -1080,6 +1137,10 @@ def main():
             log(f"  {k} failed: {e}")
     closes.update({k: v for k, v in CLOSES.items() if k in closes and v.get("final") and not closes[k].get("final")})
     grade_plays(plays, closes)
+    try:
+        update_props()
+    except Exception as e:
+        log(f"props failed {e}")
     live_ids = {g["id"] for lg in old.values() for g in lg["games"]}
     hist = {k: v for k, v in hist.items() if k in live_ids}
     cutoff = (now - dt.timedelta(days=200)).isoformat()[:10]

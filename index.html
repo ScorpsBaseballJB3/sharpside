@@ -176,6 +176,7 @@ nav.tabs button.on{color:var(--play)}
 const LG = {nfl:"NFL",cfb:"CFB",nba:"NBA",cbb:"CBB"};
 const COOL_MIN = 120;
 let moreId=null, boardDay="today", showRec=false;
+let PROPS={};
 let DATA=null, CLOSES={}, PLAYS={}, recLg="all", tab="plays", lg="all", day="all", q="", playsOnly=false, openId=null;
 
 const store = {
@@ -195,12 +196,33 @@ async function load(){
       fetch("data/games.json?t="+Date.now()).then(r=>r.ok?r.json():null),
       fetch("data/closes.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({})),
       fetch("data/plays.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({})),
+      fetch("data/props.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(x=>{PROPS=x||{}}).catch(()=>{}),
       fetch("data/mybets.json?t="+Date.now()).then(r=>r.ok?r.json():[]).then(importBets).catch(()=>{})
     ]);
     DATA=g; CLOSES=c||{}; PLAYS=pl||{};
   }catch(e){ DATA=null }
   autoGrade();
   render();
+  liveProps();
+}
+/* live prop tally straight from ESPN (falls back to the GitHub copy) */
+const PATH={nfl:"football/nfl",cfb:"football/college-football",nba:"basketball/nba",cbb:"basketball/mens-college-basketball"};
+async function liveProps(){
+  const bs=store.get().filter(b=>b.mk==="prop"&&b.player&&b.stat&&!(PROPS[b.at]&&PROPS[b.at].final));
+  const gids=[...new Set(bs.map(b=>b.lg+"|"+b.gid))];
+  let changed=false;
+  for(const k of gids){
+    const [lg_,gid]=k.split("|");
+    try{
+      const js=await fetch(`https://site.api.espn.com/apis/site/v2/sports/${PATH[lg_]}/summary?event=${gid}`).then(r=>r.json());
+      const stats={};
+      for(const t of (js.boxscore?.players||[])) for(const c of (t.statistics||[])){const keys=c.keys||[];for(const a of (c.athletes||[])){const nm=a.athlete?.displayName;keys.forEach((kk,i)=>{const v=parseFloat(String((a.stats||[])[i]).replace(",",""));if(!isNaN(v)){(stats[nm]=stats[nm]||{})[kk]=v}})}}
+      const st=js.header?.competitions?.[0]?.status?.type||{};
+      if(st.state==="pre") continue;
+      for(const b of bs.filter(b=>b.gid===gid)){ PROPS[b.at]={player:b.player,stat:b.stat,value:(stats[b.player]||{})[b.stat]||0,line:b.line,side:b.side,final:!!st.completed,status:st.shortDetail,live:true}; changed=true; }
+    }catch(e){}
+  }
+  if(changed){ autoGrade(); if(tab==="bets") render(); }
 }
 
 function allGames(){
@@ -436,7 +458,8 @@ function viewBoard(){
 
 /* ---------- bets ---------- */
 function gradeBet(b){
-  const c=CLOSES[b.gid]; if(!c||b.mk==="prop") return;
+  if(b.mk==="prop"){ const pr=PROPS[b.at]; if(pr&&pr.final&&!b.res&&!b.manual){ const x=b.side==="over"?pr.value-b.line:b.line-pr.value; b.res=x>0?"W":x<0?"L":"P"; b.gradedAt=Date.now(); } return; }
+  const c=CLOSES[b.gid]; if(!c) return;
   b.close = b.mk==="total"? c.btot : (b.mk==="spread"? (b.side==="home"?c.bsp:(c.bsp!=null?-c.bsp:null)) : null);
   if(b.mk==="spread"&&b.close!=null&&b.line!=null) b.clv=+(b.line-b.close).toFixed(1);
   if(b.mk==="total"&&b.close!=null&&b.line!=null) b.clv=+((b.side==="over"?b.close-b.line:b.line-b.close)).toFixed(1);
@@ -454,7 +477,7 @@ function importBets(list){
   const bs=store.get(); let n=0;
   for(const b of list){
     const ex=bs.find(x=>x.at===b.at);
-    if(ex){ if(ex.imp){ for(const k of ["label","mk","side","line","listed","price","stake","gid","game","lg"]) if(ex[k]!==b[k]){ex[k]=b[k];n++}
+    if(ex){ if(ex.imp){ for(const k of ["label","mk","side","line","listed","price","stake","gid","game","lg","player","stat","statLabel"]) if(ex[k]!==b[k]){ex[k]=b[k];n++}
         if(b.res&&!ex.res){ex.res=b.res;ex.gradedAt=b.gradedAt||Date.now();ex.manual=true;n++} } continue; }
     if(done.includes(b.at)) continue;
     bs.push(Object.assign({},b)); done.push(b.at); n++;
@@ -469,6 +492,14 @@ function recSummary(){
   const cl=all.filter(p=>p.clv!=null), beat=cl.filter(p=>p.clv>0).length;
   return `<div class="tog" id="recTog" style="cursor:pointer"><span>📈 Page's record: <b>${w}-${l}</b> · <b style="color:${net>=0?"var(--play)":"var(--nobet)"}">${net>=0?"+":"-"}$${Math.abs(net).toFixed(0)}</b>${cl.length?` · beat close ${Math.round(beat/cl.length*100)}%`:""}</span><span style="color:var(--mut)">${showRec?"▲":"▼"}</span></div>`
     + (showRec?`<div class="fade" style="margin-bottom:16px">${viewRecord()}</div>`:"");
+}
+function propTally(b){
+  const pr=PROPS[b.at]; if(b.mk!=="prop"||!b.player) return "";
+  if(!pr) return `<div style="color:var(--mut)">Waiting for kickoff…</div>`;
+  const ok=b.side==="over"?pr.value>b.line:pr.value<b.line;
+  const need=b.side==="over"?Math.max(0,Math.ceil(b.line-pr.value)):null;
+  const txt=b.side==="over"?(ok?"✅ hit":`needs ${need} more`):(ok?(pr.final?"✅ stayed under":"✅ under so far"):"❌ went over");
+  return `<div style="color:var(--tx);font-weight:700;margin:3px 0">${esc(b.player.split(" ").slice(-1)[0])}: <span class="mono" style="color:${ok?"var(--play)":"var(--strong)"}">${pr.value} ${esc(b.statLabel||"")}</span> · ${b.side} ${b.line} · ${txt}${pr.final?"":` <span style="color:var(--mut);font-weight:500">(${esc(pr.status||"live")})</span>`}</div>`;
 }
 function viewBets(){
   const bs=store.get().sort((a,b)=>b.at-a.at);
@@ -493,7 +524,7 @@ function viewBets(){
   if(!bs.length) return h+`<div class="empty"><b>📝</b>No bets logged yet.<br>Open any game and tap “Log a bet”. They're saved on this phone and grade themselves after the final.</div>`;
   h+=bs.map(b=>`<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}</div>
     <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${b.listed!=null&&b.listed!==b.price?`<s>${am(b.listed)}</s> `:""}${am(b.price)}</span></b>
-    <div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
+    ${propTally(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
     <div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}<button data-del="${b.at}">✕</button></div></div>`).join("");
   return h;
 }
@@ -640,6 +671,7 @@ document.addEventListener("click",e=>{
 function confirmDel(btn){ if(btn.dataset.armed){return true} btn.dataset.armed=1; btn.textContent="Sure?"; setTimeout(()=>{btn.textContent="✕";delete btn.dataset.armed},2500); return false; }
 load();
 setInterval(load, 10*60*1000);
+setInterval(()=>{ if(!document.hidden) liveProps(); }, 90*1000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) load(); });
 </script>
 </body>
