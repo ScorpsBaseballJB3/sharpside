@@ -507,18 +507,18 @@ function viewBoard(){
 
 /* ---------- bets ---------- */
 function gradeBet(b){
-  if(b.mk==="prop"){ const pr=PROPS[b.at]; if(pr&&pr.final&&!b.res&&!b.manual){ const x=b.side==="over"?pr.value-b.line:b.line-pr.value; b.res=x>0?"W":x<0?"L":"P"; b.gradedAt=Date.now(); } return; }
+  if(b.mk==="prop"){ const pr=PROPS[b.at]; if(b.player&&pr&&pr.final){ const x=b.side==="over"?pr.value-b.line:b.line-pr.value; const r=x>0?"W":x<0?"L":"P"; if(b.res!==r){b.res=r;b.gradedAt=Date.now();} b.auto=true; b.manual=false; } return; }
   const c=CLOSES[b.gid]; if(!c) return;
   b.close = b.mk==="total"? c.btot : (b.mk==="spread"? (b.side==="home"?c.bsp:(c.bsp!=null?-c.bsp:null)) : null);
   if(b.mk==="spread"&&b.close!=null&&b.line!=null) b.clv=+(b.line-b.close).toFixed(1);
   if(b.mk==="total"&&b.close!=null&&b.line!=null) b.clv=+((b.side==="over"?b.close-b.line:b.line-b.close)).toFixed(1);
-  if(!c.final||b.manual) return;
+  if(!c.final) return;
   const m=(b.side==="home"?1:-1)*(c.hs-c.as_);
   let r=null;
   if(b.mk==="spread"&&b.line!=null){const x=m+b.line;r=x>0?"W":x<0?"L":"P"}
   if(b.mk==="ml"){r=m>0?"W":m<0?"L":"P"}
   if(b.mk==="total"&&b.line!=null){const t=c.hs+c.as_;const x=b.side==="over"?t-b.line:b.line-t;r=x>0?"W":x<0?"L":"P"}
-  if(r&&!b.res){b.res=r;b.gradedAt=Math.min(nowMs(),new Date(c.start).getTime()+ (b.lg==="nba"||b.lg==="cbb"?2.5:3.5)*3600e3)}
+  if(r){ if(b.res!==r){b.res=r;b.gradedAt=Math.min(nowMs(),new Date(c.start).getTime()+ (b.lg==="nba"||b.lg==="cbb"?2.5:3.5)*3600e3)} b.auto=true; b.manual=false; }
 }
 function importBets(data){
   let list=data, rev=0;
@@ -580,9 +580,20 @@ function viewBets(){
     <div class="banner info" style="display:block;color:var(--tx);font-size:15px;line-height:1.5">${msg}</div>`;
   if(clvs.length) h+=`<div class="banner info">You beat the closing line on <b style="color:var(--tx)">&nbsp;${beat} of ${clvs.length}&nbsp;</b> bets. That's the real scoreboard — beating the close long-term is what winning bettors do.</div>`;
   const cool=coolInfo(); if(cool) h+=`<div class="banner cool"><span class="big">🧊</span><div>Cooling off: ${cool.left} min left.</div></div>`;
+  // running balance by day
+  const dayOf=b=>{const g=allGames().find(x=>x.id===b.gid);const c=CLOSES[b.gid];const st=(g&&g.start)||(c&&c.start)||new Date(b.at).toISOString();return new Date(st).toLocaleDateString("en-CA",{timeZone:"America/New_York"})};
+  const days={}; for(const b of bs){const d=dayOf(b);(days[d]=days[d]||[]).push(b)}
+  const dk=Object.keys(days).sort();
+  let run=0;
+  const rowsB=dk.map(d=>{const L=days[d];const inn=L.reduce((s,b)=>s+(+b.stake||0),0);const done=L.filter(b=>b.res);
+    const back=done.reduce((s,b)=>s+(b.res==="L"?0:b.stake+(b.res==="W"?profit(b):0)),0);const ride=L.filter(b=>!b.res).reduce((s,b)=>s+b.stake,0);
+    const net=back-inn; run+=net;
+    return `<tr><td>${new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})}</td><td class="mono">$${inn.toFixed(0)}</td><td class="mono">$${back.toFixed(0)}</td><td class="mono ${net>=0?"pos":"neg"}">${net>=0?"+":"-"}$${Math.abs(net).toFixed(0)}${ride?`<br><small style="color:var(--mut)">$${ride.toFixed(0)} riding</small>`:""}</td><td class="mono ${run>=0?"pos":"neg"}"><b>${run>=0?"+":"-"}$${Math.abs(run).toFixed(0)}</b></td></tr>`}).reverse().join("");
+  if(dk.length) h+=`<h2 class="sec"><span>Balance by day</span><span>${run>=0?"up":"down"} $${Math.abs(run).toFixed(0)}</span></h2>
+    <table class="cmp" style="margin-bottom:14px"><tr><th>Day</th><th>Put in</th><th>Back</th><th>Day</th><th>Total</th></tr>${rowsB}</table>`;
   h+=`<button class="btn ghost" id="addManual" style="width:100%;margin-bottom:12px">+ Log a bet</button>`;
   if(!bs.length) return h+`<div class="empty"><b>📝</b>No bets logged yet.<br>Open any game and tap “Log a bet”. They're saved on this phone and grade themselves after the final.</div>`;
-  h+=bs.map(b=>`<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}</div>
+  h+=bs.map(b=>`<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}${b.auto?`<small style="display:block;font-size:8px;font-weight:600;opacity:.7">FINAL</small>`:""}</div>
     <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${b.listed!=null&&b.listed!==b.price?`<s>${am(b.listed)}</s> `:""}${am(b.price)}</span></b>
     ${propTally(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
     <div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}<button data-del="${b.at}">✕</button></div></div>`).join("");
@@ -724,7 +735,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#recTog")){showRec=!showRec;render();return}
   const pr=e.target.closest("[data-prow]"); if(pr){openId=openId===pr.dataset.prow?null:pr.dataset.prow;moreId=null;render();return}
   const o=e.target.closest("[data-open]"); if(o){openId=openId===o.dataset.open?null:o.dataset.open;render();return}
-  const r=e.target.closest("[data-res]"); if(r){const bs=store.get();const b=bs.find(x=>String(x.at)===r.dataset.bid);if(b){b.res=b.res===r.dataset.res?null:r.dataset.res;b.manual=!!b.res;b.gradedAt=b.res?Date.now():null}store.set(bs);render();return}
+  const r=e.target.closest("[data-res]"); if(r){const bs=store.get();const b=bs.find(x=>String(x.at)===r.dataset.bid);if(b&&b.auto){r.textContent="✓";setTimeout(render,700);return}if(b){b.res=b.res===r.dataset.res?null:r.dataset.res;b.manual=!!b.res;b.gradedAt=b.res?Date.now():null}store.set(bs);render();return}
   const d=e.target.closest("[data-del]"); if(d){if(confirmDel(d)){const bs=store.get().filter(x=>String(x.at)!==d.dataset.del);store.set(bs);render()}return}
   if(e.target.id==="sheet") closeSheet();
 });
