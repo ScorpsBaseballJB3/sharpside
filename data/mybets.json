@@ -60,8 +60,9 @@
   "listed": 124,
   "price": 124,
   "stake": 15,
-  "res": null,
-  "book": "My Book"
+  "res": "W",
+  "book": "My Book",
+  "gradedAt": 1765163000000
  },
  {
   "at": 1765150000005,
