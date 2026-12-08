@@ -452,7 +452,12 @@ function importBets(list){
   if(!Array.isArray(list)) return;
   let done=[]; try{done=JSON.parse(localStorage.getItem("ss_imported")||"[]")}catch(e){}
   const bs=store.get(); let n=0;
-  for(const b of list){ if(done.includes(b.at)||bs.some(x=>x.at===b.at)) continue; bs.push(Object.assign({},b)); done.push(b.at); n++; }
+  for(const b of list){
+    const ex=bs.find(x=>x.at===b.at);
+    if(ex){ if(ex.imp){ for(const k of ["label","mk","side","line","listed","price","stake","gid","game","lg"]) if(ex[k]!==b[k]){ex[k]=b[k];n++} } continue; }
+    if(done.includes(b.at)) continue;
+    bs.push(Object.assign({},b)); done.push(b.at); n++;
+  }
   if(n){ store.set(bs); try{localStorage.setItem("ss_imported",JSON.stringify(done))}catch(e){} }
 }
 function autoGrade(){ const bs=store.get(); bs.forEach(gradeBet); store.set(bs); }

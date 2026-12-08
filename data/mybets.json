@@ -121,8 +121,8 @@
   "mk": "spread",
   "side": "home",
   "line": 3,
-  "listed": -113,
-  "price": -113,
+  "listed": 100,
+  "price": 100,
   "stake": 20,
   "res": null,
   "book": "My Book"
@@ -153,8 +153,8 @@
   "mk": "spread",
   "side": "home",
   "line": -3,
-  "listed": -127,
-  "price": -127,
+  "listed": -120,
+  "price": -120,
   "stake": 30,
   "res": null,
   "book": "My Book"
