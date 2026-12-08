@@ -169,6 +169,9 @@ nav.tabs button.on{color:var(--play)}
 body{padding-bottom:150px!important}
 input,select,textarea{font-size:16px!important}
 .adjs{font-size:12.5px;color:var(--mut);margin:-4px 0 10px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:10px;line-height:1.5}
+[data-open],[data-prow],[data-day],[data-more],[data-log],[data-t],[data-lg],[data-bday]{cursor:pointer;-webkit-tap-highlight-color:rgba(52,232,158,.15)}
+.gtop *,.pickline *,.prow *{cursor:pointer}
+.whyhint{font-size:11px;font-weight:800;color:var(--play);margin-top:6px;letter-spacing:.3px}
 .fade{animation:fd .35s ease}
 @keyframes fd{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 </style>
@@ -448,7 +451,7 @@ function card(g){
   const srcTag = e.src==="pin"?`<span style="color:var(--pin)">● Pinnacle</span>`:e.src==="cons"?`<span style="color:var(--lean)">● ${e.nbooks}-book avg</span>`:e.src==="book"?`<span style="color:var(--espn)">● 1 book</span>`:`<span>● no line</span>`;
   const lineTxt = moveTxt(g);
   const pk=e.pick;
-  const pickRow = showPick&&pk&&!cool ? `<div class="pickline"><div class="pickbox"><div class="l">${esc(pk.label)} <span class="mono" style="color:var(--mut);font-size:13px">${pk.listed!=null&&pk.listed!==pk.price?`<s>${am(pk.listed)}</s> `:""}${am(pk.price)}</span></div>
+  const pickRow = showPick&&pk&&!cool ? `<div class="pickline" data-open="${g.id}"><div class="pickbox"><div class="l">${esc(pk.label)} <span class="mono" style="color:var(--mut);font-size:13px">${pk.listed!=null&&pk.listed!==pk.price?`<s>${am(pk.listed)}</s> `:""}${am(pk.price)}</span></div>
       <div class="s">${pk.ev!=null?`<span class="pos">${pk.ev>0?"+":""}${pk.ev}% EV</span> · `:""}<b style="color:var(--tx)">${esc(pk.book||"")}</b> · ${e.src==="pin"?"vs Pinnacle":e.src==="cons"?"vs book avg":"model"}</div></div>
       <div class="stake">$${stakeFor(e.tier)}<small>STAKE</small></div></div>` : "";
   // comparison table: every book side by side
@@ -472,7 +475,7 @@ function card(g){
      <div class="teams">${tm(g.away)}${tm(g.home,1)}
        <div class="meta">${when}${g.neutral?" · Neutral":""}${g.tv?" · "+esc(g.tv):""} · ${LG[g.lg]}</div>
        <div class="ln">${lineTxt}</div>${pubTag(g)}</div>
-     <div class="side">${slipBtn}${pill}<div class="meta" style="margin-top:8px">${live?`<b class="mono" style="color:var(--tx);font-size:14px">${g.as_??""}-${g.hs??""}</b>`:srcTag}</div></div>
+     <div class="side">${slipBtn}${pill}<div class="whyhint">${openId===g.id?"Close ▲":"Why ▾"}</div><div class="meta" style="margin-top:6px">${live?`<b class="mono" style="color:var(--tx);font-size:14px">${g.as_??""}-${g.hs??""}</b>`:srcTag}</div></div>
    </div>
    ${pickRow}
    <div class="det">
@@ -511,7 +514,7 @@ function playRow(g){
   const star=e.tier==="STRONG"?` <span style="color:var(--strong)">★</span>`:"";
   return `<div class="prow v-${v}" data-prow="${g.id}">
     <div class="pl1"><b>${esc(pk.label)}</b> <span class="mono">${pk.listed!=null&&pk.listed!==pk.price?"+100":am(pk.price)}</span>${star}</div>
-    <div class="pl2">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{hour:"numeric",minute:"2-digit"})} · ${esc(pk.book||"")}</div>
+    <div class="pl2">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{hour:"numeric",minute:"2-digit"})} · ${esc(pk.book||"")} · <span style="color:var(--play);font-weight:700">Why ▾</span></div>
     <div class="pst">$${stakeFor(e.tier)}</div>
     <button class="addb" data-log="${g.id}" aria-label="Add to slip">＋</button></div>`;
 }
