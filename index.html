@@ -188,7 +188,8 @@ async function load(){
     const [g,c,pl] = await Promise.all([
       fetch("data/games.json?t="+Date.now()).then(r=>r.ok?r.json():null),
       fetch("data/closes.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({})),
-      fetch("data/plays.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({}))
+      fetch("data/plays.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({})),
+      fetch("data/mybets.json?t="+Date.now()).then(r=>r.ok?r.json():[]).then(importBets).catch(()=>{})
     ]);
     DATA=g; CLOSES=c||{}; PLAYS=pl||{};
   }catch(e){ DATA=null }
@@ -415,7 +416,7 @@ function viewBoard(){
 
 /* ---------- bets ---------- */
 function gradeBet(b){
-  const c=CLOSES[b.gid]; if(!c) return;
+  const c=CLOSES[b.gid]; if(!c||b.mk==="prop") return;
   b.close = b.mk==="total"? c.btot : (b.mk==="spread"? (b.side==="home"?c.bsp:(c.bsp!=null?-c.bsp:null)) : null);
   if(b.mk==="spread"&&b.close!=null&&b.line!=null) b.clv=+(b.line-b.close).toFixed(1);
   if(b.mk==="total"&&b.close!=null&&b.line!=null) b.clv=+((b.side==="over"?b.close-b.line:b.line-b.close)).toFixed(1);
@@ -426,6 +427,13 @@ function gradeBet(b){
   if(b.mk==="ml"){r=m>0?"W":m<0?"L":"P"}
   if(b.mk==="total"&&b.line!=null){const t=c.hs+c.as_;const x=b.side==="over"?t-b.line:b.line-t;r=x>0?"W":x<0?"L":"P"}
   if(r&&!b.res){b.res=r;b.gradedAt=Math.min(nowMs(),new Date(c.start).getTime()+ (b.lg==="nba"||b.lg==="cbb"?2.5:3.5)*3600e3)}
+}
+function importBets(list){
+  if(!Array.isArray(list)) return;
+  let done=[]; try{done=JSON.parse(localStorage.getItem("ss_imported")||"[]")}catch(e){}
+  const bs=store.get(); let n=0;
+  for(const b of list){ if(done.includes(b.at)||bs.some(x=>x.at===b.at)) continue; bs.push(Object.assign({},b)); done.push(b.at); n++; }
+  if(n){ store.set(bs); try{localStorage.setItem("ss_imported",JSON.stringify(done))}catch(e){} }
 }
 function autoGrade(){ const bs=store.get(); bs.forEach(gradeBet); store.set(bs); }
 function profit(b){ if(b.res==="W") return b.stake*(b.price>0?b.price/100:100/Math.abs(b.price)); if(b.res==="L") return -b.stake; return 0; }
@@ -442,8 +450,8 @@ function viewBets(){
   h+=`<button class="btn ghost" id="addManual" style="width:100%;margin-bottom:12px">+ Log a bet</button>`;
   if(!bs.length) return h+`<div class="empty"><b>📝</b>No bets logged yet.<br>Open any game and tap “Log a bet”. They're saved on this phone and grade themselves after the final.</div>`;
   h+=bs.map(b=>`<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}</div>
-    <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${am(b.price)}</span></b>
-    <div>$${b.stake} · ${esc(b.game)} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
+    <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${b.listed!=null&&b.listed!==b.price?`<s>${am(b.listed)}</s> `:""}${am(b.price)}</span></b>
+    <div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
     <div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}<button data-del="${b.at}">✕</button></div></div>`).join("");
   return h;
 }
