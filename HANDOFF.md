@@ -20,3 +20,8 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 ## Speed notes (Dec 8)
 - Fixed laggy taps: game details only built for the open game; cached date formatters, bets and game list per tap; removed blur effects on header/tab bar. Board render ~180ms → ~30ms (throttled test).
+
+## Bets on the page (Dec 8)
+- Bets are added to the page through data/mybets.json (entries with imp:true and a unique "at"); the page imports any new ones on load.
+- Dec 8 slate ($200, all straights, -110 treated as +100): KC -3 $20, Under 142 DEN/KC $15, Under 157 ALA/HOU $20, Minnesota +11.5 $15, Under 162 ILL/MIN $15, Hawks +5 (-112) $15, Omaha +32 $20, Penn State +8 $15, Purdue +3 $15, Under 139 PUR/WIS $20, Under 166.5 QUE/CSU $15, Spurs -9.5 $15.
+- Hawks +5 was already logged on the page at $20 / +100; real bet is $15 at -112 (edit or delete the old entry).
