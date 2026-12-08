@@ -666,7 +666,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v20";
+const VERSION="v21";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1140,7 +1140,6 @@ function viewHow(){
   <div class="legendrow"><span class="pill p-PLAY">PLAY</span> $10. The book beats Pinnacle's fair price by 2%+.</div>
   <div class="legendrow"><span class="pill p-LEAN">LEAN</span> $10. Pinnacle wasn't available; my ratings alone are well off the line. Weaker.</div>
   <div class="legendrow"><span class="pill p-PASS">PASS</span> No real edge. Passing is part of winning.</div>
-  <div class="legendrow"><span class="pill p-NOBET">NO BET</span> Your rule: no Memphis football, no Clemson.</div>
   <h3>Where the numbers come from</h3>
   <p><b style="color:var(--pin)">Pinnacle</b> is the sharpest book in the world. I remove its cut to get the “fair” price, then compare it to the line ESPN shows from a US book. If that book is paying more than fair, that's an edge.</p>
   <p><b>Every book:</b> lines come from Pinnacle, Action Network's public odds (DraftKings, FanDuel, BetMGM, Caesars, bet365 and more), Bovada and ESPN — whatever loads. Each bet shows the book with the best number. <b>My Book</b> is your book: it gets the typical market line, and every −110 there pays +100 (even money). Every other book is shown at its real price.</p>

@@ -136,6 +136,7 @@ def num(x):
 
 # ---------------------------------------------------------------- rules
 def rule_flag(lg, home, away):
+    return None  # rules removed Dec 8 at Coach's request — the model decides
     for t in (home, away):
         loc = (t.get("loc") or t.get("name") or "").lower()
         if "clemson" in loc:
