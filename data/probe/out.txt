@@ -1,8 +1,0 @@
-nba (none): games 2 books {'15': 2, '30': 2, '68': 2, '3324': 2}
-ncaab (none): games 45 books {'15': 43, '30': 43, '68': 43, '3324': 36}
-nba &state=RI ERR HTTP Error 400: Bad Request
-ncaab &state=RI ERR HTTP Error 400: Bad Request
-nba &stateCode=RI ERR HTTP Error 400: Bad Request
-ncaab &stateCode=RI ERR HTTP Error 400: Bad Request
-nba &state_code=RI ERR HTTP Error 400: Bad Request
-ncaab &state_code=RI ERR HTTP Error 400: Bad Request
