@@ -596,7 +596,7 @@ def pinnacle(L):
 
 # ---------------------------------------------------------------- Action Network (public scoreboard, many books)
 AN_SPORT = {"nfl": "nfl", "cfb": "ncaaf", "nba": "nba", "cbb": "ncaab"}
-AN_BOOKS = {15: "Consensus", 30: "Open", 68: "DraftKings", 69: "FanDuel", 71: "BetRivers", 75: "BetMGM",
+AN_BOOKS = {2426: "Sportsbook RI", 3324: "Bally Bet", 15: "Consensus", 30: "Open", 68: "DraftKings", 69: "FanDuel", 71: "BetRivers", 75: "BetMGM",
             79: "bet365", 123: "Caesars", 972: "Fanatics", 76: "PointsBet", 247: "ESPN BET", 1006: "Fanatics"}
 
 WEEK1 = {"nfl": dt.date(2026, 9, 8), "cfb": dt.date(2026, 8, 25)}  # Tuesday before week 1
@@ -611,12 +611,12 @@ def action_network(key, days):
                 continue
             seen_weeks.add(wk)
             url = (f"https://api.actionnetwork.com/web/v1/scoreboard/{AN_SPORT[key]}?period=game"
-                   f"&bookIds=15,30,68,69,71,75,79,123,972,247&week={wk}&season=2026")
+                   f"&bookIds=15,30,68,69,71,75,79,123,972,247,2426,3324&week={wk}&season=2026")
             if key == "cfb":
                 url += "&division=FBS"
         else:
             url = (f"https://api.actionnetwork.com/web/v1/scoreboard/{AN_SPORT[key]}?period=game"
-                   f"&bookIds=15,30,68,69,71,75,79,123,972,247&date={d:%Y%m%d}")
+                   f"&bookIds=15,30,68,69,71,75,79,123,972,247,2426,3324&date={d:%Y%m%d}")
         if key == "cbb":
             url += "&division=D1"
         hdr = {"Origin": "https://www.actionnetwork.com", "Referer": "https://www.actionnetwork.com/"}
