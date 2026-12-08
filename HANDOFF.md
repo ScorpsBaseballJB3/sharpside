@@ -14,6 +14,8 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 - Dec 8: Any bet listed at -110 is ALWAYS treated as even money (+100). Parlays also get a boost at his book: his call (Dec 8): boost = +$0.20 added to the profit per $1 wagered (20 cents per dollar), still unconfirmed; price parlays with that and say it is an estimate.
 
+- Dec 8: Bankroll = $85 (last night's profit, real money only; not credit or unpaid winnings). Set it with the ✎ next to Bankroll on My Bets. He knowingly bet a $200 slate on Dec 8 and accepts dipping into other money if it loses.
+
 ## Open items
 - Confirm the parlay boost size (compare slip "to win" vs ticket after placing, or a past parlay ticket); his current assumption is +$0.20 per $1.
 - (none)
