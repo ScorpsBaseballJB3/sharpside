@@ -387,7 +387,14 @@ def action_network(key, days):
                f"&bookIds=15,30,68,69,71,75,79,123,972,247&date={d:%Y%m%d}")
         if key in ("cbb", "cfb"):
             url += "&division=D1"
-        js = get_json(url, {"Origin": "https://www.actionnetwork.com", "Referer": "https://www.actionnetwork.com/"})
+        hdr = {"Origin": "https://www.actionnetwork.com", "Referer": "https://www.actionnetwork.com/"}
+        try:
+            js = get_json(url, hdr, tries=1)
+        except Exception as e1:
+            try:
+                js = get_json(url.replace("/web/v1/", "/web/v2/"), hdr, tries=1)
+            except Exception as e2:
+                raise RuntimeError(f"v1: {str(e1)[-60:]} | v2: {str(e2)[-60:]}")
         for g in js.get("games", []):
             teams = {t.get("id"): t for t in g.get("teams", [])}
             ht, at = teams.get(g.get("home_team_id")), teams.get(g.get("away_team_id"))
@@ -946,7 +953,7 @@ def gather_books(key, L, games, days):
         log(f"  action network: {len(an)} games, matched {status['Action Network']}")
     except Exception as ex:
         status["Action Network"] = None
-        log(f"  action network failed ({str(ex)[:100]})")
+        log(f"  action network failed ({str(ex)[-160:]})")
     try:
         bv = bovada(key)
         status["Bovada"] = add(bv, "bovada")
