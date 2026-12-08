@@ -1,4 +1,4 @@
-name: CORS check
+name: Source check
 on: workflow_dispatch
 permissions:
   contents: write
@@ -8,10 +8,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          mkdir -p data
-          curl -s -D - -o /dev/null -H "Origin: https://scorpsbaseballjb3.github.io" "https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard" | grep -i -E "^HTTP|access-control|cache-control" > data/cors.txt || true
-          curl -s -D - -o /dev/null -H "Origin: https://scorpsbaseballjb3.github.io" "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401873108" | grep -i -E "^HTTP|access-control|cache-control" >> data/cors.txt || true
-          curl -s -D - -o /dev/null "https://scorpsbaseballjb3.github.io/sharpside/" | grep -i -E "^HTTP|cache-control|last-modified|age:" >> data/cors.txt || true
-          cat data/cors.txt
+          mkdir -p data/probe
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
+          curl -s -A "$UA" -H "Origin: https://www.actionnetwork.com" "https://api.actionnetwork.com/web/v2/scoreboard/ncaab?period=game&bookIds=15,30,68,69&date=20261205&division=D1" | head -c 6000 > data/probe/an_past.txt
+          curl -s -A "$UA" -H "Origin: https://www.actionnetwork.com" "https://api.actionnetwork.com/web/v2/scoreboard/nfl?period=game&bookIds=15,68&week=13&season=2026" | head -c 3000 > data/probe/an_nfl_week.txt
+          curl -s -A "$UA" "https://barttorvik.com/2027_team_results.csv" | head -c 3000 > data/probe/torvik.txt
+          curl -s -A "$UA" "https://barttorvik.com/2027_team_results.json" | head -c 1500 > data/probe/torvik_json.txt
+          curl -s -A "$UA" "https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/statistics/byathlete?region=us&lang=en&contentorigin=espn&isqualified=false&page=1&limit=5&sort=offensive.avgPoints%3Adesc" | head -c 5000 > data/probe/espn_byathlete.txt
+          curl -s -A "$UA" "https://geocoding-api.open-meteo.com/v1/search?name=Foxborough&count=3&country_code=US" | head -c 1500 > data/probe/geo.txt
+          curl -s -A "$UA" "https://api.open-meteo.com/v1/forecast?latitude=42.09&longitude=-71.26&hourly=wind_speed_10m,precipitation&wind_speed_unit=mph&forecast_days=3" | head -c 800 > data/probe/wx.txt
+          ls -la data/probe
           git config user.name sharpside-bot; git config user.email actions@users.noreply.github.com
-          git add data/cors.txt; git commit -m "cors check" && git pull --rebase origin main && git push || true
+          git add data/probe; git commit -m "source probe" && git pull --rebase origin main && git push || true
