@@ -1,0 +1,16 @@
+# Sharp Side — Handoff
+
+Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.json, refreshed by scripts/).
+
+## Current decisions (newest wins)
+- Simple layout: one-line plays, tabs Plays / Board / My Bets, extra stats under "More details", Board = today only.
+- Refresh 7 AM + ~90 min before each game. Pinnacle lines first, ESPN fallback, no API keys.
+- Edge = sharp fair line + Claude's ratings as second opinion. $10 plays, $15 big edges, no daily cap.
+- "My Book": -110 counts as +100 (exact -110 only). Other books at real prices.
+- Bets auto-graded from finals (no W/L buttons once final) + running balance.
+- Flag Memphis football / Clemson. After-loss cooldown lock removed (Dec 7).
+- Skip a play: ✕ under ＋ on Plays tab → "Skipped (n)" per day, ↩︎ to restore (saved per device).
+- Dec 8: "Buying points?" button replaced by a tag on spreads/totals: green "✓ Buy ½ pt" or red "✗ Don't buy" with EV change (½ pt at ~-15 cents more juice).
+
+## Open items
+- (none)

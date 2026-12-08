@@ -696,7 +696,7 @@ function card(g){
      <div class="subh">Line movement</div>${spark(g)}
      ${injFacts(g)}${vsMarket(g)}
      ${propsList(g)}
-     ${g.state==="pre"&&e.pick&&e.pick.mk==="spread"||g.state==="pre"&&e.pick&&e.pick.mk==="total"?`<button class="btn ghost" style="width:100%;margin-top:12px" onclick="event.stopPropagation();openBuy('${g.id}')">🔢 Buying points? Check if it's worth it</button>`:""}
+     ${buyTag(g)}
      ${g.state==="pre"?`<button class="btn go" data-log="${g.id}" ${e.flag?"disabled":""}>${e.flag?"Blocked by your rule":"Log a bet on this game"}</button>`:""}
      <button class="btn ghost more" data-more="${g.id}" style="width:100%;margin-top:8px">${moreId===g.id?"Hide details ▲":"More details ▼"}</button>
      ${moreId===g.id?`<div class="fade">
@@ -1041,6 +1041,13 @@ function evAt(g,line,price){
   if(pk.mk==="total"){ const mu=e.fair_tot??p.tot??o.tot; [w,pu]=sideProbs("tot",mu,ts,line,pk.side==="over"?1:-1); }
   else { const muH=-(e.fair_sp??p.sp??o.sp); const sgn=pk.side==="home"?1:-1; [w,pu]=sideProbs(g.lg,muH*sgn,sig,-line,1); }
   return {w,pu,ev:w*(dec_(price)-1)-(1-w-pu)};
+}
+function buyTag(g){
+  const pk=g.edge&&g.edge.pick; if(g.state!=="pre"||!pk||(pk.mk!=="spread"&&pk.mk!=="total")) return "";
+  try{ const step=pk.mk==="total"?(pk.side==="over"?-0.5:0.5):0.5, p1=Math.round(pk.price), p2=p1>0&&p1<115?-115:p1-15;
+    const d=(evAt(g,pk.line+step,p2).ev-evAt(g,pk.line,p1).ev)*100, ok=d>0;
+    return `<div style="margin-top:12px"><span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;border:1.5px solid ${ok?"var(--play)":"var(--nobet)"};color:${ok?"var(--play)":"var(--nobet)"};background:${ok?"#34e89e1a":"#ff5c7a1a"}">${ok?"✓ Buy ½ pt":"✗ Don't buy"} <span style="font-weight:600;opacity:.8">(${d>0?"+":""}${d.toFixed(1)}% EV)</span></span></div>`;
+  }catch(err){ return ""; }
 }
 function openBuy(id){
   const g=allGames().find(x=>x.id===id); const pk=g.edge.pick;
