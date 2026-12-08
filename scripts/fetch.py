@@ -581,7 +581,13 @@ def pinnacle(L):
             if pm.get("line") is None:
                 continue
             m = re.match(r"^(.*?)\s*\((.*)\)\s*$", pm.get("desc") or "")
-            player, stat = (m.group(1), m.group(2)) if m else (pm.get("desc"), "")
+            if m:
+                player, stat = m.group(1), m.group(2)
+            else:
+                d_ = pm.get("desc") or ""
+                k_ = d_.find(" Total ")
+                player, stat = (d_[:k_], d_[k_ + 1:]) if k_ > 0 else (d_, "")
+            stat = stat.replace("Total ", "")
             fo = devig(pm["o"], pm["u"])
             lst.append(dict(p=player, s=stat, line=pm["line"], o=pm["o"], u=pm["u"], fo=round(fo, 3) if fo else None))
         if lst:
