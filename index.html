@@ -203,8 +203,54 @@ async function load(){
   }catch(e){ DATA=null }
   autoGrade();
   render();
-  liveProps();
+  liveProps(); liveScores();
 }
+/* live scores straight from ESPN (doesn't wait on GitHub) */
+let LIVE_AT=null;
+async function liveScores(){
+  if(!DATA) return;
+  const now=new Date().toISOString().slice(0,16)+"Z";
+  const need={};
+  for(const L of DATA.leagues) for(const g of L.games){
+    if(g.state==="in"||(g.state==="pre"&&g.start<=now)||(g.state==="post"&&!(CLOSES[g.id]&&CLOSES[g.id].final))){
+      const d=new Date(g.start).toLocaleDateString("en-CA",{timeZone:"America/New_York"}).replace(/-/g,"");
+      (need[L.key]=need[L.key]||new Set()).add(d);
+    }
+  }
+  for(const b of store.get()) if(!b.res&&b.gid&&b.lg&&!(CLOSES[b.gid]&&CLOSES[b.gid].final)){
+    const g=allGames().find(x=>x.id===b.gid); if(!g) continue;
+    const d=new Date(g.start).toLocaleDateString("en-CA",{timeZone:"America/New_York"}).replace(/-/g,"");
+    (need[b.lg]=need[b.lg]||new Set()).add(d);
+  }
+  let changed=false;
+  for(const [lk,days] of Object.entries(need)) for(const d of days){
+    try{
+      const js=await fetch(`https://site.api.espn.com/apis/site/v2/sports/${PATH[lk]}/scoreboard?dates=${d}&limit=500${lk==="cbb"?"&groups=50":lk==="cfb"?"&groups=80":""}`).then(r=>r.json());
+      const L=DATA.leagues.find(x=>x.key===lk);
+      for(const ev of (js.events||[])){
+        const g=L&&L.games.find(x=>x.id===String(ev.id)); if(!g) continue;
+        const c=ev.competitions?.[0]||{}, st=(c.status||ev.status||{}).type||{};
+        const hc=(c.competitors||[]).find(x=>x.homeAway==="home"), ac=(c.competitors||[]).find(x=>x.homeAway==="away");
+        g.state=st.state; g.status=st.shortDetail; g.completed=!!st.completed;
+        if(hc) g.hs=parseFloat(hc.score); if(ac) g.as_=parseFloat(ac.score);
+        if(st.state!=="pre"){
+          const cl=CLOSES[g.id]||(CLOSES[g.id]={lg:lk,start:g.start,home:g.home.short,away:g.away.short});
+          if(cl.bsp==null&&g.hist&&g.hist.length){const last=g.hist[g.hist.length-1];Object.assign(cl,{bsp:last.bsp,btot:last.btot,psp:last.psp,ptot:last.ptot})}
+          if(st.completed) Object.assign(cl,{hs:g.hs,as_:g.as_,final:true});
+        }
+        changed=true;
+      }
+    }catch(e){}
+  }
+  if(changed){ LIVE_AT=new Date(); autoGrade(); softRender(); }
+}
+function softRender(){
+  const ae=document.activeElement;
+  if(document.getElementById("sheet").classList.contains("on")) return;
+  if(ae&&ae.id==="q") return;
+  render();
+}
+
 /* live prop tally straight from ESPN (falls back to the GitHub copy) */
 const PATH={nfl:"football/nfl",cfb:"football/college-football",nba:"basketball/nba",cbb:"basketball/mens-college-basketball"};
 async function liveProps(){
@@ -222,7 +268,7 @@ async function liveProps(){
       for(const b of bs.filter(b=>b.gid===gid)){ PROPS[b.at]={player:b.player,stat:b.stat,value:(stats[b.player]||{})[b.stat]||0,line:b.line,side:b.side,final:!!st.completed,status:st.shortDetail,live:true}; changed=true; }
     }catch(e){}
   }
-  if(changed){ autoGrade(); if(tab==="bets") render(); }
+  if(changed){ autoGrade(); softRender(); }
 }
 
 function allGames(){
@@ -247,7 +293,8 @@ function header(){
   const u=document.getElementById("upd");
   if(!DATA){u.innerHTML="No data yet";return}
   const t=new Date(DATA.updated);
-  u.innerHTML=`Updated<br><b style="color:var(--tx)">${tET(DATA.updated,{weekday:"short",hour:"numeric",minute:"2-digit"})}</b>`;
+  u.innerHTML=LIVE_AT?`Scores live<br><b style="color:var(--play)">● ${LIVE_AT.toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}</b>`
+    :`Updated<br><b style="color:var(--tx)">${tET(DATA.updated,{weekday:"short",hour:"numeric",minute:"2-digit"})}</b>`;
   const games=allGames().filter(g=>g.state!=="post");
   const counts={all:games.length}; for(const g of games) counts[g.lg]=(counts[g.lg]||0)+1;
   const keys=["all",...DATA.leagues.map(l=>l.key)];
@@ -671,7 +718,7 @@ document.addEventListener("click",e=>{
 function confirmDel(btn){ if(btn.dataset.armed){return true} btn.dataset.armed=1; btn.textContent="Sure?"; setTimeout(()=>{btn.textContent="✕";delete btn.dataset.armed},2500); return false; }
 load();
 setInterval(load, 10*60*1000);
-setInterval(()=>{ if(!document.hidden) liveProps(); }, 90*1000);
+setInterval(()=>{ if(!document.hidden){ liveProps(); liveScores(); } }, 90*1000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) load(); });
 </script>
 </body>
