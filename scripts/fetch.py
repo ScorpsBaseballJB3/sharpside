@@ -395,10 +395,6 @@ def action_network(key, days):
                 js = get_json(url.replace("/web/v1/", "/web/v2/"), hdr, tries=1)
             except Exception as e2:
                 raise RuntimeError(f"v1: {str(e1)[-60:]} | v2: {str(e2)[-60:]}")
-        if d == days[0]:
-            gs = js.get("games", []) if isinstance(js, dict) else []
-            log(f"    AN shape: top={list(js)[:6] if isinstance(js, dict) else type(js).__name__} games={len(gs)}"
-                + (f" g0keys={sorted(gs[0])[:30]} mk={json.dumps(gs[0].get('markets'))[:900]} team0={json.dumps((gs[0].get('teams') or [{}])[0])[:200]}" if gs else ""))
         for g in js.get("games", []):
             teams = {t.get("id"): t for t in g.get("teams", [])}
             ht, at = teams.get(g.get("home_team_id")), teams.get(g.get("away_team_id"))
@@ -406,15 +402,30 @@ def action_network(key, days):
                 continue
             base = dict(home=ht.get("full_name") or ht.get("display_name"), away=at.get("full_name") or at.get("display_name"),
                         start=g.get("start_time"), books=[])
-            for o in g.get("odds", []) or []:
-                bid = o.get("book_id")
-                if bid in (15, 30) or o.get("type", "game") not in ("game", None):
+            for bid, mk in (g.get("markets") or {}).items():
+                try:
+                    bid = int(bid)
+                except Exception:
                     continue
-                b = dict(book=AN_BOOKS.get(bid, f"Book {bid}"),
-                         sp=num(o.get("spread_home")), sp_h=num(o.get("spread_home_line")), sp_a=num(o.get("spread_away_line")),
-                         tot=num(o.get("total")), o=num(o.get("over")), u=num(o.get("under")),
-                         ml_h=num(o.get("ml_home")), ml_a=num(o.get("ml_away")))
-                if any(b[k] is not None for k in ("sp", "tot", "ml_h")):
+                if bid in (15, 30):
+                    continue
+                ev = (mk or {}).get("event") or {}
+                b = dict(book=AN_BOOKS.get(bid, f"Book {bid}"))
+                def side(lst, nm):
+                    for o in lst or []:
+                        if o.get("side") == nm and not o.get("is_live"):
+                            return o
+                    return None
+                sh, sa = side(ev.get("spread"), "home"), side(ev.get("spread"), "away")
+                if sh and sa:
+                    b.update(sp=num(sh.get("value")), sp_h=num(sh.get("odds")), sp_a=num(sa.get("odds")))
+                to, tu = side(ev.get("total"), "over"), side(ev.get("total"), "under")
+                if to and tu:
+                    b.update(tot=num(to.get("value")), o=num(to.get("odds")), u=num(tu.get("odds")))
+                mh, ma = side(ev.get("moneyline"), "home"), side(ev.get("moneyline"), "away")
+                if mh and ma:
+                    b.update(ml_h=num(mh.get("odds")), ml_a=num(ma.get("odds")))
+                if len(b) > 1:
                     base["books"].append(b)
             if base["books"]:
                 out.append(base)
