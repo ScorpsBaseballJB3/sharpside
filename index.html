@@ -475,9 +475,18 @@ function viewBets(){
   const done=bs.filter(b=>b.res), w=done.filter(b=>b.res==="W").length, l=done.filter(b=>b.res==="L").length, p=done.filter(b=>b.res==="P").length;
   const net=done.reduce((s,b)=>s+profit(b),0), clvs=bs.filter(b=>b.clv!=null), clv=clvs.length?clvs.reduce((s,b)=>s+b.clv,0)/clvs.length:null;
   const beat=clvs.filter(b=>b.clv>0).length;
-  let h=recSummary()+`<h2 class="sec"><span>My bets</span><span></span></h2><div class="hero fade"><div class="stat"><small>Record</small><b>${w}-${l}${p?"-"+p:""}</b></div>
-    <div class="stat"><small>Profit</small><b style="color:${net>=0?"var(--play)":"var(--nobet)"}">${net>=0?"+":"-"}$${Math.abs(net).toFixed(0)}</b></div>
-    <div class="stat"><small>Avg CLV</small><b style="color:${clv==null?"var(--tx)":clv>=0?"var(--play)":"var(--nobet)"}">${clv==null?"–":(clv>0?"+":"")+clv.toFixed(1)}</b></div></div>`;
+  const put=bs.reduce((s,b)=>s+(+b.stake||0),0);
+  const back=done.reduce((s,b)=>s+(b.res==="L"?0:b.stake+(b.res==="W"?profit(b):0)),0);
+  const riding=bs.filter(b=>!b.res).reduce((s,b)=>s+(+b.stake||0),0);
+  const gap=put-back;
+  const msg = riding===0
+     ? (gap>0?`You're down <b style="color:var(--nobet)">$${gap.toFixed(0)}</b>.`:`You're up <b style="color:var(--play)">$${(-gap).toFixed(0)}</b>.`)
+     : (gap>0?`You need <b style="color:var(--strong)">$${gap.toFixed(0)}</b> more back to break even. <span style="color:var(--mut)">$${riding.toFixed(0)} still riding.</span>`
+             :`You're already even — up <b style="color:var(--play)">$${(-gap).toFixed(0)}</b> with $${riding.toFixed(0)} still riding.`);
+  let h=recSummary()+`<h2 class="sec"><span>My bets</span><span>${w}-${l}${p?"-"+p:""}</span></h2><div class="hero fade"><div class="stat"><small>Put in</small><b>$${put.toFixed(0)}</b></div>
+    <div class="stat"><small>Got back</small><b style="color:var(--play)">$${back.toFixed(0)}</b></div>
+    <div class="stat"><small>Still riding</small><b>$${riding.toFixed(0)}</b></div></div>
+    <div class="banner info" style="display:block;color:var(--tx);font-size:15px;line-height:1.5">${msg}</div>`;
   if(clvs.length) h+=`<div class="banner info">You beat the closing line on <b style="color:var(--tx)">&nbsp;${beat} of ${clvs.length}&nbsp;</b> bets. That's the real scoreboard — beating the close long-term is what winning bettors do.</div>`;
   const cool=coolInfo(); if(cool) h+=`<div class="banner cool"><span class="big">🧊</span><div>Cooling off: ${cool.left} min left.</div></div>`;
   h+=`<button class="btn ghost" id="addManual" style="width:100%;margin-bottom:12px">+ Log a bet</button>`;
