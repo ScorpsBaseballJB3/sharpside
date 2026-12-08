@@ -35,7 +35,7 @@ LEAGUES = {
 ESPN = "https://site.api.espn.com/apis/site/v2/sports"
 PIN = "https://guest.api.arcadia.pinnacle.com/0.1"
 PIN_KEY = "CmX2KcMrXuFmNg6YFbmTxE0y9CIrOi0R"  # the key Pinnacle's own public website sends
-EVEN_MONEY = True  # Coach gets +100 on every exact -110 bet
+EVEN_MONEY = True  # Coach confirmed (Dec 7) he gets +100 on every exact -110 bet
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
 
 LOG = []
@@ -255,12 +255,100 @@ def espn_injuries(L):
             out[t["displayName"]] = lst
     return out
 
-# ---------------------------------------------------------------- Pinnacle
-def norm(s):
-    s = (s or "").lower().replace("&", "and").replace("st.", "state").replace("'", "")
-    s = re.sub(r"[^a-z0-9 ]", " ", s)
-    return " ".join(s.split())
+# ---------------------------------------------------------------- team-name matching
+SYN = {"uconn": "connecticut", "ole miss": "mississippi", "umass": "massachusetts", "unlv": "nevada las vegas",
+       "lsu": "louisiana state", "usc": "southern california", "ucf": "central florida", "smu": "southern methodist",
+       "tcu": "texas christian", "byu": "brigham young", "vcu": "virginia commonwealth", "utep": "texas el paso",
+       "utsa": "texas san antonio", "fiu": "florida international", "fau": "florida atlantic",
+       "nc state": "north carolina state", "pitt": "pittsburgh", "uab": "alabama birmingham",
+       "ucla": "california los angeles", "umbc": "maryland baltimore county", "uic": "illinois chicago",
+       "liu": "long island university", "siue": "siu edwardsville", "ualr": "little rock", "ul monroe": "louisiana monroe",
+       "louisiana lafayette": "louisiana", "miami fl": "miami", "miami florida": "miami", "miami oh": "miami ohio",
+       "app state": "appalachian state", "etsu": "east tennessee state", "mtsu": "middle tennessee",
+       "middle tennessee state": "middle tennessee", "sfa": "stephen f austin", "csun": "cal state northridge",
+       "uc san diego": "california san diego", "usc upstate": "south carolina upstate", "unc": "north carolina",
+       "st johns": "saint johns", "st marys": "saint marys", "st josephs": "saint josephs", "st bonaventure": "saint bonaventure",
+       "st peters": "saint peters", "st thomas": "saint thomas", "st francis pa": "saint francis pa",
+       "texas a and m corpus christi": "texas a and m cc", "southeastern louisiana": "se louisiana",
+       "seattle u": "seattle", "omaha": "nebraska omaha", "iu indy": "iu indianapolis", "iupui": "iu indianapolis",
+       "detroit": "detroit mercy", "purdue fort wayne": "fort wayne", "east texas a and m": "texas a and m commerce"}
 
+def norm(s):
+    s = (s or "").lower().replace("&", " and ").replace("'", "").replace(".", "")
+    s = re.sub(r"\(([^)]*)\)", r" \1 ", s)
+    s = re.sub(r"[^a-z0-9 ]", " ", s)
+    s = " ".join(s.split())
+    s = re.sub(r"^st ", "saint ", s)
+    s = re.sub(r" st$", " state", s)
+    s = re.sub(r" st ", " state ", s)
+    return SYN.get(s, s)
+
+def aliases(t):
+    out = set()
+    for k in ("name", "short", "loc"):
+        if t.get(k):
+            out.add(norm(t[k]))
+    if t.get("loc") and t.get("nick"):
+        out.add(norm(f"{t['loc']} {t['nick']}"))
+    if t.get("abbr"):
+        out.add(norm(t["abbr"]))
+    return {a for a in out if a}
+
+def name_match(pname, al):
+    p = norm(pname)
+    if not p:
+        return False
+    if p in al:
+        return True
+    for a in al:
+        if len(a) >= 4 and len(p) >= 4 and (p.startswith(a + " ") or a.startswith(p + " ")):
+            return True
+    return False
+
+def match_games(games, ext, label):
+    """ext: list of dict(home, away, start, ...). Returns {espn_id: (ext_game, flipped)}."""
+    out, used, miss = {}, set(), []
+    def t(x):
+        try:
+            return dt.datetime.fromisoformat(str(x).replace("Z", "+00:00"))
+        except Exception:
+            return None
+    gt = {g["id"]: t(g["start"]) for g in games}
+    al = {g["id"]: (aliases(g["home"]), aliases(g["away"])) for g in games}
+    for i, x in enumerate(ext):
+        xt = t(x.get("start"))
+        best = None
+        for g in games:
+            if g["id"] in out or gt[g["id"]] is None or xt is None:
+                continue
+            dtm = abs((xt - gt[g["id"]]).total_seconds())
+            if dtm > 4 * 3600:
+                continue
+            ha, aa = al[g["id"]]
+            hm, am_ = name_match(x["home"], ha), name_match(x["away"], aa)
+            fh, fa = name_match(x["home"], aa), name_match(x["away"], ha)
+            if hm and am_:
+                best = (g, False); break
+            if fh and fa:
+                best = (g, True); break
+            if dtm <= 20 * 60 and (hm or am_) and best is None:
+                best = (g, False)
+            elif dtm <= 20 * 60 and (fh or fa) and best is None:
+                best = (g, True)
+        if best:
+            out[best[0]["id"]] = (x, best[1]); used.add(i)
+        else:
+            miss.append(f"{x['away']} @ {x['home']}")
+    if miss:
+        log(f"  {label} unmatched ({len(miss)}): " + "; ".join(miss[:8]))
+    return out
+
+def flip_line(b):
+    """book line dict from the other team's view -> swap home/away."""
+    return dict(book=b.get("book"), sp=-b["sp"] if b.get("sp") is not None else None, sp_h=b.get("sp_a"), sp_a=b.get("sp_h"),
+                tot=b.get("tot"), o=b.get("o"), u=b.get("u"), ml_h=b.get("ml_a"), ml_a=b.get("ml_h"))
+
+# ---------------------------------------------------------------- Pinnacle
 def pinnacle(L):
     h = {"X-API-Key": PIN_KEY, "Referer": "https://www.pinnacle.com/", "Origin": "https://www.pinnacle.com"}
     mu = get_json(f"{PIN}/leagues/{L['pin']}/matchups", h)
@@ -272,7 +360,7 @@ def pinnacle(L):
         parts = {p.get("alignment"): p.get("name") for p in m.get("participants", [])}
         if "home" not in parts or "away" not in parts:
             continue
-        games[m["id"]] = dict(home=parts["home"], away=parts["away"], start=m.get("startTime"))
+        games[m["id"]] = dict(book="Pinnacle", home=parts["home"], away=parts["away"], start=m.get("startTime"))
     for k in mk:
         g = games.get(k.get("matchupId"))
         if not g or k.get("period") != 0 or k.get("isAlternate"):
@@ -287,51 +375,76 @@ def pinnacle(L):
             g["ml_h"] = pr["home"].get("price"); g["ml_a"] = pr["away"].get("price")
     return [g for g in games.values() if "sp" in g or "ml_h" in g or "tot" in g]
 
-def aliases(t):
-    out = {norm(t.get(k)) for k in ("name", "short", "loc") if t.get(k)}
-    if t.get("loc") and t.get("nick"):
-        out.add(norm(f"{t['loc']} {t['nick']}"))
-    extra = set()
-    for a in out:
-        extra.add(a.replace(" state", " st"))
-        extra.add(a.replace("saint ", "st "))
-    return {a for a in out | extra if a}
+# ---------------------------------------------------------------- Action Network (public scoreboard, many books)
+AN_SPORT = {"nfl": "nfl", "cfb": "ncaaf", "nba": "nba", "cbb": "ncaab"}
+AN_BOOKS = {15: "Consensus", 30: "Open", 68: "DraftKings", 69: "FanDuel", 71: "BetRivers", 75: "BetMGM",
+            79: "bet365", 123: "Caesars", 972: "Fanatics", 76: "PointsBet", 247: "ESPN BET", 1006: "Fanatics"}
 
-def name_match(pname, al):
-    p = norm(pname)
-    if p in al:
-        return True
-    for a in al:
-        if len(a) >= 5 and (p.startswith(a + " ") or a.startswith(p + " ")) and len(p) >= 5:
-            return True
-    return False
+def action_network(key, days):
+    out = []
+    for d in days:
+        url = (f"https://api.actionnetwork.com/web/v1/scoreboard/{AN_SPORT[key]}?period=game"
+               f"&bookIds=15,30,68,69,71,75,79,123,972,247&date={d:%Y%m%d}")
+        if key in ("cbb", "cfb"):
+            url += "&division=D1"
+        js = get_json(url, {"Origin": "https://www.actionnetwork.com", "Referer": "https://www.actionnetwork.com/"})
+        for g in js.get("games", []):
+            teams = {t.get("id"): t for t in g.get("teams", [])}
+            ht, at = teams.get(g.get("home_team_id")), teams.get(g.get("away_team_id"))
+            if not ht or not at:
+                continue
+            base = dict(home=ht.get("full_name") or ht.get("display_name"), away=at.get("full_name") or at.get("display_name"),
+                        start=g.get("start_time"), books=[])
+            for o in g.get("odds", []) or []:
+                bid = o.get("book_id")
+                if bid in (15, 30) or o.get("type", "game") not in ("game", None):
+                    continue
+                b = dict(book=AN_BOOKS.get(bid, f"Book {bid}"),
+                         sp=num(o.get("spread_home")), sp_h=num(o.get("spread_home_line")), sp_a=num(o.get("spread_away_line")),
+                         tot=num(o.get("total")), o=num(o.get("over")), u=num(o.get("under")),
+                         ml_h=num(o.get("ml_home")), ml_a=num(o.get("ml_away")))
+                if any(b[k] is not None for k in ("sp", "tot", "ml_h")):
+                    base["books"].append(b)
+            if base["books"]:
+                out.append(base)
+    return out
 
-def attach_pin(games, pgames):
-    hit = 0
-    for g in games:
-        try:
-            gt = dt.datetime.fromisoformat(g["start"].replace("Z", "+00:00"))
-        except Exception:
-            continue
-        ha, aa = aliases(g["home"]), aliases(g["away"])
-        for p in pgames:
-            try:
-                pt = dt.datetime.fromisoformat(p["start"].replace("Z", "+00:00"))
-            except Exception:
+# ---------------------------------------------------------------- Bovada (public JSON)
+BOV_PATH = {"nfl": "football/nfl", "cfb": "football/college-football", "nba": "basketball/nba",
+            "cbb": "basketball/college-basketball"}
+
+def bovada(key):
+    js = get_json(f"https://www.bovada.lv/services/sports/event/v2/events/A/description/{BOV_PATH[key]}?marketFilterId=def&preMatchOnly=true&lang=en")
+    out = []
+    for grp in js or []:
+        for ev in grp.get("events", []):
+            comp = {("home" if c.get("home") else "away"): c.get("name") for c in ev.get("competitors", [])}
+            if "home" not in comp or "away" not in comp:
                 continue
-            if abs((pt - gt).total_seconds()) > 4 * 3600:
-                continue
-            if name_match(p["home"], ha) and name_match(p["away"], aa):
-                g["pin"] = {k: p.get(k) for k in ("sp", "sp_h", "sp_a", "tot", "o", "u", "ml_h", "ml_a")}
-                hit += 1
-                break
-            if name_match(p["home"], aa) and name_match(p["away"], ha):  # flipped (neutral site)
-                g["pin"] = dict(sp=-p["sp"] if p.get("sp") is not None else None, sp_h=p.get("sp_a"),
-                                sp_a=p.get("sp_h"), tot=p.get("tot"), o=p.get("o"), u=p.get("u"),
-                                ml_h=p.get("ml_a"), ml_a=p.get("ml_h"))
-                hit += 1
-                break
-    return hit
+            b = dict(book="Bovada")
+            for dg in ev.get("displayGroups", []):
+                for m in dg.get("markets", []):
+                    per = ((m.get("period") or {}).get("description") or "").lower()
+                    if per not in ("game", "match", "live game") or (m.get("period") or {}).get("live"):
+                        continue
+                    desc = (m.get("description") or "").lower()
+                    oc = {o.get("type"): o for o in m.get("outcomes", [])}
+                    def pr(o):
+                        p = (o or {}).get("price") or {}
+                        return num(p.get("american")), num(p.get("handicap"))
+                    if desc.startswith("point spread") and "H" in oc and "A" in oc and "sp" not in b:
+                        (ph, hh), (pa, _) = pr(oc["H"]), pr(oc["A"])
+                        b.update(sp=hh, sp_h=ph, sp_a=pa)
+                    elif desc.startswith("total") and "O" in oc and "U" in oc and "tot" not in b:
+                        (po, ho), (pu, _) = pr(oc["O"]), pr(oc["U"])
+                        b.update(tot=ho, o=po, u=pu)
+                    elif desc.startswith("moneyline") and "H" in oc and "A" in oc and "ml_h" not in b:
+                        b.update(ml_h=pr(oc["H"])[0], ml_a=pr(oc["A"])[0])
+            st = ev.get("startTime")
+            start = dt.datetime.fromtimestamp(st / 1000, UTC).isoformat() if st else None
+            if len(b) > 1:
+                out.append(dict(home=comp["home"], away=comp["away"], start=start, books=[b]))
+    return out
 
 # ---------------------------------------------------------------- results + ratings
 def update_results(key, L, today):
@@ -353,6 +466,8 @@ def update_results(key, L, today):
     n = 0
     while d <= end:
         for g in espn_day(L, d):
+            if g["completed"] and g["hs"] is not None and g["id"] in CLOSES and not CLOSES[g["id"]].get("final"):
+                CLOSES[g["id"]].update(hs=g["hs"], as_=g["as_"], final=True)
             if not g["completed"] or g["hs"] is None or g["as_"] is None or g["id"] in have:
                 continue
             o = g.get("odds") or {}
@@ -459,13 +574,93 @@ def fit_ratings(key, L, res, today):
     save(f"ratings/{key}.json", out)
     return out
 
-# ---------------------------------------------------------------- edges
-def mu_from_spread(home_sp, p_home_cover, sigma):
-    # home covers when margin > -home_sp
-    return -home_sp + sigma * ninv(p_home_cover)
+# ---------------------------------------------------------------- probability (push-aware, NFL key numbers)
+NFL_W = {0: 0.25, 1: 1.05, 2: 0.85, 3: 2.4, 4: 1.15, 5: 0.9, 6: 1.25, 7: 1.7, 8: 1.05, 9: 0.85, 10: 1.35,
+         11: 0.9, 12: 0.85, 13: 1.0, 14: 1.3, 15: 0.95, 16: 1.0, 17: 1.2, 18: 1.0, 20: 1.05, 21: 1.15, 24: 1.1, 28: 1.1}
+_PMF = {}
 
-def mu_from_total(t, p_over, sigma):
-    return t + sigma * ninv(p_over)
+def nfl_pmf(mu, sigma):
+    k = (round(mu, 1), sigma)
+    if k in _PMF:
+        return _PMF[k]
+    pm = {}
+    for m in range(-70, 71):
+        base = ncdf((m + 0.5 - mu) / sigma) - ncdf((m - 0.5 - mu) / sigma)
+        pm[m] = base * NFL_W.get(abs(m), 1.0)
+    z = sum(pm.values())
+    pm = {m: v / z for m, v in pm.items()}
+    _PMF[k] = pm
+    return pm
+
+def side_probs(key, mu, sigma, thresh, sgn):
+    """P(win), P(push) for 'value' X~(mu,sigma) vs threshold. sgn=+1 wins when X > thresh, -1 when X < thresh."""
+    if key == "nfl" and sigma > 12:  # NFL margins only
+        pm = nfl_pmf(mu, sigma)
+        w = sum(v for m, v in pm.items() if (m - thresh) * sgn > 0)
+        p = sum(v for m, v in pm.items() if m == thresh)
+        return w, p
+    integer = abs(thresh - round(thresh)) < 1e-9
+    if integer:
+        lo, hi = ncdf((thresh - 0.5 - mu) / sigma), ncdf((thresh + 0.5 - mu) / sigma)
+        push = hi - lo
+        win = (1 - hi) if sgn > 0 else lo
+        return win, push
+    c = ncdf((thresh - mu) / sigma)
+    return ((1 - c) if sgn > 0 else c), 0.0
+
+def spread_probs(key, mu, sigma, home_line, side):
+    # home covers when margin > -home_line ; away covers when margin < -home_line
+    return side_probs(key, mu, sigma, -home_line, 1 if side == "home" else -1)
+
+def total_probs(mu, sigma, line, side):
+    return side_probs("tot", mu, sigma, line, 1 if side == "over" else -1)
+
+def invert(fn, target, lo=-80.0, hi=320.0):
+    """find mu such that fn(mu) == target, fn increasing in mu."""
+    for _ in range(70):
+        mid = (lo + hi) / 2
+        if fn(mid) < target:
+            lo = mid
+        else:
+            hi = mid
+    return (lo + hi) / 2
+
+def mu_spread(key, sigma, home_line, p_home):
+    def f(m):
+        w, p = spread_probs(key, m, sigma, home_line, "home")
+        l = 1 - w - p
+        return w / (w + l) if w + l > 0 else 0.5
+    return invert(f, p_home, -80, 80)
+
+def mu_total(sigma, line, p_over):
+    def f(m):
+        w, p = total_probs(m, sigma, line, "over")
+        l = 1 - w - p
+        return w / (w + l) if w + l > 0 else 0.5
+    return invert(f, p_over, line - 80, line + 80)
+
+def ev_of(pw, pp, price):
+    d = dec(price)
+    return pw * (d - 1) - (1 - pw - pp)
+
+def fair_from_books(key, L, books):
+    """average market view from a list of two-sided book lines."""
+    mus, tmus, mls = [], [], []
+    for b in books:
+        if b.get("sp") is not None and b.get("sp_h") and b.get("sp_a"):
+            pv = devig(b["sp_h"], b["sp_a"])
+            if pv:
+                mus.append(mu_spread(key, L["sigma"], b["sp"], pv))
+        if b.get("tot") is not None and b.get("o") and b.get("u"):
+            pv = devig(b["o"], b["u"])
+            if pv:
+                tmus.append(mu_total(L["tsigma"], b["tot"], pv))
+        if b.get("ml_h") and b.get("ml_a"):
+            pv = devig(b["ml_h"], b["ml_a"])
+            if pv:
+                mls.append(pv)
+    avg = lambda x: sum(x) / len(x) if x else None
+    return avg(mus), avg(tmus), avg(mls), max(len(mus), len(tmus), len(mls))
 
 def fmt_sp(v):
     if v is None:
@@ -480,72 +675,111 @@ def fmt_am(v):
     v = int(round(v))
     return f"+{v}" if v > 0 else str(v)
 
+def reprice(p):
+    if p is None:
+        return None
+    if EVEN_MONEY and round(p) == -110:
+        return 100.0
+    return p
+
+# ---------------------------------------------------------------- edges
 def evaluate(key, L, g, rt, inj):
-    """Builds g['edge'] with model numbers, fair prices and Play/Pass verdict."""
     hm, aw = g["home"], g["away"]
-    o, p = g.get("odds") or {}, g.get("pin")
     sig, tsig = L["sigma"], L["tsigma"]
-    e = dict(src="pin" if p else ("espn" if o else None))
+    books = g.get("books") or []
+    pin = g.get("pin")
+    e = dict()
     # model
     th = (rt or {}).get("teams", {}).get(hm["id"]); ta = (rt or {}).get("teams", {}).get(aw["id"])
     mu_m = tot_m = None
     if th and ta and th["gp"] >= 3 and ta["gp"] >= 3:
         hfa = 0 if g["neutral"] else L["hfa"]
         mu_m = th["r"] - ta["r"] + hfa
-        avg = rt["avg"]
         hh = 0 if g["neutral"] else L["hfa"] / 2
-        tot_m = (avg + th["o"] + ta["d"] + hh) + (avg + ta["o"] + th["d"] - hh)
+        tot_m = (rt["avg"] + th["o"] + ta["d"] + hh) + (rt["avg"] + ta["o"] + th["d"] - hh)
     model_ok = bool(th and ta and th.get("pg", 0) >= 5 and ta.get("pg", 0) >= 5)
     e["model_ok"] = model_ok
     e["model_sp"] = round(-mu_m, 1) if mu_m is not None else None
     e["model_tot"] = round(tot_m, 1) if tot_m is not None else None
-    # pinnacle fair
-    mu_p = tot_p = None
-    pml = None
-    if p:
-        if p.get("sp") is not None and p.get("sp_h") and p.get("sp_a"):
-            mu_p = mu_from_spread(p["sp"], devig(p["sp_h"], p["sp_a"]), sig)
-            e["fair_sp"] = round(-mu_p, 1)
-        if p.get("tot") is not None and p.get("o") and p.get("u"):
-            tot_p = mu_from_total(p["tot"], devig(p["o"], p["u"]), tsig)
-            e["fair_tot"] = round(tot_p, 1)
-        if p.get("ml_h") and p.get("ml_a"):
-            pml = devig(p["ml_h"], p["ml_a"])
-            e["fair_ml_h"] = round(pml, 3)
-    # candidate bets at the ESPN-listed book (what you can actually bet)
-    cands = []
-    bk = o.get("book") or "Book"
-    if o.get("sp") is not None:
-        L_h = o["sp"]
-        for side, team, line, price, sgn in (("home", hm, L_h, o.get("sp_h_price") or -110, 1),
-                                             ("away", aw, -L_h, o.get("sp_a_price") or -110, -1)):
-            pp = None if mu_p is None else (1 - ncdf((-L_h - mu_p) / sig)) if sgn == 1 else ncdf((-L_h - mu_p) / sig)
-            pm = None if mu_m is None else (1 - ncdf((-L_h - mu_m) / sig)) if sgn == 1 else ncdf((-L_h - mu_m) / sig)
-            pts = None if mu_m is None else sgn * (mu_m + L_h)
-            cands.append(dict(mk="spread", side=side, label=f"{team['short'] or team['name']} {fmt_sp(line)}",
-                              price=price, p_pin=pp, p_mod=pm, pts=pts, team=team))
-    if o.get("tot") is not None:
-        T = o["tot"]
-        for side, price, sgn in (("over", o.get("o_price") or -110, 1), ("under", o.get("u_price") or -110, -1)):
-            pp = None if tot_p is None else (1 - ncdf((T - tot_p) / tsig)) if sgn == 1 else ncdf((T - tot_p) / tsig)
-            pm = None if tot_m is None else (1 - ncdf((T - tot_m) / tsig)) if sgn == 1 else ncdf((T - tot_m) / tsig)
-            pts = None if tot_m is None else sgn * (tot_m - T)
-            cands.append(dict(mk="total", side=side, label=f"{'Over' if sgn == 1 else 'Under'} {T:g}",
-                              price=price, p_pin=pp, p_mod=pm, pts=pts, team=None))
-    if o.get("ml_h") and o.get("ml_a"):
-        pmh = None if mu_m is None else 1 - ncdf(-mu_m / sig)
-        for side, team, price, pp, pm in (("home", hm, o["ml_h"], pml, pmh),
-                                          ("away", aw, o["ml_a"], None if pml is None else 1 - pml,
-                                           None if pmh is None else 1 - pmh)):
-            cands.append(dict(mk="ml", side=side, label=f"{team['short'] or team['name']} ML",
-                              price=price, p_pin=pp, p_mod=pm, pts=None, team=team))
-    for c in cands:
-        c["listed"] = c["price"]
-        if EVEN_MONEY and c["price"] is not None and round(c["price"]) == -110:
-            c["price"] = 100.0
-        d = dec(c["price"])
-        c["ev_pin"] = None if c["p_pin"] is None else c["p_pin"] * d - 1
-        c["ev_mod"] = None if c["p_mod"] is None else c["p_mod"] * d - 1
+    def med(v):
+        v = sorted(x for x in v if x is not None)
+        return v[len(v) // 2] if v else None
+    ref_sp = pin.get("sp") if pin and pin.get("sp") is not None else med([b.get("sp") for b in books])
+    ref_tot = pin.get("tot") if pin and pin.get("tot") is not None else med([b.get("tot") for b in books])
+    clean = []
+    for b in books:
+        b = dict(b)
+        if ref_sp is not None and b.get("sp") is not None and abs(b["sp"] - ref_sp) > 4:
+            log(f"    dropped {b.get('book')} spread {b['sp']} vs {ref_sp} ({aw['short']} @ {hm['short']})"); b["sp"] = None
+        if ref_tot is not None and b.get("tot") is not None and abs(b["tot"] - ref_tot) > 7:
+            log(f"    dropped {b.get('book')} total {b['tot']} vs {ref_tot} ({aw['short']} @ {hm['short']})"); b["tot"] = None
+        clean.append(b)
+    books = clean
+    # fair price: Pinnacle first, else consensus of 2+ books
+    src = None
+    mu_f = tot_f = ml_f = None
+    if pin:
+        mu_f, tot_f, ml_f, n = fair_from_books(key, L, [pin])
+        if n:
+            src = "pin"
+    if src is None and len(books) >= 2:
+        mu_f, tot_f, ml_f, n = fair_from_books(key, L, books)
+        if n >= 2:
+            src = "cons"
+        else:
+            mu_f = tot_f = ml_f = None
+    e["src"] = src or ("book" if books else None)
+    e["nbooks"] = len(books)
+    if mu_f is not None:
+        e["fair_sp"] = round(-mu_f, 1)
+    if tot_f is not None:
+        e["fair_tot"] = round(tot_f, 1)
+    if ml_f is not None:
+        e["fair_ml_h"] = round(ml_f, 3)
+    # every option at every book -> best per side
+    best = {}
+    def consider(mk, side, label, line, price, book, pw_f, pp_f, pw_m, pp_m, pts):
+        if price is None:
+            return
+        price = float(price)
+        rp = reprice(price)
+        c = dict(mk=mk, side=side, label=label, line=line, price=rp, listed=price, book=book,
+                 p_fair=None if pw_f is None else pw_f / max(1e-9, 1 - pp_f),
+                 ev_fair=None if pw_f is None else ev_of(pw_f, pp_f, rp),
+                 p_mod=None if pw_m is None else pw_m / max(1e-9, 1 - pp_m),
+                 ev_mod=None if pw_m is None else ev_of(pw_m, pp_m, rp), pts=pts)
+        k = (mk, side)
+        score = lambda x: (x["ev_fair"] if x["ev_fair"] is not None else (x["ev_mod"] if x["ev_mod"] is not None else -dec(x["price"])))
+        if k not in best or score(c) > score(best[k]):
+            best[k] = c
+    for b in books:
+        bk = b.get("book") or "Book"
+        if b.get("sp") is not None:
+            for side, team, sgn in (("home", hm, 1), ("away", aw, -1)):
+                line = b["sp"] * sgn
+                price = b.get("sp_h" if side == "home" else "sp_a") or -110
+                f = spread_probs(key, mu_f, sig, b["sp"], side) if mu_f is not None else (None, 0)
+                m = spread_probs(key, mu_m, sig, b["sp"], side) if mu_m is not None else (None, 0)
+                pts = None if mu_m is None else sgn * (mu_m + b["sp"])
+                consider("spread", side, f"{team['short'] or team['name']} {fmt_sp(line)}", line, price, bk, f[0], f[1], m[0], m[1], pts)
+        if b.get("tot") is not None:
+            for side, sgn in (("over", 1), ("under", -1)):
+                price = b.get("o" if side == "over" else "u") or -110
+                f = total_probs(tot_f, tsig, b["tot"], side) if tot_f is not None else (None, 0)
+                m = total_probs(tot_m, tsig, b["tot"], side) if tot_m is not None else (None, 0)
+                pts = None if tot_m is None else sgn * (tot_m - b["tot"])
+                consider("total", side, f"{'Over' if sgn == 1 else 'Under'} {b['tot']:g}", b["tot"], price, bk, f[0], f[1], m[0], m[1], pts)
+        if b.get("ml_h") and b.get("ml_a"):
+            pmh = None if mu_m is None else spread_probs(key, mu_m, sig, 0, "home")
+            pmh = None if pmh is None else pmh[0] / max(1e-9, pmh[0] + (1 - pmh[0] - pmh[1]))
+            for side, team, price in (("home", hm, b["ml_h"]), ("away", aw, b["ml_a"])):
+                pf = None if ml_f is None else (ml_f if side == "home" else 1 - ml_f)
+                pm = None if pmh is None else (pmh if side == "home" else 1 - pmh)
+                consider("ml", side, f"{team['short'] or team['name']} ML", None, price, bk, pf, 0.0, pm, 0.0, None)
+    for c in best.values():
+        if c["ev_fair"] is not None and c["ev_fair"] > 0.15:
+            c["suspect"] = True
+    cands = sorted(best.values(), key=lambda c: (["spread", "total", "ml"].index(c["mk"]), c["side"]))
 
     flag = rule_flag(key, hm, aw)
     verdict, stake, pick, why, tier = "PASS", 0, None, [], None
@@ -553,69 +787,176 @@ def evaluate(key, L, g, rt, inj):
     def injured_out(team):
         lst = inj.get(team["id"]) or inj.get(team["name"]) or []
         outs = [i for i in lst if (i["s"] or "").lower() in ("out", "doubtful")]
-        qb = [i for i in outs if i.get("pos") == "QB"]
-        return outs, qb
+        return outs, [i for i in outs if i.get("pos") == "QB"]
+
+    def got(c):
+        return f"{fmt_am(c['listed'])} (you get +100)" if c["listed"] != c["price"] else fmt_am(c["price"])
 
     if not cands:
-        why.append("No line posted yet.")
-    elif p:
-        best = max((c for c in cands if c["ev_pin"] is not None), key=lambda c: c["ev_pin"], default=None)
-        if best and best["ev_pin"] >= 0.02 and (not model_ok or best["p_mod"] is None or best["p_mod"] >= 0.47):
-            pick, verdict = best, "PLAY"
-            strong = best["ev_pin"] >= 0.04 and (not model_ok or (best["p_mod"] is not None and best["p_mod"] >= 0.52))
-            stake, tier = (15, "STRONG") if strong else (10, "PLAY")
-            got = f"{fmt_am(best['listed'])} (you get +100)" if best["listed"] != best["price"] else fmt_am(best["price"])
-            why.append(f"{bk} has {best['label']} {got}. Pinnacle's no-vig price says it hits "
-                       f"{best['p_pin']*100:.1f}% → {best['ev_pin']*100:+.1f}% expected value.")
-            if best["p_mod"] is not None and model_ok:
-                why.append(f"My ratings give it {best['p_mod']*100:.0f}% ({'agrees' if best['p_mod'] >= 0.5 else 'neutral'}).")
+        why.append("No lines posted yet.")
+    elif src:
+        top = max((c for c in cands if c["ev_fair"] is not None and not c.get("suspect")), key=lambda c: c["ev_fair"], default=None)
+        thr = 0.02 if src == "pin" else 0.03
+        disagree = model_ok and top and top["p_mod"] is not None and top["p_mod"] < 0.47
+        if top and top["ev_fair"] >= thr and not disagree:
+            pick = top
+            if src == "pin":
+                strong = top["ev_fair"] >= 0.04 and (not model_ok or (top["p_mod"] or 0) >= 0.52)
+                verdict, stake, tier = "PLAY", (15 if strong else 10), ("STRONG" if strong else "PLAY")
+                why.append(f"Best number: {top['label']} {got(top)} at {top['book']}. Pinnacle's no-vig price says it hits "
+                           f"{top['p_fair']*100:.1f}% → {top['ev_fair']*100:+.1f}% expected value.")
+            else:
+                verdict, stake, tier = "LEAN", 10, "LEAN"
+                why.append(f"Best number: {top['label']} {got(top)} at {top['book']}. No Pinnacle line, so fair price is the "
+                           f"average of {e['nbooks']} books: {top['p_fair']*100:.1f}% → {top['ev_fair']*100:+.1f}% EV. A step weaker than Pinnacle.")
+            if model_ok and top["p_mod"] is not None:
+                why.append(f"My ratings give it {top['p_mod']*100:.0f}% ({'agrees' if top['p_mod'] >= 0.5 else 'neutral'}).")
             elif not model_ok:
-                why.append("My ratings are still learning these teams' market prices, so this rides on Pinnacle alone.")
+                why.append("My ratings are still learning these teams' market prices, so they stay out of this one.")
         else:
-            why.append("Book price is not better than Pinnacle's fair price on any side — no real edge.")
-            if best:
-                why.append(f"Closest: {best['label']} {fmt_am(best['price'])} at {best['ev_pin']*100:+.1f}% EV.")
-                why.append("Needs the fair price to have this side at 51%+ to beat even money.")
-                pick = best
+            nm = "Pinnacle's fair price" if src == "pin" else f"the {e['nbooks']}-book average"
+            why.append(f"No book beats {nm} by enough ({int(thr*100)}%+) on any side — pass.")
+            if disagree:
+                why.append(f"My ratings also disagree with {top['label']} ({top['p_mod']*100:.0f}%).")
+            if top:
+                pick = top
+                why.append(f"Closest: {top['label']} {got(top)} at {top['book']}, {top['ev_fair']*100:+.1f}% EV.")
     else:
-        best = max((c for c in cands if c["mk"] != "ml" and c["pts"] is not None and c["ev_mod"] is not None),
-                   key=lambda c: c["pts"], default=None)
-        if not model_ok:
-            why.append("No Pinnacle line yet, and my ratings haven't seen enough closing lines for these teams to trust alone — pass.")
-            best = None
-        if best and best["pts"] >= L["thresh"] and best["ev_mod"] >= 0.04:
-            pick, verdict, stake, tier = best, "LEAN", 10, "LEAN"
-            why.append(f"Model-only lean: my ratings are {best['pts']:.1f} pts off the {bk} line on {best['label']}. "
-                       "No Pinnacle line to confirm — weaker signal.")
-            if best["team"]:
-                outs, qb = injured_out(best["team"])
+        top = None
+        if model_ok:
+            top = max((c for c in cands if c["mk"] != "ml" and c["pts"] is not None and c["ev_mod"] is not None),
+                      key=lambda c: c["pts"], default=None)
+        if top and top["pts"] >= L["thresh"] and top["ev_mod"] >= 0.04:
+            pick, verdict, stake, tier = top, "LEAN", 10, "LEAN"
+            why.append(f"Only one book has this game. My ratings are {top['pts']:.1f} pts off on {top['label']} — weakest signal.")
+            if top["mk"] == "spread":
+                outs, qb = injured_out(hm if top["side"] == "home" else aw)
                 if qb or (key == "nba" and len(outs) >= 2):
                     verdict, stake, tier = "PASS", 0, None
-                    why.append("Passed: that team has key players out, and my ratings don't know that — the line probably does.")
-        elif model_ok:
-            why.append("No Pinnacle line yet, and my ratings aren't far enough off the book to bet.")
-            if best:
-                pick = best
+                    why.append("Passed: that team has key players out — the line probably knows, my ratings don't.")
+        else:
+            why.append("Only one book has this game and nothing to check it against — pass.")
+            if top:
+                pick = top
     if flag:
         verdict, stake, tier = "NO BET", 0, None
         why.insert(0, flag)
     e.update(verdict=verdict, stake=stake, tier=tier, why=why, flag=flag)
+    r3 = lambda v: None if v is None else round(v, 3)
     if pick:
-        e["pick"] = dict(mk=pick["mk"], side=pick["side"], label=pick["label"], price=pick["price"], listed=pick["listed"],
-                         p_pin=None if pick["p_pin"] is None else round(pick["p_pin"], 3),
-                         p_mod=None if pick["p_mod"] is None else round(pick["p_mod"], 3),
-                         ev=round((pick["ev_pin"] if pick["ev_pin"] is not None else pick["ev_mod"] or 0) * 100, 1),
-                         pts=None if pick["pts"] is None else round(pick["pts"], 1))
-    e["cands"] = [dict(label=c["label"], mk=c["mk"], price=c["price"], listed=c["listed"],
-                       evp=None if c["ev_pin"] is None else round(c["ev_pin"] * 100, 1),
+        ev = pick["ev_fair"] if pick["ev_fair"] is not None else pick["ev_mod"]
+        e["pick"] = dict(mk=pick["mk"], side=pick["side"], label=pick["label"], line=pick["line"], price=pick["price"],
+                         listed=pick["listed"], book=pick["book"], p_fair=r3(pick["p_fair"]), p_mod=r3(pick["p_mod"]),
+                         ev=None if ev is None else round(ev * 100, 1), pts=None if pick["pts"] is None else round(pick["pts"], 1))
+    e["cands"] = [dict(label=c["label"], mk=c["mk"], side=c["side"], line=c["line"], price=c["price"], listed=c["listed"],
+                       book=c["book"], evp=None if c["ev_fair"] is None else round(c["ev_fair"] * 100, 1),
                        evm=None if c["ev_mod"] is None else round(c["ev_mod"] * 100, 1)) for c in cands]
     g["edge"] = e
     g["teamstats"] = {"home": th, "away": ta}
     g["inj"] = {"home": inj.get(hm["id"]) or inj.get(hm["name"]) or [],
                 "away": inj.get(aw["id"]) or inj.get(aw["name"]) or []}
 
+# ---------------------------------------------------------------- play tracking
+def track_plays(g, key, plays, ts):
+    e = g.get("edge") or {}
+    pid = g["id"]
+    if g["state"] != "pre":
+        return
+    pk = e.get("pick")
+    if e.get("verdict") in ("PLAY", "LEAN") and pk:
+        p = plays.get(pid) or dict(first=ts)
+        p.update(lg=key, game=f"{g['away']['short']} @ {g['home']['short']}", start=g["start"], label=pk["label"],
+                 mk=pk["mk"], side=pk["side"], line=pk["line"], price=pk["price"], listed=pk["listed"], book=pk["book"],
+                 ev=pk["ev"], stake=e["stake"], tier=e["tier"], src=e["src"], last=ts, status="open")
+        plays[pid] = p
+    elif pid in plays and plays[pid].get("status") == "open":
+        plays[pid]["status"] = "pulled"
+        plays[pid]["last"] = ts
+
+def grade_plays(plays, closes):
+    for pid, p in plays.items():
+        if p.get("status") != "open" or p.get("res"):
+            continue
+        c = closes.get(pid)
+        if not c:
+            continue
+        cl = c.get("psp") if c.get("psp") is not None else c.get("bsp")
+        ct = c.get("ptot") if c.get("ptot") is not None else c.get("btot")
+        if p["mk"] == "spread" and cl is not None and p.get("line") is not None:
+            close_side = cl if p["side"] == "home" else -cl
+            p["close"] = close_side; p["clv"] = round(p["line"] - close_side, 1)
+        if p["mk"] == "total" and ct is not None and p.get("line") is not None:
+            p["close"] = ct; p["clv"] = round((ct - p["line"]) if p["side"] == "over" else (p["line"] - ct), 1)
+        if not c.get("final"):
+            continue
+        m = (c["hs"] - c["as_"]) * (1 if p["side"] == "home" else -1)
+        if p["mk"] == "spread":
+            x = m + p["line"]
+        elif p["mk"] == "ml":
+            x = m
+        else:
+            t = c["hs"] + c["as_"]
+            x = (t - p["line"]) if p["side"] == "over" else (p["line"] - t)
+        res = "W" if x > 0 else ("L" if x < 0 else "P")
+        p["res"] = res
+        p["profit"] = round(p["stake"] * (dec(p["price"]) - 1), 2) if res == "W" else (-p["stake"] if res == "L" else 0)
+        p["score"] = f"{c.get('away')} {int(c['as_'])} - {c.get('home')} {int(c['hs'])}"
+
 # ---------------------------------------------------------------- per league
-def refresh_league(key, L, now, full, hist, closes):
+def gather_books(key, L, games, days):
+    """attach g['books'] (all bettable books) and g['pin'] (Pinnacle)."""
+    status = {}
+    for g in games:
+        o = g.get("odds") or {}
+        g["books"] = []
+        if o:
+            g["books"].append(dict(book=o.get("book") or "ESPN", sp=o.get("sp"), sp_h=o.get("sp_h_price"), sp_a=o.get("sp_a_price"),
+                                   tot=o.get("tot"), o=o.get("o_price"), u=o.get("u_price"), ml_h=o.get("ml_h"), ml_a=o.get("ml_a")))
+    def add(ext_games, label):
+        mp = match_games(games, ext_games, label)
+        n = 0
+        for g in games:
+            if g["id"] not in mp:
+                continue
+            x, flipped = mp[g["id"]]
+            have = {norm(b["book"]) for b in g["books"]}
+            for b in x["books"]:
+                b2 = flip_line(b) if flipped else b
+                if norm(b2["book"]) in have:
+                    # replace ESPN's copy with the fuller one
+                    g["books"] = [bb for bb in g["books"] if norm(bb["book"]) != norm(b2["book"])]
+                g["books"].append(b2); have.add(norm(b2["book"]))
+            n += 1
+        return n
+    try:
+        pg = pinnacle(L)
+        mp = match_games(games, pg, "pinnacle")
+        for g in games:
+            if g["id"] in mp:
+                x, flipped = mp[g["id"]]
+                g["pin"] = flip_line(x) if flipped else {k: x.get(k) for k in ("book", "sp", "sp_h", "sp_a", "tot", "o", "u", "ml_h", "ml_a")}
+        status["Pinnacle"] = len(mp)
+        log(f"  pinnacle: {len(pg)} games, matched {len(mp)}")
+    except Exception as ex:
+        status["Pinnacle"] = None
+        log(f"  pinnacle failed ({str(ex)[:100]})")
+    try:
+        an = action_network(key, days)
+        status["Action Network"] = add(an, "action")
+        log(f"  action network: {len(an)} games, matched {status['Action Network']}")
+    except Exception as ex:
+        status["Action Network"] = None
+        log(f"  action network failed ({str(ex)[:100]})")
+    try:
+        bv = bovada(key)
+        status["Bovada"] = add(bv, "bovada")
+        log(f"  bovada: {len(bv)} games, matched {status['Bovada']}")
+    except Exception as ex:
+        status["Bovada"] = None
+        log(f"  bovada failed ({str(ex)[:100]})")
+    return status
+
+def refresh_league(key, L, now, full, hist, closes, plays):
     log(f"== {L['name']}")
     today = now.astimezone(ET).date()
     if full:
@@ -623,31 +964,26 @@ def refresh_league(key, L, now, full, hist, closes):
         rt = fit_ratings(key, L, res, today)
     else:
         rt = load(f"ratings/{key}.json", None)
+    days = [today + dt.timedelta(days=i) for i in range(L["days"])]
     games = []
-    for i in range(L["days"]):
-        games += espn_day(L, today + dt.timedelta(days=i))
+    for d in days:
+        games += espn_day(L, d)
     seen = set(); uniq = []
     for g in games:
         if g["id"] not in seen:
             seen.add(g["id"]); uniq.append(g)
     games = uniq
     log(f"  games {len(games)}")
-    pin_ok = False
-    try:
-        pg = pinnacle(L)
-        hit = attach_pin(games, pg)
-        pin_ok = True
-        log(f"  pinnacle OK: {len(pg)} games, matched {hit}")
-    except Exception as e:
-        log(f"  pinnacle blocked/failed -> ESPN fallback ({str(e)[:120]})")
+    status = gather_books(key, L, games, days)
     inj = espn_injuries(L)
     ts = now.strftime("%Y-%m-%dT%H:%MZ")
     for g in games:
-        # line history
         if g["state"] == "pre":
             o, p = g.get("odds") or {}, g.get("pin") or {}
-            snap = dict(t=ts, bsp=o.get("sp"), btot=o.get("tot"), psp=p.get("sp"), ptot=p.get("tot"),
-                        bmh=o.get("ml_h"), pmh=p.get("ml_h"))
+            bks = [b for b in g["books"] if b.get("sp") is not None]
+            best_sp = None
+            snap = dict(t=ts, bsp=o.get("sp") if o.get("sp") is not None else (bks[0]["sp"] if bks else None),
+                        btot=o.get("tot"), psp=p.get("sp"), ptot=p.get("tot"), bmh=o.get("ml_h"), pmh=p.get("ml_h"))
             h = hist.setdefault(g["id"], [])
             if not h and (o.get("sp_open") is not None or o.get("tot_open") is not None):
                 h.append(dict(t="open", bsp=o.get("sp_open"), btot=o.get("tot_open")))
@@ -656,7 +992,7 @@ def refresh_league(key, L, now, full, hist, closes):
             hist[g["id"]] = h[:1] + h[-39:] if len(h) > 40 else h
         g["hist"] = hist.get(g["id"], [])
         evaluate(key, L, g, rt, inj)
-        # closing line + finals for bet grading / CLV
+        track_plays(g, key, plays, ts)
         if g["state"] in ("in", "post"):
             c = closes.setdefault(g["id"], dict(lg=key, start=g["start"], home=g["home"]["short"], away=g["away"]["short"]))
             if "bsp" not in c and g["hist"]:
@@ -664,7 +1000,7 @@ def refresh_league(key, L, now, full, hist, closes):
                 c.update(bsp=last.get("bsp"), btot=last.get("btot"), psp=last.get("psp"), ptot=last.get("ptot"))
             if g["completed"]:
                 c.update(hs=g["hs"], as_=g["as_"], final=True)
-    return dict(key=key, name=L["name"], pin=pin_ok, updated=ts, games=games,
+    return dict(key=key, name=L["name"], pin=bool(status.get("Pinnacle")), sources=status, updated=ts, games=games,
                 rated=(rt or {}).get("count", 0), results=(rt or {}).get("n", 0))
 
 def main():
@@ -700,23 +1036,28 @@ def main():
     hist = load("history.json", {})
     closes = load("closes.json", {})
     CLOSES.update(closes)
+    plays = load("plays.json", {})
     old = {lg["key"]: lg for lg in (board or {}).get("leagues", [])}
     for k in keys:
         try:
-            old[k] = refresh_league(k, LEAGUES[k], now, mode == "full", hist, closes)
+            old[k] = refresh_league(k, LEAGUES[k], now, mode == "full", hist, closes, plays)
         except Exception as e:
+            import traceback; traceback.print_exc()
             log(f"  {k} failed: {e}")
-    # prune
+    closes.update({k: v for k, v in CLOSES.items() if k in closes and v.get("final") and not closes[k].get("final")})
+    grade_plays(plays, closes)
     live_ids = {g["id"] for lg in old.values() for g in lg["games"]}
     hist = {k: v for k, v in hist.items() if k in live_ids}
-    cutoff = (now - dt.timedelta(days=200)).isoformat()
-    closes = {k: v for k, v in closes.items() if (v.get("start") or "") >= cutoff[:10]}
+    cutoff = (now - dt.timedelta(days=200)).isoformat()[:10]
+    closes = {k: v for k, v in closes.items() if (v.get("start") or "") >= cutoff}
+    plays = {k: v for k, v in plays.items() if (v.get("start") or "") >= cutoff}
     order = [k for k in LEAGUES if k in old]
     board = dict(even=EVEN_MONEY, day=et.date().isoformat(), updated=now.strftime("%Y-%m-%dT%H:%M:%SZ"), mode=mode,
-                 leagues=[old[k] for k in order], log=LOG[-60:])
+                 leagues=[old[k] for k in order], log=LOG[-80:])
     save("games.json", board)
     save("history.json", hist)
     save("closes.json", closes)
+    save("plays.json", plays)
     log("saved")
 
 if __name__ == "__main__":

@@ -115,7 +115,7 @@ table.cmp td:first-child,table.cmp th:first-child{text-align:left}
 .empty{text-align:center;color:var(--mut);padding:40px 20px;background:var(--card);border:1px dashed var(--line);border-radius:var(--r)}
 .empty b{display:block;font-size:34px;margin-bottom:6px}
 nav.tabs{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#0b1020f0;backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 6px calc(env(safe-area-inset-bottom) + 8px)}
-nav.tabs button{flex:1;background:none;border:0;color:var(--dim);font-family:inherit;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;cursor:pointer}
+nav.tabs button{flex:1;min-width:0;background:none;border:0;color:var(--dim);font-family:inherit;font-size:11px;font-weight:700;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;cursor:pointer}
 nav.tabs button svg{width:24px;height:24px}
 nav.tabs button.on{color:var(--play)}
 .search{width:100%;background:var(--bg2);border:1px solid var(--line);border-radius:12px;color:var(--tx);padding:11px 13px;font-size:15px;font-family:inherit;margin-bottom:10px}
@@ -160,8 +160,9 @@ nav.tabs button.on{color:var(--play)}
 <nav class="tabs" id="tabs">
   <button data-t="plays" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>Plays</button>
   <button data-t="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 4v16"/></svg>Board</button>
+  <button data-t="record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Record</button>
   <button data-t="bets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>My Bets</button>
-  <button data-t="how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/></svg>How It Works</button>
+  <button data-t="how"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14M12 17.5v.5"/></svg>Guide</button>
 </nav>
 
 <div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
@@ -169,7 +170,7 @@ nav.tabs button.on{color:var(--play)}
 <script>
 const LG = {nfl:"NFL",cfb:"CFB",nba:"NBA",cbb:"CBB"};
 const COOL_MIN = 120;
-let DATA=null, CLOSES={}, tab="plays", lg="all", day="all", q="", playsOnly=false, openId=null;
+let DATA=null, CLOSES={}, PLAYS={}, recLg="all", tab="plays", lg="all", day="all", q="", playsOnly=false, openId=null;
 
 const store = {
   get(){ try{ return JSON.parse(localStorage.getItem("ss_bets")||"[]") }catch(e){ return [] } },
@@ -184,11 +185,12 @@ const nowMs = () => Date.now();
 
 async function load(){
   try{
-    const [g,c] = await Promise.all([
+    const [g,c,pl] = await Promise.all([
       fetch("data/games.json?t="+Date.now()).then(r=>r.ok?r.json():null),
-      fetch("data/closes.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({}))
+      fetch("data/closes.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({})),
+      fetch("data/plays.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({}))
     ]);
-    DATA=g; CLOSES=c||{};
+    DATA=g; CLOSES=c||{}; PLAYS=pl||{};
   }catch(e){ DATA=null }
   autoGrade();
   render();
@@ -220,7 +222,7 @@ function header(){
   const games=allGames().filter(g=>g.state!=="post");
   const counts={all:games.length}; for(const g of games) counts[g.lg]=(counts[g.lg]||0)+1;
   const keys=["all",...DATA.leagues.map(l=>l.key)];
-  document.getElementById("lgchips").innerHTML = (tab==="bets"||tab==="how")?"":
+  document.getElementById("lgchips").innerHTML = (tab==="bets"||tab==="how"||tab==="record")?"":
     keys.map(k=>`<button class="chip ${lg===k?"on":""}" data-lg="${k}">${k==="all"?"All":LG[k]}<span class="n">${counts[k]||0}</span></button>`).join("");
 }
 
@@ -253,6 +255,23 @@ function spark(g){
    </svg>
    <div class="legend"><span><i style="background:#ff9f43"></i>${esc(g.odds?.book||"Book")}</span><span><i style="background:#34e89e"></i>Pinnacle</span><span style="margin-left:auto">${h.length} snapshot${h.length==1?"":"s"}</span></div>
   </div>`;
+}
+
+/* ---------- front-of-card line movement ---------- */
+function moveTxt(g){
+  const h=g.hist||[], o=g.odds||{}, p=g.pin||{};
+  const key=h.some(x=>x.psp!=null)?"psp":"bsp", tkey=h.some(x=>x.ptot!=null)?"ptot":"btot";
+  const f=h.find(x=>x[key]!=null), l=[...h].reverse().find(x=>x[key]!=null);
+  const ft=h.find(x=>x[tkey]!=null), lt=[...h].reverse().find(x=>x[tkey]!=null);
+  const ab=esc(g.home.abbr||"");
+  const arrow=(a,b,inv)=>{ if(a==null||b==null||a===b) return ""; const up=b>a; return `<span style="color:${up?"#5fb3ff":"#ff9f43"};font-weight:800"> ${up?"▲":"▼"}</span>`; };
+  let spPart, tPart;
+  const nowSp = l?l[key]:(p.sp??o.sp), nowT = lt?lt[tkey]:(p.tot??o.tot);
+  if(f&&l&&f[key]!==l[key]) spPart=`<span class="lbl">${ab}</span> <span class="mono">${sp(f[key])} → <b>${sp(l[key])}</b></span>${arrow(-f[key],-l[key])}`;
+  else spPart=`<span class="lbl">${ab}</span> <span class="mono">${sp(nowSp)}</span>`;
+  if(ft&&lt&&ft[tkey]!==lt[tkey]) tPart=`<span class="lbl">O/U</span> <span class="mono">${ft[tkey]} → <b>${lt[tkey]}</b></span>${arrow(ft[tkey],lt[tkey])}`;
+  else tPart=`<span class="lbl">O/U</span> <span class="mono">${nowT??"–"}</span>`;
+  return spPart+" · "+tPart;
 }
 
 /* ---------- team column ---------- */
@@ -290,21 +309,22 @@ function card(g){
   const tm=(t,isHome)=>`<div class="tm">${t.logo?`<img src="${esc(t.logo)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`:`<span class="ph">${esc((t.abbr||"").slice(0,3))}</span>`}
      ${t.rank?`<span class="rk">${t.rank}</span>`:""}<span class="nm">${esc(t.short||t.name)}</span><span class="rc">${esc(t.record||"")}</span></div>`;
   const when = g.state==="pre" ? tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"}) : esc(g.status||"");
-  const srcTag = e.src==="pin"?`<span style="color:var(--pin)">● Pinnacle</span>`:e.src==="espn"?`<span style="color:var(--espn)">● ESPN fallback</span>`:`<span>● no line</span>`;
-  const lineTxt = `<span class="lbl">${esc(g.home.abbr||"")}</span> <span class="mono">${sp(o.sp)}</span> · <span class="lbl">O/U</span> <span class="mono">${o.tot??"–"}</span>`;
+  const srcTag = e.src==="pin"?`<span style="color:var(--pin)">● Pinnacle</span>`:e.src==="cons"?`<span style="color:var(--lean)">● ${e.nbooks}-book avg</span>`:e.src==="book"?`<span style="color:var(--espn)">● 1 book</span>`:`<span>● no line</span>`;
+  const lineTxt = moveTxt(g);
   const pk=e.pick;
   const pickRow = showPick&&pk&&!cool ? `<div class="pickline"><div class="pickbox"><div class="l">${esc(pk.label)} <span class="mono" style="color:var(--mut);font-size:13px">${pk.listed!=null&&pk.listed!==pk.price?`<s>${am(pk.listed)}</s> `:""}${am(pk.price)}</span></div>
-      <div class="s">${pk.ev!=null?`<span class="pos">${pk.ev>0?"+":""}${pk.ev}% EV</span> · `:""}${e.src==="pin"?"vs Pinnacle fair":"model only"}${pk.pts!=null?` · ${pk.pts>0?"+":""}${pk.pts} pts`:""}</div></div>
+      <div class="s">${pk.ev!=null?`<span class="pos">${pk.ev>0?"+":""}${pk.ev}% EV</span> · `:""}<b style="color:var(--tx)">${esc(pk.book||"")}</b> · ${e.src==="pin"?"vs Pinnacle":e.src==="cons"?"vs book avg":"model"}</div></div>
       <div class="stake">$${e.stake}<small>STAKE</small></div></div>` : "";
-  // comparison table
-  const row=(name,book,pin,fair,model)=>`<tr><td>${name}</td><td class="mono">${book}</td><td class="mono">${pin}</td><td class="mono">${fair}</td><td class="mono">${model}</td></tr>`;
-  const cmp=`<table class="cmp"><tr><th></th><th>${esc(o.book||"Book")}</th><th>Pinnacle</th><th>Fair</th><th>My model</th></tr>
-    ${row(esc(g.home.abbr||"Home")+" spread", o.sp!=null?sp(o.sp)+` <small>${am(o.sp_h_price)}</small>`:"–", p.sp!=null?sp(p.sp)+` <small>${am(p.sp_h)}</small>`:"–", e.fair_sp!=null?sp(e.fair_sp):"–", e.model_sp!=null?sp(e.model_sp):"–")}
-    ${row("Total", o.tot??"–", p.tot??"–", e.fair_tot??"–", e.model_tot??"–")}
-    ${row(esc(g.home.abbr||"Home")+" ML", am(o.ml_h)||"–", am(p.ml_h)||"–", e.fair_ml_h!=null?(e.fair_ml_h*100).toFixed(0)+"%":"–", "–")}
-    ${row(esc(g.away.abbr||"Away")+" ML", am(o.ml_a)||"–", am(p.ml_a)||"–", e.fair_ml_h!=null?((1-e.fair_ml_h)*100).toFixed(0)+"%":"–", "–")}
+  // comparison table: every book side by side
+  const bk=(g.books||[]);
+  const rowB=(name,b,cls)=>`<tr${cls?` class="${cls}"`:""}><td>${name}</td><td class="mono">${b.sp!=null?sp(b.sp)+` <small>${am(b.sp_h)}</small>`:"–"}</td><td class="mono">${b.tot??"–"}${b.o?` <small>${am(b.o)}</small>`:""}</td><td class="mono">${b.ml_h?am(b.ml_h)+" / "+am(b.ml_a):"–"}</td></tr>`;
+  const cmp=`<table class="cmp"><tr><th>Book</th><th>${esc(g.home.abbr||"Home")} spread</th><th>Total</th><th>ML ${esc(g.home.abbr||"")}/${esc(g.away.abbr||"")}</th></tr>
+    ${p.sp!=null||p.tot!=null?rowB(`<b style="color:var(--pin)">Pinnacle</b>`,p):""}
+    ${bk.map(b=>rowB(esc(b.book),b)).join("")}
+    <tr><td><b>Fair</b></td><td class="mono">${e.fair_sp!=null?sp(e.fair_sp):"–"}</td><td class="mono">${e.fair_tot??"–"}</td><td class="mono">${e.fair_ml_h!=null?(e.fair_ml_h*100).toFixed(0)+"% / "+((1-e.fair_ml_h)*100).toFixed(0)+"%":"–"}</td></tr>
+    <tr><td><b>My model</b>${e.model_ok?"":` <small style="color:var(--mut)">(learning)</small>`}</td><td class="mono">${e.model_sp!=null?sp(e.model_sp):"–"}</td><td class="mono">${e.model_tot??"–"}</td><td>–</td></tr>
   </table>`;
-  const cands=(e.cands||[]).map(c=>{const ev=c.evp??c.evm;return `<tr><td>${esc(c.label)} <small style="color:var(--mut)">${c.listed!=null&&c.listed!==c.price?`<s>${am(c.listed)}</s> `:""}${am(c.price)}</small></td><td class="mono ${ev>0?"pos":"neg"}">${ev==null?"–":(ev>0?"+":"")+ev+"%"}</td><td style="color:var(--mut);font-size:11px">${c.evp!=null?"vs Pinnacle":"model"}</td></tr>`}).join("");
+  const cands=(e.cands||[]).map(c=>{const ev=c.evp??c.evm;return `<tr><td>${esc(c.label)} <small style="color:var(--mut)">${c.listed!=null&&c.listed!==c.price?`<s>${am(c.listed)}</s> `:""}${am(c.price)}</small></td><td class="mono ${ev>0?"pos":"neg"}">${ev==null?"–":(ev>0?"+":"")+ev+"%"}</td><td style="color:var(--mut);font-size:11px">${esc(c.book||"")}</td></tr>`}).join("");
   const wx = g.weather?`<div class="box"><small>Weather</small><b>${g.weather.temp!=null?g.weather.temp+"°":""}</b><em>${esc(g.weather.text||"")}</em></div>`:
              g.indoor?`<div class="box"><small>Weather</small><b>Indoors</b><em>no factor</em></div>`:"";
   const coolNote = cool&&showPick?`<div class="warn">You just took a loss. This pick stays hidden for ${cool.left} more min — no chasing.</div>`:"";
@@ -321,13 +341,13 @@ function card(g){
      ${e.flag?`<div class="warn" style="margin:0 0 12px">⛔ ${esc(e.flag)}</div>`:""}
      <ul class="why">${(e.why||[]).map(w=>`<li>${esc(w)}</li>`).join("")}</ul>
      <div class="grid3">
-       <div class="box"><small>Fair spread</small><b class="mono">${e.fair_sp!=null?sp(e.fair_sp):"–"}</b><em>Pinnacle no-vig</em></div>
-       <div class="box"><small>Model spread</small><b class="mono">${e.model_sp!=null?sp(e.model_sp):"–"}</b><em>${e.model_ok?"my ratings":"still learning"}</em></div>
+       <div class="box"><small>Fair spread</small><b class="mono">${e.fair_sp!=null?sp(e.fair_sp):"–"}</b><em>${e.src==="pin"?"Pinnacle no-vig":e.src==="cons"?"book average":"—"}</em></div>
+       <div class="box"><small>Books</small><b class="mono">${(g.books||[]).length+(g.pin?1:0)}</b><em>${g.pin?"incl. Pinnacle":"no Pinnacle"}</em></div>
        ${wx||`<div class="box"><small>Venue</small><b style="font-size:12px">${esc(g.venue||"–")}</b></div>`}
      </div>
      <div class="subh">Line movement</div>${spark(g)}
-     <div class="subh">Every number side by side</div>${cmp}
-     <div class="subh">Every bet on this game</div><table class="cmp">${cands||"<tr><td>No prices yet</td></tr>"}</table>
+     <div class="subh">Every book side by side</div>${cmp}
+     <div class="subh">Best price on every bet</div><table class="cmp">${cands||"<tr><td>No prices yet</td></tr>"}</table>
      <div class="subh">Matchup</div>
      <div class="tcols">${teamCol(g.away,(g.teamstats||{}).away,(g.inj||{}).away,g,"away")}${teamCol(g.home,(g.teamstats||{}).home,(g.inj||{}).home,g,"home")}</div>
      ${g.note?`<div class="meta" style="margin-top:10px">${esc(g.note)}</div>`:""}
@@ -353,12 +373,13 @@ function viewPlays(){
       <div class="stat"><small>Strong</small><b style="color:var(--strong)">${cool?"–":strong}</b></div>
       <div class="stat"><small>Risk</small><b>${cool?"–":"$"+risk}</b></div></div>`;
   if(DATA.even) h+=`<div class="srcp" style="display:inline-block;margin-bottom:8px;color:var(--strong);border-color:#ffc83d55">⚡ Even money on every −110 is ON</div>`;
-  h+=`<div class="src">${DATA.leagues.map(l=>`<span class="srcp"><i style="background:${l.pin?"var(--pin)":"var(--espn)"}"></i>${LG[l.key]} · ${l.pin?"Pinnacle":"ESPN fallback"}</span>`).join("")}</div>`;
-  if(!pinLg) h+=`<div class="banner info">Pinnacle's feed was blocked this refresh, so every call below is from my ratings only (LEAN). Treat these as weaker.</div>`;
+  const srcs={}; DATA.leagues.forEach(l=>Object.entries(l.sources||{}).forEach(([k,v])=>{srcs[k]=(srcs[k]||0)+(v||0); if(v==null&&!(k in srcs)) srcs[k]=0;}));
+  h+=`<div class="src">${Object.entries(srcs).map(([k,v])=>`<span class="srcp"><i style="background:${v?"var(--pin)":"var(--nobet)"}"></i>${esc(k)} · ${v?v+" games":"down"}</span>`).join("")}</div>`;
+  if(!pinLg) h+=`<div class="banner info">Pinnacle didn't load this refresh, so fair prices come from the book average (LEAN). A step weaker.</div>`;
   if(cool){ h+=`<div class="empty"><b>🧊</b>Take a walk. Your plays come back in ${cool.left} min.</div>`; return h; }
   if(!plays.length){
     h+=`<div class="empty"><b>🧘</b>No edges right now.<br>Passing is a winning bet.</div>`;
-    const near=gs.filter(g=>g.state==="pre"&&g.edge?.src==="pin"&&g.edge?.pick&&!g.edge.flag&&g.edge.pick.ev!=null).sort((a,b)=>b.edge.pick.ev-a.edge.pick.ev).slice(0,5);
+    const near=gs.filter(g=>g.state==="pre"&&(g.edge?.src==="pin"||g.edge?.src==="cons")&&g.edge?.pick&&!g.edge.flag&&g.edge.pick.ev!=null).sort((a,b)=>b.edge.pick.ev-a.edge.pick.ev).slice(0,5);
     if(near.length){
       h+=`<h2 class="sec"><span>Closest calls · watch these</span><span>EV</span></h2>`;
       h+=near.map(g=>`<div class="bet" data-open-near="${g.id}" style="cursor:pointer"><div class="r r-open" style="font-size:10px">${LG[g.lg]}</div>
@@ -427,10 +448,43 @@ function viewBets(){
   return h;
 }
 
+/* ---------- record: every play the page called ---------- */
+function viewRecord(){
+  const all=Object.values(PLAYS).filter(p=>p.status==="open");
+  const list=recLg==="all"?all:all.filter(p=>p.lg===recLg);
+  const done=list.filter(p=>p.res), w=done.filter(p=>p.res==="W").length, l=done.filter(p=>p.res==="L").length, pu=done.filter(p=>p.res==="P").length;
+  const net=done.reduce((s,p)=>s+(p.profit||0),0), risk=done.reduce((s,p)=>s+p.stake,0);
+  const cl=list.filter(p=>p.clv!=null), clv=cl.length?cl.reduce((s,p)=>s+p.clv,0)/cl.length:null, beat=cl.filter(p=>p.clv>0).length;
+  const pending=list.filter(p=>!p.res).length;
+  let h=`<div class="chips" style="margin:0 0 12px">${["all","nfl","cfb","nba","cbb"].map(k=>`<button class="chip ${recLg===k?"on":""}" data-rlg="${k}">${k==="all"?"All":LG[k]}</button>`).join("")}</div>`;
+  h+=`<div class="hero fade"><div class="stat"><small>Record</small><b>${w}-${l}${pu?"-"+pu:""}</b></div>
+    <div class="stat"><small>Profit</small><b style="color:${net>=0?"var(--play)":"var(--nobet)"}">${net>=0?"+":"-"}$${Math.abs(net).toFixed(0)}</b></div>
+    <div class="stat"><small>ROI</small><b style="color:${net>=0?"var(--play)":"var(--nobet)"}">${risk?(net/risk*100).toFixed(1)+"%":"–"}</b></div></div>`;
+  h+=`<div class="hero"><div class="stat"><small>Beat close</small><b>${cl.length?Math.round(beat/cl.length*100)+"%":"–"}</b></div>
+    <div class="stat"><small>Avg CLV</small><b style="color:${clv==null?"var(--tx)":clv>=0?"var(--play)":"var(--nobet)"}">${clv==null?"–":(clv>0?"+":"")+clv.toFixed(2)}</b></div>
+    <div class="stat"><small>Pending</small><b>${pending}</b></div></div>`;
+  h+=`<div class="banner info">Every PLAY and LEAN the page calls, graded automatically at the stake shown. Beat-the-close % is the early sign: above 50% over 100+ plays means the edges are real.</div>`;
+  // weekly
+  const wk={}; for(const p of done){const d=new Date(p.start);const m=new Date(d);m.setDate(d.getDate()-((d.getDay()+6)%7));const k=m.toISOString().slice(0,10);(wk[k]=wk[k]||[]).push(p)}
+  const wks=Object.entries(wk).sort((a,b)=>b[0].localeCompare(a[0]));
+  if(wks.length){ h+=`<h2 class="sec"><span>By week</span><span>W-L · $</span></h2><table class="cmp" style="margin-bottom:12px">`+wks.map(([k,ps])=>{const n=ps.reduce((s,p)=>s+(p.profit||0),0);return `<tr><td>Week of ${new Date(k+"T12:00:00").toLocaleDateString("en-US",{month:"short",day:"numeric"})}</td><td class="mono">${ps.filter(p=>p.res==="W").length}-${ps.filter(p=>p.res==="L").length}</td><td class="mono ${n>=0?"pos":"neg"}">${n>=0?"+":"-"}$${Math.abs(n).toFixed(0)}</td></tr>`}).join("")+`</table>`; }
+  // by tier
+  const tiers=["STRONG","PLAY","LEAN"].map(t=>{const ps=done.filter(p=>p.tier===t);const n=ps.reduce((s,p)=>s+(p.profit||0),0);return ps.length?`<tr><td><span class="pill p-${t}" style="font-size:10px;padding:4px 8px">${t}</span></td><td class="mono">${ps.filter(p=>p.res==="W").length}-${ps.filter(p=>p.res==="L").length}</td><td class="mono ${n>=0?"pos":"neg"}">${n>=0?"+":"-"}$${Math.abs(n).toFixed(0)}</td></tr>`:""}).join("");
+  if(tiers) h+=`<h2 class="sec"><span>By tag</span><span></span></h2><table class="cmp" style="margin-bottom:12px">${tiers}</table>`;
+  const rows=list.sort((a,b)=>b.start.localeCompare(a.start)).slice(0,60);
+  if(!rows.length) return h+`<div class="empty"><b>📈</b>No plays tracked yet.<br>Every play the page calls from now on lands here and grades itself.</div>`;
+  h+=`<h2 class="sec"><span>Plays</span><span>${list.length}</span></h2>`;
+  h+=rows.map(p=>`<div class="bet"><div class="r r-${p.res||"open"}">${p.res||"•"}</div>
+    <div class="b1"><b>${esc(p.label)} <span class="mono" style="color:var(--mut);font-weight:500">${am(p.price)}</span></b>
+    <div>$${p.stake} · ${esc(p.book||"")} · ${esc(p.game)} · ${LG[p.lg]}${p.clv!=null?` · CLV <span class="${p.clv>0?"pos":p.clv<0?"neg":""}">${p.clv>0?"+":""}${p.clv}</span>`:""}${p.score?`<br>${esc(p.score)}`:""}</div></div>
+    <div class="mono ${p.profit>0?"pos":p.profit<0?"neg":""}" style="font-weight:700">${p.res?(p.profit>=0?"+":"-")+"$"+Math.abs(p.profit).toFixed(0):tET(p.start,{weekday:"short"})}</div></div>`).join("");
+  return h;
+}
+
 function openSheet(g){
   const cool=coolInfo();
   const e=g?g.edge||{}:{}, pk=e.pick, o=g?g.odds||{}:{};
-  const opts=g?(e.cands||[]).map((c,i)=>`<option value="${i}" ${pk&&c.label===pk.label?"selected":""}>${esc(c.label)} ${am(c.price)}</option>`).join(""):"";
+  const opts=g?(e.cands||[]).map((c,i)=>`<option value="${i}" ${pk&&c.label===pk.label?"selected":""}>${esc(c.label)} ${am(c.price)} · ${esc(c.book||"")}</option>`).join(""):"";
   const games=allGames().filter(x=>x.state==="pre").slice(0,400);
   document.getElementById("sheetIn").innerHTML=`<h3>Log a bet</h3>
    ${cool?`<div class="warn">🧊 You lost ${cool.left<COOL_MIN?"less than 2 hours ago":""}. Logging is locked for ${cool.left} more min. Don't chase it.</div><button class="btn ghost" style="width:100%;margin-top:14px" id="closeS">Close</button>`:`
@@ -445,7 +499,7 @@ function openSheet(g){
   const fill=()=>{
     const gid=document.getElementById("fg")?.value; const gg=allGames().find(x=>x.id===gid); if(!gg) return;
     const fb=document.getElementById("fb");
-    if(!g){ fb.innerHTML=(gg.edge?.cands||[]).map((c,i)=>`<option value="${i}">${esc(c.label)} ${am(c.price)}</option>`).join(""); }
+    if(!g){ fb.innerHTML=(gg.edge?.cands||[]).map((c,i)=>`<option value="${i}">${esc(c.label)} ${am(c.price)} · ${esc(c.book||"")}</option>`).join(""); }
     const c=(gg.edge?.cands||[])[+fb.value]; if(!c) return;
     const m=c.label.match(/([+-]?\d+(\.\d+)?|PK)\s*$/);
     document.getElementById("fl").value=c.mk==="ml"?"":(m?(m[1]==="PK"?0:m[1]):"");
@@ -479,7 +533,10 @@ function viewHow(){
   <div class="legendrow"><span class="pill p-NOBET">NO BET</span> Your rule: no Memphis football, no Clemson.</div>
   <h3>Where the numbers come from</h3>
   <p><b style="color:var(--pin)">Pinnacle</b> is the sharpest book in the world. I remove its cut to get the “fair” price, then compare it to the line ESPN shows from a US book. If that book is paying more than fair, that's an edge.</p>
-  <p><b style="color:var(--espn)">ESPN fallback</b> means Pinnacle's site blocked the pull that time. Lines, injuries, scores and weather still come from ESPN; edges then come from my ratings only.</p>
+  <p><b>Every book:</b> lines come from Pinnacle, Action Network's public odds (DraftKings, FanDuel, BetMGM, Caesars, bet365 and more), Bovada and ESPN — whatever loads. Each bet shows the book with the best number.</p>
+  <p><b style="color:var(--lean)">Book average</b> is used when Pinnacle doesn't have a game: the fair price is the average of every book, and a play needs +3% instead of +2%. Tagged LEAN.</p>
+  <p><b>NFL key numbers:</b> games land on 3 and 7 far more than other margins, so getting +3 vs +2.5 counts extra in the math.</p>
+  <p><b>Line movement</b> shows on the front of every card: open → now, with an arrow.</p>
   <p><b>My ratings</b> rebuild every morning from every game this season, weighting recent games more and cutting off blowouts. They also project the total from each team's offense and defense.</p>
   <h3>When it updates</h3>
   <p>Every morning around 7 AM, then again about 90 minutes before each game so late injury news and line moves get caught. Pull down to refresh the page.</p>
@@ -487,6 +544,8 @@ function viewHow(){
   <p>Every bet listed at exactly −110 is figured at +100, because that's what you get. A coin flip at even money is break-even, so a side becomes a PLAY when Pinnacle's fair price has it at 51% or better (+2% EV). The crossed-out price is what the book lists. Other prices (−105, −115…) are used as listed.</p>
   <h3>Shop the line</h3>
   <p>The tag is based on the book ESPN lists. If another of your books has a better number, take it — the edge only grows.</p>
+  <h3>Record</h3>
+  <p>Every PLAY and LEAN the page calls gets tracked and graded on its own, at the stake shown — whether you bet it or not. That's how you'll know if it works.</p>
   <h3>My Bets</h3>
   <p>Saved on this phone. Bets grade themselves after the final. <b>CLV</b> = how much better your number was than the closing line. Beat the close over time and you're doing it right.</p>
   <p>Log a loss and plays lock for 2 hours. No chasing.</p>
@@ -501,7 +560,7 @@ function render(){
   document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
   const m=document.getElementById("main");
   if(!DATA&&tab!=="how"){ m.innerHTML=`<div class="empty"><b>⏳</b>First data pull is running. Check back in a few minutes.</div>`; return; }
-  m.innerHTML = tab==="plays"?viewPlays():tab==="board"?viewBoard():tab==="bets"?viewBets():viewHow();
+  m.innerHTML = tab==="plays"?viewPlays():tab==="board"?viewBoard():tab==="bets"?viewBets():tab==="record"?viewRecord():viewHow();
   if(DATA&&DATA.log&&tab==="how") m.innerHTML+=`<details style="margin:20px 0;color:var(--mut);font-size:11px"><summary>Last refresh log</summary><pre style="white-space:pre-wrap">${esc(DATA.log.join("\n"))}</pre></details>`;
   const qi=document.getElementById("q"); if(qi){ qi.oninput=e=>{q=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById("q");n.focus();n.setSelectionRange(pos,pos)} }
   const po=document.getElementById("po"); if(po) po.onclick=()=>{playsOnly=!playsOnly;render()};
@@ -510,6 +569,7 @@ function render(){
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-t]"); if(t){tab=t.dataset.t;openId=null;render();window.scrollTo({top:0});return}
   const c=e.target.closest("[data-lg]"); if(c){lg=c.dataset.lg;render();return}
+  const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
   const lgb=e.target.closest("[data-log]"); if(lgb){openSheet(allGames().find(g=>g.id===lgb.dataset.log));return}
   const nr=e.target.closest("[data-open-near]"); if(nr){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
   const o=e.target.closest("[data-open]"); if(o){openId=openId===o.dataset.open?null:o.dataset.open;render();return}
