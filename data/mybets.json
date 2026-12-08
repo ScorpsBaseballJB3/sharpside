@@ -1,5 +1,6 @@
 {
- "rev": 2,
+ "rev": 3,
+ "full": true,
  "bets": [
   {
    "at": 1765150000001,
@@ -14,8 +15,12 @@
    "listed": -110,
    "price": 100,
    "stake": 25,
-   "res": null,
-   "book": "My Book"
+   "res": "W",
+   "book": "My Book",
+   "manual": false,
+   "close": null,
+   "gradedAt": 1796697000000,
+   "auto": true
   },
   {
    "at": 1765150000002,
@@ -30,11 +35,14 @@
    "listed": -112,
    "price": -112,
    "stake": 15,
-   "res": null,
+   "res": "L",
    "book": "My Book",
    "player": "Cooper Kupp",
    "stat": "receivingYards",
-   "statLabel": "rec yds"
+   "statLabel": "rec yds",
+   "manual": false,
+   "gradedAt": 1796702642558,
+   "auto": true
   },
   {
    "at": 1765150000003,
@@ -49,11 +57,14 @@
    "listed": -115,
    "price": -115,
    "stake": 15,
-   "res": null,
+   "res": "W",
    "book": "My Book",
    "player": "Jaxon Smith-Njigba",
    "stat": "receivingYards",
-   "statLabel": "rec yds"
+   "statLabel": "rec yds",
+   "manual": false,
+   "gradedAt": 1796703106100,
+   "auto": true
   },
   {
    "at": 1765150000004,
@@ -73,7 +84,9 @@
    "gradedAt": 1765163000000,
    "player": "CeeDee Lamb",
    "stat": "receivingTouchdowns",
-   "statLabel": "rec TD"
+   "statLabel": "rec TD",
+   "manual": false,
+   "auto": true
   },
   {
    "at": 1765150000005,
@@ -90,7 +103,8 @@
    "stake": 20,
    "res": "L",
    "book": "My Book",
-   "gradedAt": 1765161000000
+   "gradedAt": 1796702962523,
+   "manual": true
   },
   {
    "at": 1765150000006,
@@ -105,8 +119,11 @@
    "listed": -120,
    "price": -120,
    "stake": 25,
-   "res": null,
-   "book": "My Book"
+   "res": "W",
+   "book": "My Book",
+   "manual": false,
+   "gradedAt": 1796702929333,
+   "auto": true
   },
   {
    "at": 1765150000007,
@@ -121,8 +138,11 @@
    "listed": -110,
    "price": 100,
    "stake": 25,
-   "res": null,
-   "book": "My Book"
+   "res": "L",
+   "book": "My Book",
+   "manual": false,
+   "gradedAt": 1796702698127,
+   "auto": true
   },
   {
    "at": 1765150000008,
@@ -137,8 +157,11 @@
    "listed": 100,
    "price": 100,
    "stake": 20,
-   "res": null,
-   "book": "My Book"
+   "res": "W",
+   "book": "My Book",
+   "manual": false,
+   "gradedAt": 1796700600000,
+   "auto": true
   },
   {
    "at": 1765150000009,
@@ -153,8 +176,11 @@
    "listed": -110,
    "price": 100,
    "stake": 20,
-   "res": null,
-   "book": "My Book"
+   "res": "W",
+   "book": "My Book",
+   "manual": false,
+   "gradedAt": 1796697000000,
+   "auto": true
   },
   {
    "at": 1765150000010,
@@ -169,8 +195,11 @@
    "listed": -120,
    "price": -120,
    "stake": 30,
-   "res": null,
-   "book": "My Book"
+   "res": "W",
+   "book": "My Book",
+   "manual": false,
+   "gradedAt": 1796697000000,
+   "auto": true
   },
   {
    "at": 1765150000011,
@@ -185,8 +214,11 @@
    "listed": -110,
    "price": 100,
    "stake": 20,
-   "res": null,
-   "book": "My Book"
+   "res": "W",
+   "book": "My Book",
+   "manual": false,
+   "gradedAt": 1796697000000,
+   "auto": true
   },
   {
    "at": 1765150000012,
@@ -201,8 +233,12 @@
    "listed": -110,
    "price": 100,
    "stake": 25,
-   "res": null,
-   "book": "My Book"
+   "res": "L",
+   "book": "My Book",
+   "manual": false,
+   "close": null,
+   "gradedAt": 1796697000000,
+   "auto": true
   },
   {
    "at": 1765150000013,
@@ -217,8 +253,12 @@
    "listed": -105,
    "price": -105,
    "stake": 20,
-   "res": null,
-   "book": "My Book"
+   "res": "L",
+   "book": "My Book",
+   "manual": false,
+   "close": null,
+   "gradedAt": 1796702648532,
+   "auto": true
   },
   {
    "at": 1765150000014,
@@ -233,8 +273,30 @@
    "listed": -110,
    "price": 100,
    "stake": 25,
+   "res": "W",
+   "book": "My Book",
+   "manual": false,
+   "gradedAt": 1796697000000,
+   "auto": true
+  },
+  {
+   "at": 1796744511436,
+   "gid": "401937079",
+   "lg": "nba",
+   "game": "Celtics @ Hawks",
+   "label": "Hawks +5.5",
+   "mk": "spread",
+   "side": "home",
+   "line": 5,
+   "price": 100,
+   "stake": 20,
    "res": null,
-   "book": "My Book"
+   "book": "My Book",
+   "fromPick": true
   }
- ]
+ ],
+ "bank": {
+  "amt": 400,
+  "at": 1796703974257
+ }
 }
