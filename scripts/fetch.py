@@ -22,14 +22,14 @@ DATA = os.path.join(ROOT, "data")
 LEAGUES = {
     "nfl": dict(name="NFL", path="football/nfl", pin=889, sigma=13.5, tsigma=10.0, hfa=1.5,
                 cap=24, half=70, start="2026-09-01", groups=None, thresh=3.5, days=8, injuries=True),
-    "cfb": dict(name="College Football", path="football/college-football", pin=880, sigma=16.0,
-                tsigma=13.0, hfa=2.5, cap=28, half=70, start="2026-08-22", groups="80",
-                thresh=6.0, days=8, injuries=False),
     "nba": dict(name="NBA", path="basketball/nba", pin=487, sigma=12.0, tsigma=17.0, hfa=2.0,
                 cap=25, half=35, start="2026-10-18", groups=None, thresh=5.0, days=2, injuries=True),
     "cbb": dict(name="College Basketball", path="basketball/mens-college-basketball", pin=493,
                 sigma=11.0, tsigma=15.0, hfa=3.0, cap=30, half=35, start="2026-11-01", groups="50",
                 thresh=5.0, days=2, injuries=False),
+    "cfb": dict(name="College Football", path="football/college-football", pin=880, sigma=16.0,
+                tsigma=13.0, hfa=2.5, cap=28, half=70, start="2026-08-22", groups="80",
+                thresh=6.0, days=8, injuries=False),
 }
 
 ESPN = "https://site.api.espn.com/apis/site/v2/sports"

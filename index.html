@@ -226,6 +226,7 @@ async function load(){
       fetch("data/mybets.json?t="+Date.now()).then(r=>r.ok?r.json():[]).then(importBets).catch(()=>{})
     ]);
     DATA=g; CLOSES=c||{}; PLAYS=pl||{};
+    if(DATA&&DATA.leagues){ const ORD=["nfl","nba","cbb","cfb"]; DATA.leagues.sort((x,y)=>ORD.indexOf(x.key)-ORD.indexOf(y.key)); }
   }catch(e){ DATA=null }
   autoGrade();
   render();
@@ -669,7 +670,7 @@ function reportCard(bs){
     const inn=list.reduce((s,b)=>s+b.stake,0), net=list.reduce((s,b)=>s+profit(b),0);
     return `<tr><td>${name}</td><td class="mono">${w}-${l}</td><td class="mono">$${inn.toFixed(0)}</td><td class="mono ${net>=0?"pos":"neg"}"><b>${net>=0?"+":"-"}$${Math.abs(net).toFixed(0)}</b></td></tr>`; };
   const hd=`<tr><th></th><th>W-L</th><th>Bet</th><th>Result</th></tr>`;
-  const bySport=["nfl","cfb","nba","cbb"].map(k=>grp(`${ICON[k]} ${LG[k]}`,done.filter(b=>b.lg===k))).join("");
+  const bySport=["nfl","nba","cbb","cfb"].map(k=>grp(`${ICON[k]} ${LG[k]}`,done.filter(b=>b.lg===k))).join("");
   const isHalf=b=>/1st half|half/i.test(b.label), isBought=b=>/bought/i.test(b.label);
   const byType=[["Spreads",b=>b.mk==="spread"&&!isHalf(b)],["Totals",b=>b.mk==="total"],["Moneylines",b=>b.mk==="ml"],["Player props",b=>b.mk==="prop"&&!!b.player],["1st half",isHalf],["Bought points",isBought],["Sharp Side plays",b=>!!b.fromPick]]
     .map(([n,f])=>grp(n,done.filter(f))).join("");
@@ -735,7 +736,7 @@ function viewRecord(){
   const net=done.reduce((s,p)=>s+(p.profit||0),0), risk=done.reduce((s,p)=>s+p.stake,0);
   const cl=list.filter(p=>p.clv!=null), clv=cl.length?cl.reduce((s,p)=>s+p.clv,0)/cl.length:null, beat=cl.filter(p=>p.clv>0).length;
   const pending=list.filter(p=>!p.res).length;
-  let h=`<div class="chips" style="margin:0 0 12px">${["all","nfl","cfb","nba","cbb"].map(k=>`<button class="chip ${recLg===k?"on":""}" data-rlg="${k}">${k==="all"?"All":LG[k]}</button>`).join("")}</div>`;
+  let h=`<div class="chips" style="margin:0 0 12px">${["all","nfl","nba","cbb","cfb"].map(k=>`<button class="chip ${recLg===k?"on":""}" data-rlg="${k}">${k==="all"?"All":LG[k]}</button>`).join("")}</div>`;
   h+=`<div class="hero fade"><div class="stat"><small>Record</small><b>${w}-${l}${pu?"-"+pu:""}</b></div>
     <div class="stat"><small>Profit</small><b style="color:${net>=0?"var(--play)":"var(--nobet)"}">${net>=0?"+":"-"}$${Math.abs(net).toFixed(0)}</b></div>
     <div class="stat"><small>ROI</small><b style="color:${net>=0?"var(--play)":"var(--nobet)"}">${risk?(net/risk*100).toFixed(1)+"%":"–"}</b></div></div>`;
