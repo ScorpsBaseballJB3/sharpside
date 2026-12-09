@@ -16,6 +16,8 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 - Dec 8: Bankroll = $85 (last night's profit, real money only; not credit or unpaid winnings). Set it with the ✎ next to Bankroll on My Bets. He knowingly bet a $200 slate on Dec 8 and accepts dipping into other money if it loses.
 
+- Dec 8: My Bets shows live score + clock on each bet (updates ~90s), a "✓ covering / ✗ not covering" tag on spreads, and "on track / off track · on pace for X" on totals. Fixed chance-to-cash bug (it read the clock wrong when live feed had no period/clock, so Unders looked near 0%).
+
 ## Open items
 - Confirm the parlay boost size (compare slip "to win" vs ticket after placing, or a past parlay ticket); his current assumption is +$0.20 per $1.
 - (none)

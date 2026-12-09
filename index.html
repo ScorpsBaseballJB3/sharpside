@@ -926,7 +926,19 @@ let openDays=null, showCard=false;
 
 /* live chance a bet cashes */
 const SIG={nfl:[13.5,10],cfb:[16,13],nba:[12,17],cbb:[11,15]};
+function clockFromStatus(g){
+  // fallback when live feed hasn't given period/clock: parse "8:40 - 2nd", "Halftime", "End of 1st", "OT"
+  const s=String(g.status||""), per={nfl:[4,900],cfb:[4,900],nba:[4,720],cbb:[2,1200]}[g.lg]||[4,900];
+  const ord=t=>{const m=t.match(/(\d)(st|nd|rd|th)/i); if(m) return +m[1]; const o=t.match(/(\d*)\s*OT/i); if(o) return per[0]+(+o[1]||1); return null;};
+  if(/half/i.test(s)) return {p:Math.ceil(per[0]/2),c:0};
+  const m=s.match(/(\d+):(\d+)/), p=ord(s);
+  if(/end of/i.test(s)&&p) return {p,c:0};
+  if(m&&p) return {p,c:(+m[1])*60+(+m[2])};
+  if(p) return {p,c:0};
+  return null;
+}
 function remFrac(g){
+  if(g.period==null||g.clockSec==null){ const x=clockFromStatus(g); if(x){g.period=x.p;g.clockSec=x.c;} }
   const lg=g.lg, p=g.period||1, c=g.clockSec??0;
   const per={nfl:[4,900],cfb:[4,900],nba:[4,720],cbb:[2,1200]}[lg]||[4,900];
   const T=per[0]*per[1];
@@ -954,10 +966,32 @@ function cashBar(b){
     <div style="height:6px;border-radius:4px;background:var(--line);overflow:hidden"><div style="height:100%;width:${pc}%;background:${col};transition:width .6s"></div></div></div>`;
 }
 
+function liveLine(b){
+  if(!b.gid) return "";
+  const g=allGames().find(x=>x.id===b.gid), c=CLOSES[b.gid];
+  if(!g&&!(c&&c.final)) return "";
+  const away=g?(g.away.short||g.away.abbr):c.away, home=g?(g.home.short||g.home.abbr):c.home;
+  const fin=(c&&c.final)||(g&&g.state==="post"), pre=g&&g.state==="pre"&&!fin;
+  if(pre) return `<div style="font-size:11.5px;color:var(--mut);margin:3px 0">🕒 ${esc(away)} @ ${esc(home)} · ${tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"})}</div>`;
+  const as=fin&&c&&c.as_!=null?c.as_:g&&g.as_, hs=fin&&c&&c.hs!=null?c.hs:g&&g.hs;
+  if(as==null||hs==null) return "";
+  const when=fin?"Final":esc((g&&g.status)||"Live");
+  let tag="";
+  if(!b.res&&b.line!=null&&(b.mk==="spread"||b.mk==="total")){
+    let x=null;
+    if(b.mk==="spread") x=(b.side==="home"?hs-as:as-hs)+b.line;
+    else if(g&&g.state==="in"){ const f=remFrac(Object.assign({},g)), e=g.edge||{}, o=g.odds||{}, pr=Math.round((hs+as)+(e.fair_tot??o.tot??b.line)*f); x=b.side==="over"?pr-b.line:b.line-pr; x=Math.round(x*2)/2; g._proj=pr; }
+    else { const t=hs+as; x=b.side==="over"?t-b.line:b.line-t; }
+    if(x!=null){ const ok=x>0, ev=x===0; const col=ev?"var(--strong)":ok?"var(--play)":"var(--nobet)";
+      const w=b.mk==="total"&&g&&g._proj!=null&&!fin?` · on pace for ${g._proj}`:"";
+      tag=` <span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:800;border:1.5px solid ${col};color:${col}">${ev?"= push":ok?(b.mk==="total"&&!fin?"✓ on track":"✓ covering"):(b.mk==="total"&&!fin?"✗ off track":"✗ not covering")} ${ev?"":(ok?"+":"−")+Math.abs(x)}${w}</span>`; }
+  }
+  return `<div style="font-size:12px;margin:3px 0"><b class="mono">${esc(away)} ${as} – ${esc(home)} ${hs}</b> <span style="color:${fin?"var(--mut)":"var(--nobet)"};font-weight:700">${fin?"":"● "}${when}</span>${tag}</div>`;
+}
 function betRow(b){
   return `<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}${b.auto?`<small style="display:block;font-size:8px;font-weight:600;opacity:.7">FINAL</small>`:""}</div>
     <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${b.listed!=null&&b.listed!==b.price?`<s>${am(b.listed)}</s> `:""}${am(b.price)}</span></b>
-    ${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
+    ${liveLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
     ${b.auto?`<div style="color:var(--mut);font-size:11px;font-weight:700;text-align:center">🔒<br>final</div>`:`<div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}<button data-del="${b.at}">✕</button></div>`}</div>`;
 }
 
