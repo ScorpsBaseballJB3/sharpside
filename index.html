@@ -796,7 +796,7 @@ function ttStrip(g){
   const T=(g.edge&&g.edge.tt)||[]; if(!T.length) return "";
   const nm=t=>esc((t==="home"?g.home:g.away).short||(t==="home"?g.home:g.away).abbr);
   const cell=t=>{ const pk=t.pick; const badge=pk?`<span style="display:inline-block;padding:0 6px;border-radius:999px;font-size:10px;font-weight:800;border:1.5px solid ${pk.tier==="STRONG"?"var(--strong)":"var(--play)"};color:${pk.tier==="STRONG"?"var(--strong)":"var(--play)"}">${pk.tier==="STRONG"?"★ ":""}${pk.side==="over"?"O":"U"} ${pk.ev>0?"+":""}${pk.ev}%</span>`:"";
-    return `<span style="white-space:nowrap"><b>${nm(t.team)}</b> <span class="mono">${t.line}</span>${t.model!=null?` <span style="color:var(--mut)">(mine ${t.model})</span>`:""} ${badge}</span>`; };
+    return `<span style="white-space:nowrap"><b>${nm(t.team)}</b> <span class="mono">${t.line}</span> <span style="color:var(--mut)">fair ${t.fair??"–"}${t.model!=null?` · mine ${t.model}`:""}</span> ${badge}</span>`; };
   return `<div style="font-size:12px;margin:6px 0 2px;display:flex;gap:12px;flex-wrap:wrap;color:var(--tx)"><span style="color:var(--mut)">Team totals:</span>${T.map(cell).join("")}</div>`;
 }
 function ttPlays(gs){
@@ -807,7 +807,7 @@ function ttRow(x){
   const {g,pk}=x, st=pk.tier==="STRONG";
   return `<div class="game" style="padding:10px 12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
    <div><b>${st?"★ ":""}${esc(pk.label)}</b> <span class="mono" style="color:var(--mut);font-size:12px">${pk.listed!==pk.price?`<s>${am(pk.listed)}</s> `:""}${am(pk.price)}</span>
-   <div class="meta" style="font-size:12px">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"})} · ${pk.ev>0?"+":""}${pk.ev}% · Pinnacle ${am(pk.pin_o)}/${am(pk.pin_u)}${pk.model!=null?` · mine ${pk.model}`:""}</div></div>
+   <div class="meta" style="font-size:12px">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"})} · ${pk.ev>0?"+":""}${pk.ev}% · Pinnacle ${pk.pin_line} ${am(pk.pin_o)}/${am(pk.pin_u)} · fair ${pk.fair}${pk.model!=null?` · mine ${pk.model}`:""}</div></div>
    <div style="text-align:right"><div class="mono" style="font-weight:800;color:${st?"var(--strong)":"var(--play)"}">$${st?15:10}</div><button class="addb sm" data-ttlog="${g.id}|${esc(pk.label)}" aria-label="Log">＋</button></div></div></div>`;
 }
 function viewPlays(){
@@ -840,7 +840,7 @@ function viewPlays(){
       h+=`</div>`;
     }
   }
-  const tp=ttPlays(gs); if(tp.length) h+=`<h2 class="sec"><span>Team totals</span><span>${tp.length} plays</span></h2>`+tp.map(ttRow).join("");
+  const tp=ttPlays(gs); if(tp.length) h+=`<h2 class="sec"><span>Team totals</span><span>${tp.length} plays</span></h2><div class="meta" style="margin:0 2px 8px">Assumes your book hangs the fair number at -110. If your book's line is better than "fair", it's even stronger; worse, skip it.</div>`+tp.map(ttRow).join("");
   return h;
 }
 function viewBoard(){

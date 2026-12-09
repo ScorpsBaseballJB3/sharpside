@@ -1379,25 +1379,31 @@ def evaluate(key, L, g, rt, inj):
             mod = None
             if model_ok and tot_m is not None and mu_m is not None:
                 mod = (tot_m + sgn * mu_m) / 2
+            # Pinnacle's fair team score (where over/under is 50/50), then the -110 number a normal book would hang
+            fair = tt["line"] + tts_sig * ninv(min(0.97, max(0.03, fo)))
+            bl = round(fair * 2) / 2 if EVEN_MONEY else tt["line"]
             opts = []
-            for side, pf in (("over", fo), ("under", 1 - fo)):
+            for side in ("over", "under"):
+                po_f = 1 - ncdf((bl - fair) / tts_sig)
+                pf = po_f if side == "over" else 1 - po_f
                 price_l = -110 if EVEN_MONEY else (tt["o"] if side == "over" else tt["u"])
                 price = reprice(price_l) if EVEN_MONEY else price_l
                 ev = ev_of(pf, 0.0, price)
                 pm = None
                 if mod is not None:
-                    po = 1 - ncdf((tt["line"] - mod) / tts_sig)
+                    po = 1 - ncdf((bl - mod) / tts_sig)
                     pm = po if side == "over" else 1 - po
-                opts.append(dict(team=team, side=side, label=f"{nm} {'Over' if side == 'over' else 'Under'} {tt['line']:g}", line=tt["line"],
+                opts.append(dict(team=team, side=side, label=f"{nm} {'Over' if side == 'over' else 'Under'} {bl:g}", line=bl,
                                  price=price, listed=price_l, book="My Book" if EVEN_MONEY else "Pinnacle", p_fair=r3(pf), p_mod=r3(pm),
-                                 ev=round(ev * 100, 1), pin_o=tt["o"], pin_u=tt["u"], model=None if mod is None else round(mod, 1)))
+                                 ev=round(ev * 100, 1), pin_line=tt["line"], pin_o=tt["o"], pin_u=tt["u"], fair=round(fair, 1),
+                                 model=None if mod is None else round(mod, 1)))
             best_o = max(opts, key=lambda x: x["ev"])
             tier = None
             if best_o["ev"] >= 2.0 and not (best_o["p_mod"] is not None and best_o["p_mod"] < 0.47) and best_o["ev"] <= 15:
                 tier = "STRONG" if best_o["ev"] >= 4.0 and (best_o["p_mod"] is None or best_o["p_mod"] >= 0.52) else "PLAY"
             for o_ in opts:
                 o_["tier"] = tier if o_ is best_o else None
-            tts.append(dict(team=team, line=tt["line"], o=tt["o"], u=tt["u"], model=opts[0]["model"], fair_over=r3(fo), opts=opts,
+            tts.append(dict(team=team, line=tt["line"], o=tt["o"], u=tt["u"], model=opts[0]["model"], fair=round(fair, 1), fair_over=r3(fo), opts=opts,
                             pick=best_o if tier else None))
             for o_ in opts:
                 e.setdefault("cands", []).append(dict(label=o_["label"], mk="tt", side=o_["side"], team=team, line=o_["line"], price=o_["price"],
