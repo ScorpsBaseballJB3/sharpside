@@ -726,7 +726,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v28";
+const VERSION="v29";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -755,6 +755,8 @@ const DAY_BUDGET=0.25, MAX_BET=0.05, START_DAY="2026-12-07"; // running total st
 function kellyF(p,price){ if(p==null||price==null) return 0.01; const d=price>0?1+price/100:1+100/Math.abs(price); return Math.max(0.002,(p*d-1)/(d-1)); }
 function skips(){ try{return JSON.parse(localStorage.getItem("ss_skip")||"[]")}catch(e){return []} }
 function setSkips(v){ try{localStorage.setItem("ss_skip",JSON.stringify(v))}catch(e){} }
+// one-time: Coach asked (Dec 9) to bring back every skipped play
+try{ if(localStorage.getItem("ss_skipclr1")!=="1"){ localStorage.setItem("ss_skip","[]"); localStorage.setItem("ss_skipclr1","1"); } }catch(e){}
 function keptBet(g){ return store.get().find(b=>b.gid===g.id&&b.fromPick); }
 function gameStarted(gid){ const g=allGames().find(x=>x.id===gid); return g?g.state!=="pre":true; }
 function allocate(list,extra){
@@ -899,7 +901,7 @@ function viewPlays(){
     if(open){
       h+=`<div class="fade">${live.map(playRow).join("")}`;
       if(skipped.length){ const so=showSkipped.has(d);
-        h+=`<div class="tog" data-pskip="${d}" style="cursor:pointer;margin-top:4px"><span style="color:var(--mut)">Skipped (${skipped.length})</span><span style="color:var(--mut)">${so?"▲":"▼"}</span></div>`;
+        h+=`<div class="tog" data-pskip="${d}" style="cursor:pointer;margin-top:4px"><span style="color:var(--mut)">Skipped (${skipped.length})</span><span><button class="btn ghost" data-unskipall="${d}" style="padding:4px 10px;font-size:12px;margin-right:8px">↩︎ Restore all</button><span style="color:var(--mut)">${so?"▲":"▼"}</span></span></div>`;
         if(so) h+=`<div style="opacity:.6">${skipped.map(playRow).join("")}</div>`; }
       h+=`</div>`;
     }
@@ -1434,6 +1436,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("[data-t]"); if(t){tab=t.dataset.t;openId=null;render();window.scrollTo({top:0});return}
   const c=e.target.closest("[data-lg]"); if(c){lg=c.dataset.lg;render();return}
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
+  const ua=e.target.closest("[data-unskipall]"); if(ua){ const d=ua.dataset.unskipall; setSkips(skips().filter(id=>{const g=allGames().find(x=>x.id===id); return !(g&&ETday(g.start)===d)})); render(); return; }
   const ttb=e.target.closest("[data-ttlog]"); if(ttb){ const [gid,lbl]=ttb.dataset.ttlog.split("|"); openSheet(allGames().find(g=>g.id===gid),lbl); return; }
   const lgb=e.target.closest("[data-log]"); if(lgb){openSheet(allGames().find(g=>g.id===lgb.dataset.log));return}
   const nr=e.target.closest("[data-open-near]"); if(nr){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
