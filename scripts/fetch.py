@@ -576,6 +576,8 @@ def pinnacle(L):
             g["tot"] = pr["over"].get("points"); g["o"] = pr["over"].get("price"); g["u"] = pr["under"].get("price")
         elif t == "moneyline" and "home" in pr and "away" in pr:
             g["ml_h"] = pr["home"].get("price"); g["ml_a"] = pr["away"].get("price")
+        elif t == "team_total" and k.get("side") in ("home", "away") and "over" in pr and "under" in pr:
+            g["tt_h" if k["side"] == "home" else "tt_a"] = dict(line=pr["over"].get("points"), o=pr["over"].get("price"), u=pr["under"].get("price"))
     for gid, g in games.items():
         lst = []
         for pm in (props.get(gid) or {}).values():
@@ -1361,6 +1363,46 @@ def evaluate(key, L, g, rt, inj):
     e["cands"] = [dict(label=c["label"], mk=c["mk"], side=c["side"], line=c["line"], price=c["price"], listed=c["listed"],
                        book=c["book"], evp=None if c["ev_fair"] is None else round(c["ev_fair"] * 100, 1),
                        evm=None if c["ev_mod"] is None else round(c["ev_mod"] * 100, 1)) for c in cands]
+    # team totals: Pinnacle line; "My Book" assumed to hang the same number at -110 (pays +100)
+    tts = []
+    if pin and not flag:
+        tts_sig = tsig * 0.72
+        for team, tk, sgn in (("home", "tt_h", 1), ("away", "tt_a", -1)):
+            tt = pin.get(tk) or {}
+            if tt.get("line") is None or not tt.get("o") or not tt.get("u"):
+                continue
+            fo = devig(tt["o"], tt["u"])
+            if fo is None:
+                continue
+            tm = (hm if team == "home" else aw)
+            nm = tm.get("short") or tm["name"]
+            mod = None
+            if model_ok and tot_m is not None and mu_m is not None:
+                mod = (tot_m + sgn * mu_m) / 2
+            opts = []
+            for side, pf in (("over", fo), ("under", 1 - fo)):
+                price_l = -110 if EVEN_MONEY else (tt["o"] if side == "over" else tt["u"])
+                price = reprice(price_l) if EVEN_MONEY else price_l
+                ev = ev_of(pf, 0.0, price)
+                pm = None
+                if mod is not None:
+                    po = 1 - ncdf((tt["line"] - mod) / tts_sig)
+                    pm = po if side == "over" else 1 - po
+                opts.append(dict(team=team, side=side, label=f"{nm} {'Over' if side == 'over' else 'Under'} {tt['line']:g}", line=tt["line"],
+                                 price=price, listed=price_l, book="My Book" if EVEN_MONEY else "Pinnacle", p_fair=r3(pf), p_mod=r3(pm),
+                                 ev=round(ev * 100, 1), pin_o=tt["o"], pin_u=tt["u"], model=None if mod is None else round(mod, 1)))
+            best_o = max(opts, key=lambda x: x["ev"])
+            tier = None
+            if best_o["ev"] >= 2.0 and not (best_o["p_mod"] is not None and best_o["p_mod"] < 0.47) and best_o["ev"] <= 15:
+                tier = "STRONG" if best_o["ev"] >= 4.0 and (best_o["p_mod"] is None or best_o["p_mod"] >= 0.52) else "PLAY"
+            for o_ in opts:
+                o_["tier"] = tier if o_ is best_o else None
+            tts.append(dict(team=team, line=tt["line"], o=tt["o"], u=tt["u"], model=opts[0]["model"], fair_over=r3(fo), opts=opts,
+                            pick=best_o if tier else None))
+            for o_ in opts:
+                e.setdefault("cands", []).append(dict(label=o_["label"], mk="tt", side=o_["side"], team=team, line=o_["line"], price=o_["price"],
+                                                     listed=o_["listed"], book=o_["book"], evp=o_["ev"], evm=None))
+    e["tt"] = tts
     g["edge"] = e
     g["teamstats"] = {"home": th, "away": ta}
     g["inj"] = {"home": inj.get(hm["id"]) or inj.get(hm["name"]) or [],
@@ -1546,6 +1588,7 @@ def gather_books(key, L, games, days):
             if g["id"] in mp:
                 x, flipped = mp[g["id"]]
                 g["pin"] = flip_line(x) if flipped else {k: x.get(k) for k in ("book", "sp", "sp_h", "sp_a", "tot", "o", "u", "ml_h", "ml_a")}
+                g["pin"]["tt_h"], g["pin"]["tt_a"] = (x.get("tt_a"), x.get("tt_h")) if flipped else (x.get("tt_h"), x.get("tt_a"))
                 if x.get("props"):
                     g["props"] = x["props"]
         status["Pinnacle"] = len(mp)

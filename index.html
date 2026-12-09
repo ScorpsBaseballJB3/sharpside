@@ -690,7 +690,7 @@ function card(g){
    <div class="gtop" data-open="${g.id}" onclick="tapOpen(event,'${g.id}')">
      <div class="teams">${tm(g.away)}${tm(g.home,1)}
        <div class="meta">${when}${g.neutral?" · Neutral":""}${g.tv?" · "+esc(g.tv):""} · ${LG[g.lg]}</div>
-       <div class="ln">${lineTxt}</div>${chips(g)}</div>
+       <div class="ln">${lineTxt}</div>${ttStrip(g)}${chips(g)}</div>
      <div class="side">${slipBtn}${pill}<div class="whyhint">${openId===g.id?"Close ▲":"Why ▾"}</div><div class="meta" style="margin-top:6px">${live?`<b class="mono" style="color:var(--tx);font-size:14px">${g.as_??""}-${g.hs??""}</b>`:srcTag}</div></div>
    </div>
    ${moneyBars(g)}${pickRow}
@@ -725,7 +725,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v26";
+const VERSION="v27";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -742,7 +742,7 @@ function toggleGame(id){
   if(!ok) render();
 }
 function tapOpen(ev,id){
-  if(ev.target.closest("[data-log]")||ev.target.closest("[data-more]")) return;
+  if(ev.target.closest("[data-log]")||ev.target.closest("[data-ttlog]")||ev.target.closest("[data-more]")) return;
   ev.stopPropagation(); toggleGame(id);
 }
 function tapRow(ev,id){
@@ -792,6 +792,24 @@ function playRow(g){
       `<div style="grid-column:3;grid-row:1/3;display:flex;flex-direction:column;gap:6px;align-self:center"><button class="addb" style="grid:none" data-log="${g.id}" aria-label="Keep">＋</button><button class="skipb" data-skip="${g.id}" aria-label="Skip">✕</button></div>`}</div>`;
 }
 let playDays=new Set(), showSkipped=new Set();
+function ttStrip(g){
+  const T=(g.edge&&g.edge.tt)||[]; if(!T.length) return "";
+  const nm=t=>esc((t==="home"?g.home:g.away).short||(t==="home"?g.home:g.away).abbr);
+  const cell=t=>{ const pk=t.pick; const badge=pk?`<span style="display:inline-block;padding:0 6px;border-radius:999px;font-size:10px;font-weight:800;border:1.5px solid ${pk.tier==="STRONG"?"var(--strong)":"var(--play)"};color:${pk.tier==="STRONG"?"var(--strong)":"var(--play)"}">${pk.tier==="STRONG"?"★ ":""}${pk.side==="over"?"O":"U"} ${pk.ev>0?"+":""}${pk.ev}%</span>`:"";
+    return `<span style="white-space:nowrap"><b>${nm(t.team)}</b> <span class="mono">${t.line}</span>${t.model!=null?` <span style="color:var(--mut)">(mine ${t.model})</span>`:""} ${badge}</span>`; };
+  return `<div style="font-size:12px;margin:6px 0 2px;display:flex;gap:12px;flex-wrap:wrap;color:var(--tx)"><span style="color:var(--mut)">Team totals:</span>${T.map(cell).join("")}</div>`;
+}
+function ttPlays(gs){
+  const out=[]; for(const g of gs){ if(g.state!=="pre"||(g.edge&&g.edge.flag)) continue; for(const t of (g.edge&&g.edge.tt)||[]) if(t.pick) out.push({g,t,pk:t.pick}); }
+  return out.sort((a,b)=>a.g.start.localeCompare(b.g.start)||b.pk.ev-a.pk.ev);
+}
+function ttRow(x){
+  const {g,pk}=x, st=pk.tier==="STRONG";
+  return `<div class="game" style="padding:10px 12px;margin-bottom:8px"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center">
+   <div><b>${st?"★ ":""}${esc(pk.label)}</b> <span class="mono" style="color:var(--mut);font-size:12px">${pk.listed!==pk.price?`<s>${am(pk.listed)}</s> `:""}${am(pk.price)}</span>
+   <div class="meta" style="font-size:12px">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"})} · ${pk.ev>0?"+":""}${pk.ev}% · Pinnacle ${am(pk.pin_o)}/${am(pk.pin_u)}${pk.model!=null?` · mine ${pk.model}`:""}</div></div>
+   <div style="text-align:right"><div class="mono" style="font-weight:800;color:${st?"var(--strong)":"var(--play)"}">$${st?15:10}</div><button class="addb sm" data-ttlog="${g.id}|${esc(pk.label)}" aria-label="Log">＋</button></div></div></div>`;
+}
 function viewPlays(){
   rebalance();
   const gs=filtered();
@@ -801,6 +819,7 @@ function viewPlays(){
     h+=`<div class="empty"><b>🧘</b>No edges right now.<br>Passing is a winning bet.</div>`;
     const near=gs.filter(g=>g.state==="pre"&&(g.edge?.src==="pin"||g.edge?.src==="cons")&&g.edge?.pick&&!g.edge.flag&&g.edge.pick.ev!=null).sort((a,b)=>b.edge.pick.ev-a.edge.pick.ev).slice(0,5);
     if(near.length) h+=`<h2 class="sec"><span>Closest calls</span><span></span></h2>`+near.map(playRow).join("");
+    const tp0=ttPlays(gs); if(tp0.length) h+=`<h2 class="sec"><span>Team totals</span><span>${tp0.length} plays</span></h2>`+tp0.map(ttRow).join("");
     return h;
   }
   const sk=skips(), byDay={};
@@ -821,6 +840,7 @@ function viewPlays(){
       h+=`</div>`;
     }
   }
+  const tp=ttPlays(gs); if(tp.length) h+=`<h2 class="sec"><span>Team totals</span><span>${tp.length} plays</span></h2>`+tp.map(ttRow).join("");
   return h;
 }
 function viewBoard(){
@@ -856,6 +876,7 @@ function gradeBet(b){
   if(b.mk==="spread"&&b.line!=null){const x=m+b.line;r=x>0?"W":x<0?"L":"P"}
   if(b.mk==="ml"){r=m>0?"W":m<0?"L":"P"}
   if(b.mk==="total"&&b.line!=null){const t=c.hs+c.as_;const x=b.side==="over"?t-b.line:b.line-t;r=x>0?"W":x<0?"L":"P"}
+  if(b.mk==="tt"&&b.line!=null){const t=b.team==="home"?c.hs:c.as_;const x=b.side==="over"?t-b.line:b.line-t;r=x>0?"W":x<0?"L":"P"}
   if(r){ if(b.res!==r){b.res=r;b.gradedAt=Math.min(nowMs(),new Date(c.start).getTime()+ (b.lg==="nba"||b.lg==="cbb"?2.5:3.5)*3600e3)} b.auto=true; b.manual=false; }
 }
 function importBets(data){
@@ -981,6 +1002,13 @@ function liveLine(b){
   if(as==null||hs==null) return "";
   const when=fin?"Final":esc((g&&g.status)||"Live");
   let tag="";
+  if(!b.res&&b.line!=null&&b.mk==="tt"){
+    const pts=b.team==="home"?hs:as; let x, pr=null;
+    if(!fin&&g&&g.state==="in"){ const f=remFrac(Object.assign({},g)); pr=Math.round(pts+b.line*f); x=b.side==="over"?pr-b.line:b.line-pr; }
+    else x=b.side==="over"?pts-b.line:b.line-pts;
+    x=Math.round(x*2)/2; const ok=x>0, col=x===0?"var(--strong)":ok?"var(--play)":"var(--nobet)";
+    tag=` <span style="display:inline-block;padding:1px 7px;border-radius:999px;font-size:10.5px;font-weight:800;border:1.5px solid ${col};color:${col}">${x===0?"= push":ok?"✓ on track":"✗ off track"} ${x===0?"":(ok?"+":"−")+Math.abs(x)}${pr!=null?` · on pace for ${pr}`:""}</span>`;
+  }
   if(!b.res&&b.line!=null&&(b.mk==="spread"||b.mk==="total")){
     let x=null;
     if(b.mk==="spread") x=(b.side==="home"?hs-as:as-hs)+b.line;
@@ -1186,10 +1214,11 @@ function viewRecord(){
   return h;
 }
 
-function openSheet(g){
+function openSheet(g,pref){
   const cool=coolInfo();
   const e=g?g.edge||{}:{}, pk=e.pick, o=g?g.odds||{}:{};
-  const opts=g?(e.cands||[]).map((c,i)=>`<option value="${i}" ${pk&&c.label===pk.label?"selected":""}>${esc(c.label)} ${am(c.price)} · ${esc(c.book||"")}</option>`).join(""):"";
+  const selL=pref||(pk&&pk.label);
+  const opts=g?(e.cands||[]).map((c,i)=>`<option value="${i}" ${selL&&c.label===selL?"selected":""}>${esc(c.label)} ${am(c.price)} · ${esc(c.book||"")}</option>`).join(""):"";
   const games=allGames().filter(x=>x.state==="pre").slice(0,400);
   document.getElementById("sheetIn").innerHTML=`<h3>Log a bet</h3>
    ${cool?`<div class="warn">🧊 You lost ${cool.left<COOL_MIN?"less than 2 hours ago":""}. Logging is locked for ${cool.left} more min. Don't chase it.</div><button class="btn ghost" style="width:100%;margin-top:14px" id="closeS">Close</button>`:`
@@ -1216,11 +1245,11 @@ function openSheet(g){
     document.getElementById("saveBet").onclick=()=>{
       const gid=document.getElementById("fg").value; const gg=allGames().find(x=>x.id===gid);
       const c=(gg.edge?.cands||[])[+document.getElementById("fb").value]; if(!c||gg.edge?.flag) return;
-      const side=c.mk==="total"?(c.label.startsWith("Over")?"over":"under"):(c.label.startsWith(gg.home.short||gg.home.name)?"home":"away");
+      const side=c.mk==="tt"?c.side:c.mk==="total"?(c.label.startsWith("Over")?"over":"under"):(c.label.startsWith(gg.home.short||gg.home.name)?"home":"away");
       const bs=store.get();
       bs.push({at:Date.now(),gid,lg:gg.lg,game:`${gg.away.short} @ ${gg.home.short}`,label:c.label,mk:c.mk,side,
         line:c.mk==="ml"?null:parseFloat(document.getElementById("fl").value),price:parseFloat(document.getElementById("fp").value)||-110,
-        stake:parseFloat(document.getElementById("fs").value)||10,res:null,book:c.book||"",
+        stake:parseFloat(document.getElementById("fs").value)||10,res:null,book:c.book||"",team:c.mk==="tt"?c.team:undefined,
         fromPick:!!(gg.edge?.pick&&gg.edge.pick.label===c.label&&["PLAY","LEAN"].includes(gg.edge.verdict)),
         p:(gg.edge?.pick&&gg.edge.pick.label===c.label)?(gg.edge.pick.p_fair??gg.edge.pick.p_mod):null,
         autoStake:!!(document.getElementById("fs").dataset.sugg&&document.getElementById("fs").value===document.getElementById("fs").dataset.sugg)});
@@ -1341,6 +1370,7 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("[data-t]"); if(t){tab=t.dataset.t;openId=null;render();window.scrollTo({top:0});return}
   const c=e.target.closest("[data-lg]"); if(c){lg=c.dataset.lg;render();return}
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
+  const ttb=e.target.closest("[data-ttlog]"); if(ttb){ const [gid,lbl]=ttb.dataset.ttlog.split("|"); openSheet(allGames().find(g=>g.id===gid),lbl); return; }
   const lgb=e.target.closest("[data-log]"); if(lgb){openSheet(allGames().find(g=>g.id===lgb.dataset.log));return}
   const nr=e.target.closest("[data-open-near]"); if(nr){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
   const mo=e.target.closest("[data-more]"); if(mo){const id=mo.dataset.more;moreId=moreId===id?null:id;if(!redrawGame(id))render();return}
