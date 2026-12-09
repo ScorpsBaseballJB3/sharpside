@@ -724,7 +724,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v23";
+const VERSION="v24";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -749,7 +749,7 @@ function tapRow(ev,id){
   ev.stopPropagation(); toggleGame(id);
 }
 /* ---------- daily budget: 25% of bankroll, split by edge across the plays you keep ---------- */
-const DAY_BUDGET=0.25, MAX_BET=0.05;
+const DAY_BUDGET=0.25, MAX_BET=0.05, START_DAY="2026-12-07"; // running total starts at $0 on this day
 function kellyF(p,price){ if(p==null||price==null) return 0.01; const d=price>0?1+price/100:1+100/Math.abs(price); return Math.max(0.002,(p*d-1)/(d-1)); }
 function skips(){ try{return JSON.parse(localStorage.getItem("ss_skip")||"[]")}catch(e){return []} }
 function setSkips(v){ try{localStorage.setItem("ss_skip",JSON.stringify(v))}catch(e){} }
@@ -764,13 +764,15 @@ function allocate(list,extra){
   const tot=pool.reduce((s,x)=>s+x.f,0)||1, left=Math.max(0,budget-fixed);
   return pool.map(x=>({...x,stake:Math.max(1,Math.round(Math.min(cap,left*x.f/tot)))}));
 }
-function rebalance(){
+function rebalance(){ return; }
+function rebalance_old(){
   const bs=store.get(), byDay={}; let ch=false;
   for(const b of bs){ const d=betDay(b);(byDay[d]=byDay[d]||[]).push(b); }
   for(const d in byDay) for(const x of allocate(byDay[d])) if(x.b&&x.b.stake!==x.stake){x.b.stake=x.stake;ch=true;}
   if(ch) store.set(bs);
 }
-function suggestStake(g){
+function suggestStake(g){ return stakeFor(g.edge&&g.edge.tier,g); }
+function suggestStake_old(g){
   const pk=g.edge&&g.edge.pick; const d=ETday(g.start);
   const day=store.get().filter(b=>betDay(b)===d);
   const r=allocate(day,{f:kellyF(pk&&(pk.p_fair??pk.p_mod),pk&&pk.price),isNew:true});
@@ -803,7 +805,7 @@ function viewPlays(){
   const sk=skips(), byDay={};
   for(const g of all){ const d=ETday(g.start); (byDay[d]=byDay[d]||[]).push(g); }
   const today=ETday(new Date().toISOString()), bk=bankroll();
-  h+=`<div class="meta" style="margin:0 2px 10px">Tap ＋ to keep a play — your day's budget (<b style="color:var(--tx)">$${Math.round(bk*DAY_BUDGET)}</b>, 25% of bankroll) is split across the plays you keep, bigger edges get more. ✕ skips one.</div>`;
+  h+=`<div class="meta" style="margin:0 2px 10px">Tap ＋ to keep a play — $10 a play, $15 for ★ STRONG. ✕ skips one.</div>`;
   for(const d of Object.keys(byDay).sort()){
     const list=byDay[d], live=list.filter(g=>!sk.includes(g.id)), skipped=list.filter(g=>sk.includes(g.id));
     const kept=store.get().filter(b=>b.fromPick&&betDay(b)===d), keptAmt=kept.reduce((s,b)=>s+(+b.stake||0),0);
@@ -907,7 +909,8 @@ function propTally(b){
 /* ---------- bankroll ---------- */
 function bankCfg(){ let c=null; try{c=JSON.parse(localStorage.getItem("ss_bank")||"null")}catch(e){} if(!c){c={amt:400,at:Date.now()};try{localStorage.setItem("ss_bank",JSON.stringify(c))}catch(e){}} return c; }
 function bankroll(){ const c=bankCfg(); return c.amt+store.get().filter(b=>b.res&&(b.gradedAt||0)>c.at).reduce((s,b)=>s+profit(b),0); }
-function stakeFor(tier,g){
+function stakeFor(tier,g){ return tier==="STRONG"?15:10; }
+function stakeFor_old(tier,g){
   const bk=Math.max(0,bankroll());
   const pk=g&&g.edge&&g.edge.pick;
   const p=pk&&(pk.p_fair!=null?pk.p_fair:pk.p_mod);
@@ -1026,12 +1029,10 @@ function viewBets(){
   const dk=Object.keys(days).sort().reverse();
   if(!openDays){ openDays=new Set([today]); if(!days[today]&&dk.length){ const pend=dk.find(d=>days[d].some(b=>!b.res)); openDays.add(pend||dk[0]); } }
   const sum=L=>{const inn=L.reduce((s,b)=>s+(+b.stake||0),0), back=L.reduce((s,b)=>s+back_(b),0), ride=L.filter(b=>!b.res).reduce((s,b)=>s+(+b.stake||0),0);return {inn,back,ride,net:back-inn}};
-  const tAll=sum(bs), tDay=sum(days[today]||[]);
+  const tAll=sum(bs.filter(b=>betDay(b)>=START_DAY)), tDay=sum(days[today]||[]);
   const big=(lbl,t)=>{const n=t.back-t.inn;const col=n>=0?"var(--play)":"var(--nobet)";
     return `<div class="bign"><small>${lbl}</small><b style="color:${col}">${t.inn?(n>=0?"Up":"Down")+" $"+Math.abs(n).toFixed(0):"$0"}</b><em>${t.inn?`in $${t.inn.toFixed(0)} · back $${t.back.toFixed(0)}`:"no bets"}${t.ride?`<br>$${t.ride.toFixed(0)} still riding`:""}</em></div>`};
-  const bk=bankroll();
-  let h=`<div class="bigrow fade">${big("Today",tDay)}${big("All-time",tAll)}</div>`;
-  h+=`<div class="tog" id="bankEdit" style="cursor:pointer"><span>🏦 Bankroll <b class="mono">$${bk.toFixed(0)}</b> · stakes <b>$${Math.max(1,Math.round(bk*0.01))}–$${Math.round(bk*0.05)}</b> by edge</span><span style="color:var(--mut)">✎</span></div>`;
+  let h=`<div class="bigrow fade">${big("Today",tDay)}${big("Since Dec 7",tAll)}</div>`;
   const need=tAll.inn-tAll.back;
   if(tAll.ride>0) h+=`<div class="banner info" style="display:block;color:var(--tx);font-size:14.5px;line-height:1.5">${need>0?`Put in <b>$${tAll.inn.toFixed(0)}</b>, got back <b>$${tAll.back.toFixed(0)}</b> — need <b style="color:var(--strong)">$${need.toFixed(0)}</b> more back to break even.`:`Put in <b>$${tAll.inn.toFixed(0)}</b>, got back <b>$${tAll.back.toFixed(0)}</b> — already even.`}</div>`;
   h+=recSummary();
@@ -1193,7 +1194,7 @@ function openSheet(g){
    <label>Game</label><select id="fg">${g?`<option value="${g.id}">${esc(g.away.short)} @ ${esc(g.home.short)}</option>`:games.map(x=>`<option value="${x.id}">${LG[x.lg]} · ${esc(x.away.short)} @ ${esc(x.home.short)}</option>`).join("")}</select>
    <label>Bet</label><select id="fb">${opts}</select>
    <div class="row2"><div><label>Line you got</label><input id="fl" inputmode="decimal"></div><div><label>Odds</label><input id="fp" inputmode="numeric"></div></div>
-   <label>Stake ($)${g&&pk?` <span style="text-transform:none;letter-spacing:0;font-weight:500">— auto from today's budget, rebalances as you keep/skip</span>`:""}</label><input id="fs" inputmode="numeric" value="${g&&pk?suggestStake(g):stakeFor("PLAY")}" data-sugg="${g&&pk?suggestStake(g):""}">
+   <label>Stake ($)${g&&pk?` <span style="text-transform:none;letter-spacing:0;font-weight:500">— $10, or $15 for STRONG</span>`:""}</label><input id="fs" inputmode="numeric" value="${g&&pk?suggestStake(g):stakeFor("PLAY")}" data-sugg="${g&&pk?suggestStake(g):""}">
    <div id="fw"></div>
    <button class="btn go" id="saveBet">Save bet</button>
    <button class="btn ghost" style="width:100%;margin-top:8px" id="closeS">Cancel</button>`}`;
@@ -1279,9 +1280,8 @@ function slipBar(){
   el.style.display="flex";
   const today=ETday(new Date().toISOString());
   const risk=store.get().filter(b=>betDay(b)===today).reduce((s,b)=>s+(+b.stake||0),0);
-  const bk=Math.max(1,bankCfg().amt), pct=Math.round(risk/bk*100), col=pct>=35?"var(--nobet)":pct>=20?"var(--strong)":"var(--play)";
   el.innerHTML=`<div style="flex:1"><div style="display:flex;justify-content:space-between"><span>🧾 <b>Slip</b> · ${pend.length} bet${pend.length==1?"":"s"} · $${pend.reduce((s,b)=>s+(+b.stake||0),0).toFixed(0)} riding${live?` · <span style="color:var(--nobet)">● ${live} live</span>`:""}</span><span style="color:var(--mut)">View ›</span></div>
-    <div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:11px;color:var(--mut)"><span>Today ${pct}% of bankroll</span><div style="flex:1;height:5px;background:var(--line);border-radius:3px;overflow:hidden"><div style="height:100%;width:${Math.min(100,pct)}%;background:${col}"></div></div></div></div>`;
+    <div style="margin-top:4px;font-size:11px;color:var(--mut)">Today: $${risk.toFixed(0)} in</div></div>`;
 }
 function render(){
   header(); slipBar();

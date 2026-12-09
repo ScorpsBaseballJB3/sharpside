@@ -5,7 +5,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 ## Current decisions (newest wins)
 - Simple layout: one-line plays, tabs Plays / Board / My Bets, extra stats under "More details", Board = today only.
 - Refresh 7 AM + ~90 min before each game. Pinnacle lines first, ESPN fallback, no API keys.
-- Edge = sharp fair line + Claude's ratings as second opinion. $10 plays, $15 big edges, no daily cap.
+- Edge = sharp fair line + Claude's ratings as second opinion. $10 plays, $15 STRONG, no daily cap, no bankroll.
 - "My Book": -110 counts as +100 (exact -110 only). Other books at real prices.
 - Bets auto-graded from finals (no W/L buttons once final) + running balance.
 - Flag Memphis football / Clemson. After-loss cooldown lock removed (Dec 7).
@@ -14,7 +14,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 - Dec 8: Any bet listed at -110 is ALWAYS treated as even money (+100). Parlays also get a boost at his book: his call (Dec 8): boost = +$0.20 added to the profit per $1 wagered (20 cents per dollar), still unconfirmed; price parlays with that and say it is an estimate.
 
-- Dec 8: Bankroll = $85 (last night's profit, real money only; not credit or unpaid winnings). Set it with the ✎ next to Bankroll on My Bets. He knowingly bet a $200 slate on Dec 8 and accepts dipping into other money if it loses.
+- Dec 8 (latest): NO bankroll and NO daily budget. Running total starts at $0 on Dec 7 (START_DAY in index.html); My Bets shows Today + Since Dec 7. Flat stakes: $10 a play, $15 STRONG. He started on credit and is fine with that.
 
 - Dec 8: My Bets shows live score + clock on each bet (updates ~90s), a "✓ covering / ✗ not covering" tag on spreads, and "on track / off track · on pace for X" on totals. Fixed chance-to-cash bug (it read the clock wrong when live feed had no period/clock, so Unders looked near 0%).
 
