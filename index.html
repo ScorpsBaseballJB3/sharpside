@@ -702,6 +702,7 @@ function card(g){
      ${injFacts(g)}${vsMarket(g)}
      ${propsList(g)}
      ${buyTag(g)}
+     ${g.state==="pre"&&!e.flag?bookCheck(g):""}
      ${g.state==="pre"?`<button class="btn go" data-log="${g.id}" ${e.flag?"disabled":""}>${e.flag?"Blocked by your rule":"Log a bet on this game"}</button>`:""}
      <button class="btn ghost more" data-more="${g.id}" style="width:100%;margin-top:8px">${moreId===g.id?"Hide details ▲":"More details ▼"}</button>
      ${moreId===g.id?`<div class="fade">
@@ -725,7 +726,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v27";
+const VERSION="v28";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -810,6 +811,69 @@ function ttRow(x){
    <div class="meta" style="font-size:12px">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"})} · ${pk.ev>0?"+":""}${pk.ev}% · Pinnacle ${pk.pin_line} ${am(pk.pin_o)}/${am(pk.pin_u)} · fair ${pk.fair}${pk.model!=null?` · mine ${pk.model}`:""}</div></div>
    <div style="text-align:right"><div class="mono" style="font-weight:800;color:${st?"var(--strong)":"var(--play)"}">$${st?15:10}</div><button class="addb sm" data-ttlog="${g.id}|${esc(pk.label)}" aria-label="Log">＋</button></div></div></div>`;
 }
+/* ---------- "my book's line" checker ---------- */
+function bcMarkets(g){
+  const e=g.edge||{}, H=esc(g.home.short||g.home.name), A=esc(g.away.short||g.away.name), out=[];
+  if(e.fair_sp!=null){ out.push(["sp_h",`${H} spread`]); out.push(["sp_a",`${A} spread`]); }
+  if(e.fair_tot!=null){ out.push(["ov","Game Over"]); out.push(["un","Game Under"]); }
+  for(const t of e.tt||[]){ const N=t.team==="home"?H:A; out.push([`tt_${t.team}_o`,`${N} team total Over`]); out.push([`tt_${t.team}_u`,`${N} team total Under`]); }
+  return out;
+}
+function bookCheck(g){
+  const ms=bcMarkets(g); if(!ms.length) return "";
+  return `<div class="subh">Check my book's line</div>
+   <div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:12px" data-bcwrap="${g.id}">
+    <select data-bc="${g.id}" data-f="mk" style="width:100%;margin-bottom:8px">${ms.map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select>
+    <div class="row2"><div><label>Your line</label><input data-bc="${g.id}" data-f="line" inputmode="decimal" placeholder="e.g. -3.5 or 69.5"></div>
+    <div><label>Odds</label><input data-bc="${g.id}" data-f="price" inputmode="numeric" value="-110"></div></div>
+    <div data-bcres="${g.id}" class="meta" style="margin-top:8px">Type your book's line to check it.</div>
+   </div>`;
+}
+function bcEval(g,mk,line,price){
+  const e=g.edge||{}, [sg,ts]=SIG[g.lg]||[12,15];
+  const pr=price===-110?100:price, d=dec_(pr);
+  let f=null,m=null,fairTxt="",label="",side="",team=null,mkt="";
+  const H=g.home.short||g.home.name, A=g.away.short||g.away.name;
+  const fmtL=v=>(v>0?"+":"")+v;
+  if(mk==="sp_h"||mk==="sp_a"){ const home=mk==="sp_h"; mkt="spread"; side=home?"home":"away";
+    const P=mu=>home?sideProbs(g.lg,mu,sg,-line,1):sideProbs(g.lg,mu,sg,line,-1);
+    f=P(-e.fair_sp); if(e.model_sp!=null) m=P(-e.model_sp);
+    const fl=home?e.fair_sp:-e.fair_sp; fairTxt=`fair ${fmtL(+fl.toFixed(1))}`; label=`${home?H:A} ${fmtL(line)}`;
+    var diff=line-fl;
+  } else if(mk==="ov"||mk==="un"){ const ov=mk==="ov"; mkt="total"; side=ov?"over":"under";
+    const P=mu=>sideProbs("tot",mu,ts,line,ov?1:-1); f=P(e.fair_tot); if(e.model_tot!=null) m=P(e.model_tot);
+    fairTxt=`fair ${e.fair_tot}`; label=`${ov?"Over":"Under"} ${line}`; var diff=ov?e.fair_tot-line:line-e.fair_tot;
+  } else { const [,tm,ou]=mk.split("_"); const t=(e.tt||[]).find(x=>x.team===tm); if(!t) return null; const ov=ou==="o"; mkt="tt"; side=ov?"over":"under"; team=tm;
+    const P=mu=>sideProbs("tt",mu,ts*0.72,line,ov?1:-1); f=P(t.fair); if(t.model!=null) m=P(t.model);
+    fairTxt=`fair ${t.fair}`; label=`${tm==="home"?H:A} ${ov?"Over":"Under"} ${line}`; var diff=ov?t.fair-line:line-t.fair;
+  }
+  const ev=f[0]*(d-1)-(1-f[0]-f[1]), pm=m?m[0]/Math.max(1e-9,1-m[1]):null;
+  let tier="PASS"; if(ev>=0.02&&!(pm!=null&&pm<0.47)) tier=(ev>=0.04&&(pm==null||pm>=0.52))?"STRONG":"PLAY";
+  return {ev,pm,tier,fairTxt,label,mkt,side,team,diff,price:pr,listed:price};
+}
+const BCR={};
+function bcRun(gid){
+  const g=allGames().find(x=>x.id===gid); const w=document.querySelector(`[data-bcwrap="${gid}"]`); if(!g||!w) return;
+  const v=f=>w.querySelector(`[data-f="${f}"]`).value;
+  const out=w.querySelector(`[data-bcres="${gid}"]`), line=parseFloat(v("line")), price=parseFloat(v("price"))||-110;
+  if(isNaN(line)){ out.innerHTML="Type your book's line to check it."; return; }
+  const r=bcEval(g,v("mk"),line,price); if(!r){out.innerHTML="";return}
+  const col=r.tier==="STRONG"?"var(--strong)":r.tier==="PLAY"?"var(--play)":"var(--nobet)";
+  const dd=Math.round(r.diff*10)/10;
+  out.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <div><b style="color:${col};font-size:15px">${r.tier==="STRONG"?"★ STRONG":r.tier==="PLAY"?"✓ PLAY":"✗ PASS"}</b> <span class="mono">${r.ev>=0?"+":""}${(r.ev*100).toFixed(1)}% EV</span>
+     <div style="font-size:12px;margin-top:2px">${esc(r.label)} · ${r.fairTxt} · <b>${dd>0?dd+" pts better":dd<0?Math.abs(dd)+" pts worse":"right on fair"}</b>${r.pm!=null?` · mine ${(r.pm*100).toFixed(0)}%`:""}${r.listed!==r.price?` · ${am(r.listed)} pays +100`:""}</div></div>
+    ${r.tier!=="PASS"?`<button class="addb sm" data-bclog="${gid}" aria-label="Log">＋</button>`:""}</div>`;
+  BCR[gid]=r; BCR[gid].lineVal=line;
+}
+document.addEventListener("input",ev=>{ const x=ev.target.closest("[data-bc]"); if(x) bcRun(x.dataset.bc); });
+document.addEventListener("change",ev=>{ const x=ev.target.closest("[data-bc]"); if(x) bcRun(x.dataset.bc); });
+document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-bclog]"); if(!b) return; ev.stopPropagation();
+  const gid=b.dataset.bclog, g=allGames().find(x=>x.id===gid), r=BCR[gid]; if(!g||!r) return;
+  const bs=store.get(); bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:r.label,mk:r.mkt,side:r.side,team:r.team||undefined,
+    line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:"My Book",fromPick:false});
+  store.set(bs); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`;
+},true);
 function viewPlays(){
   rebalance();
   const gs=filtered();

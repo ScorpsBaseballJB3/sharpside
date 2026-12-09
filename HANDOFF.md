@@ -16,6 +16,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 - 🔍 button in header opens team search: upcoming/live games (tap to jump to it on Board), my bets on that team, recent finals with cover/total result (from closes.json).
 - Dec 9: TEAM TOTALS added (v27). Pinnacle team_total market -> pin.tt_h/tt_a. Fair team score from Pinnacle no-vig; "My Book" assumed to hang the fair number (rounded to .5) at -110 = +100. PLAY at +2% EV, STRONG at +4% if model agrees (team sd = 0.72 x total sd). Shown as a strip on Board cards, a "Team totals" section on Plays, loggable (mk "tt", team home/away) and auto-graded. Not in the page's official play record yet.
+- Dec 9 (v28): "Check my book's line" box inside each open game card (Board/Plays): pick spread/total/team total side, type his book's line (+ odds, default -110 = +100) -> PLAY/STRONG/PASS, EV, pts vs fair, model %; ＋ logs that exact bet.
 - Dec 9: he decided NOT to add ATS / similar-spread records (info or model). Skipped.
 - Totals (Up/Down, day net) shown rounded to the nearest $5.
 - Dec 8 (latest): NO bankroll and NO daily budget. Running total starts at $0 on Dec 7 (START_DAY in index.html); My Bets shows Today + Since Dec 7. Flat stakes: $10 a play, $15 STRONG. He started on credit and is fine with that.
