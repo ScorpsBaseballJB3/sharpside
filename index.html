@@ -213,6 +213,7 @@ html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     <div class="logo"><svg width="20" height="20" viewBox="0 0 64 64"><path d="M8 48 L28 24 L38 36 L56 14" stroke="#34e89e" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <h1>Sharp<span>Side</span></h1>
     <div class="upd" id="upd">Loading…</div>
+    <button class="hbtn" id="srchBtn" aria-label="Search teams" style="margin-left:8px">🔍</button>
     <button class="hbtn" id="rfBtn" aria-label="Refresh" style="margin-left:8px">↻</button>
     <button class="hbtn" id="help" aria-label="Guide">?</button>
   </div>
@@ -724,7 +725,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v25";
+const VERSION="v26";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1233,6 +1234,47 @@ function openHelp(){
   document.getElementById("sheet").classList.add("on");
   document.getElementById("closeS").onclick=closeSheet;
 }
+/* ---------- team search ---------- */
+let SQ="";
+function openSearch(){
+  const el=document.getElementById("sheetIn");
+  el.innerHTML=`<div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input class="search" id="sq" placeholder="Search a team… (e.g. Purdue, Celtics)" value="${esc(SQ)}" style="flex:1;margin:0" autocomplete="off"><button class="btn ghost" id="sqClose" style="padding:8px 12px">Done</button></div><div id="sres"></div>`;
+  document.getElementById("sheet").classList.add("on");
+  const inp=document.getElementById("sq");
+  inp.oninput=e=>{SQ=e.target.value;drawSearch()};
+  document.getElementById("sqClose").onclick=closeSheet;
+  drawSearch(); setTimeout(()=>inp.focus(),50);
+}
+function drawSearch(){
+  const out=document.getElementById("sres"); if(!out) return;
+  const s=SQ.trim().toLowerCase();
+  if(s.length<2){ out.innerHTML=`<div class="meta" style="padding:10px 2px">Type at least 2 letters of a team name.</div>`; return; }
+  const hit=(...xs)=>xs.filter(Boolean).join(" ").toLowerCase().includes(s);
+  const sec=(t,body,n)=>`<div style="margin:14px 2px 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:800">${t} <span style="opacity:.7">(${n})</span></div>${body||`<div class="meta" style="padding:2px">None</div>`}`;
+  const row=(a,b,c,attr)=>`<div ${attr||""} style="display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:6px;cursor:pointer"><div><b>${a}</b><div class="meta" style="font-size:12px">${b}</div></div><div style="text-align:right;font-size:12px;white-space:nowrap">${c}</div></div>`;
+  // 1) upcoming + live
+  const up=allGames().filter(g=>g.state!=="post"&&hit(g.home.name,g.away.name,g.home.abbr,g.away.abbr,g.home.short,g.away.short)).slice(0,25);
+  const upH=up.map(g=>{ const e=g.edge||{}, pk=e.pick, o=g.odds||{};
+    const when=g.state==="in"?`<span style="color:var(--nobet);font-weight:700">● ${esc(g.away.short||g.away.abbr)} ${g.as_??""} – ${esc(g.home.short||g.home.abbr)} ${g.hs??""} · ${esc(g.status||"Live")}</span>`:tET(g.start,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+    const line=o.sp!=null?`${esc(g.home.abbr||g.home.short)} ${o.sp>0?"+":""}${o.sp}${o.tot?` · O/U ${o.tot}`:""}`:"no line yet";
+    const verdict=pk&&e.verdict!=="PASS"?`<b style="color:var(--play)">${esc(e.tier||"PLAY")}</b><br>${esc(pk.label)}`:`<span style="color:var(--mut)">Pass</span>`;
+    return row(`${ICON[g.lg]||""} ${esc(g.away.name)} @ ${esc(g.home.name)}`,`${when} · ${line}`,verdict,`data-sgo="${g.id}"`);}).join("");
+  // 2) my bets
+  const bs=store.get().filter(b=>hit(b.game,b.label)).sort((a,b)=>b.at-a.at).slice(0,25);
+  const bH=bs.map(b=>{ const r=b.res, col=r==="W"?"var(--play)":r==="L"?"var(--nobet)":"var(--mut)";
+    const pl=r==="W"?"+$"+Math.round(profit(b)):r==="L"?"-$"+b.stake:r==="P"?"push":"open";
+    return row(esc(b.label),`${esc(b.game)} · $${b.stake} · ${betDay(b)}`,`<b style="color:${col}">${r||""} ${pl}</b>`,`data-sbet="1"`);}).join("");
+  // 3) recent finals
+  const fins=[]; const seen=new Set();
+  for(const id in CLOSES){ const c=CLOSES[id]; if(!c||!c.final||c.hs==null) continue; if(hit(c.home,c.away)){fins.push(Object.assign({id},c));seen.add(id);} }
+  for(const g of allGames()) if(g.state==="post"&&!seen.has(g.id)&&g.hs!=null&&hit(g.home.name,g.away.name,g.home.short,g.away.short)) fins.push({id:g.id,lg:g.lg,start:g.start,home:g.home.short||g.home.name,away:g.away.short||g.away.name,hs:g.hs,as_:g.as_});
+  fins.sort((a,b)=>String(b.start).localeCompare(String(a.start)));
+  const fH=fins.slice(0,15).map(c=>{ const m=c.hs-c.as_; const sp=c.psp??c.bsp, tot=c.ptot??c.btot;
+    const ats=sp!=null?(m+sp>0?`${esc(c.home)} covered ${sp>0?"+":""}${sp}`:m+sp<0?`${esc(c.away)} covered`:"spread push"):"";
+    const ou=tot!=null?((c.hs+c.as_)>tot?`Over ${tot}`:(c.hs+c.as_)<tot?`Under ${tot}`:`Push ${tot}`):"";
+    return row(`${ICON[c.lg]||""} ${esc(c.away)} ${c.as_} – ${esc(c.home)} ${c.hs}`,`Final · ${c.start?tET(c.start,{month:"short",day:"numeric"}):""}`,`${ats}${ats&&ou?"<br>":""}${ou}`,"");}).join("");
+  out.innerHTML=sec("Upcoming &amp; live",upH,up.length)+sec("My bets",bH,bs.length)+sec("Recent results",fH,Math.min(15,fins.length));
+}
 function closeSheet(){document.getElementById("sheet").classList.remove("on")}
 
 function viewHow(){
@@ -1304,6 +1346,9 @@ document.addEventListener("click",e=>{
   const mo=e.target.closest("[data-more]"); if(mo){const id=mo.dataset.more;moreId=moreId===id?null:id;if(!redrawGame(id))render();return}
   const bd=e.target.closest("[data-bday]"); if(bd){boardDay=bd.dataset.bday;render();return}
   if(e.target.closest("#help")){openHelp();return}
+  if(e.target.closest("#srchBtn")){ openSearch(); return; }
+  const sg=e.target.closest("[data-sgo]"); if(sg){ closeSheet(); tab="board"; day="all"; lg="all"; q=""; playsOnly=false; openId=sg.dataset.sgo; render(); setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),60); return; }
+  const sb=e.target.closest("[data-sbet]"); if(sb){ closeSheet(); tab="bets"; render(); return; }
   if(e.target.closest("#rfBtn")){ if(REFRESHING) return; if(!ghToken()) openTokenSheet(); else triggerRefresh("lines",false); return; }
   if(e.target.closest("#recTog")){showRec=!showRec;render();return}
   if(e.target.closest("#cardTog")){showCard=!showCard;render();return}

@@ -14,6 +14,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 - Dec 8: Any bet listed at -110 is ALWAYS treated as even money (+100). Parlays also get a boost at his book: his call (Dec 8): boost = +$0.20 added to the profit per $1 wagered (20 cents per dollar), still unconfirmed; price parlays with that and say it is an estimate.
 
+- 🔍 button in header opens team search: upcoming/live games (tap to jump to it on Board), my bets on that team, recent finals with cover/total result (from closes.json).
 - Totals (Up/Down, day net) shown rounded to the nearest $5.
 - Dec 8 (latest): NO bankroll and NO daily budget. Running total starts at $0 on Dec 7 (START_DAY in index.html); My Bets shows Today + Since Dec 7. Flat stakes: $10 a play, $15 STRONG. He started on credit and is fine with that.
 
