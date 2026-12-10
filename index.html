@@ -752,7 +752,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v45";
+const VERSION="v46";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -832,7 +832,7 @@ function ttStrip(g){
 }
 function ttPlays(gs){
   const out=[]; for(const g of gs){ if(g.state!=="pre"||(g.edge&&g.edge.flag)) continue; for(const t of (g.edge&&g.edge.tt)||[]) if(t.pick) out.push({g,t,pk:t.pick}); }
-  return out.sort((a,b)=>a.g.start.localeCompare(b.g.start)||b.pk.ev-a.pk.ev);
+  return out.sort((a,b)=>b.pk.ev-a.pk.ev); /* best to weakest */
 }
 function ttRow(x){
   const {g,pk}=x, st=pk.tier==="STRONG";
@@ -929,6 +929,9 @@ function viewPlays_(){
   }
   const sk=skips(), byDay={};
   for(const g of all){ const d=ETday(g.start); (byDay[d]=byDay[d]||[]).push(g); }
+  /* best to weakest within each day: STRONG first, then PLAY, then LEAN, each by edge */
+  const TR={STRONG:0,PLAY:1,LEAN:2}, trk=g=>TR[g.edge.pick.tier]??(g.edge.verdict==="LEAN"?2:1);
+  for(const d in byDay) byDay[d].sort((a,b)=>trk(a)-trk(b)||(b.edge.pick.ev||0)-(a.edge.pick.ev||0));
   const today=ETday(new Date().toISOString()), bk=bankroll();
   h+=`<div class="meta" style="margin:0 2px 10px">Tap ＋ to keep a play — $10 a play, $15 for ★ STRONG. ✕ skips one.</div>`;
   for(const d of Object.keys(byDay).sort()){

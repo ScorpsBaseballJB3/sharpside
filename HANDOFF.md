@@ -86,3 +86,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - FOUND (Dec 10): RI Sportsbook (IGT app) gets its prices from Caesars. His 1:46 PM RI screenshots matched the feed's Caesars lines almost exactly (Bulls/Magic, Pelicans/Nets, Raptors/Bucks, Blazers/Mavs, Jazz/Lakers identical; others a few cents off). So Caesars in the feed = his RI book; screenshots / 'Paste RI lines' build likely unnecessary (pending his call).
 - v44: page relabels Caesars as 'Caesars / RI' (display only, at load). No paste-RI box (his call).
 - v45: page self-updates. Each load() fetches index.html (no-store), compares VERSION, and reloads into ?v=NN when newer (waits if finger down/typing/sheet open; max 2 tries per version per session).
+- v46: Plays sorted best to weakest within each day (STRONG > PLAY > LEAN, then EV); team totals by EV.
