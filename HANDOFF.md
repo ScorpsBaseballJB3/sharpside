@@ -31,6 +31,8 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Dec 10 (TNF Vikings @ Patriots) props: Aaron Jones Sr. O8.5 rec yds -112 $20, Hunter Henry U25.5 rec yds -115 $15, Aaron Jones Sr. U9.5 rush att -108 $15. Auto-graded from ESPN box score.
 - v31: player props can be logged from the prop sheet (tap a prop on a game card -> ＋ Log this bet); yards/receptions/attempts/points etc. auto-grade, others need a W/L tap. Name match allows "Aaron Jones" vs "Aaron Jones Sr.".
 
+- Dec 10: GitHub was skipping most 15-min cron runs. Now .github/workflows/refresh-loop.yml starts at 6 AM, 11 AM, 4 PM, 9 PM ET and loops fetch.py auto every 15 min for ~5h (stops 2-6 AM ET). refresh.yml is now manual-only (workflow_dispatch).
+
 ## Open items
 - DK/FanDuel prop lines next to Pinnacle + blended prop % (he wants them even as a rough guide). Need a no-key source tested from GitHub Actions (Action Network props endpoint is the likely one).
 - Confirm the parlay boost size (compare slip "to win" vs ticket after placing, or a past parlay ticket); his current assumption is +$0.20 per $1.

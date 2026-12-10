@@ -1,0 +1,42 @@
+name: Refresh loop
+# GitHub often skips 15-minute cron runs. This starts a few times a day and then
+# refreshes every 15 minutes on its own for ~5 hours, so lines stay fresh 6 AM - 2 AM ET.
+on:
+  schedule:
+    - cron: "3 11 * * *"   # 6 AM ET
+    - cron: "3 16 * * *"   # 11 AM ET
+    - cron: "3 21 * * *"   # 4 PM ET
+    - cron: "3 2 * * *"    # 9 PM ET
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: refresh-loop
+  cancel-in-progress: true
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refresh every 15 minutes
+        run: |
+          git config user.name "sharpside-bot"
+          git config user.email "actions@users.noreply.github.com"
+          end=$(( $(date +%s) + 315*60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            h=$(TZ=America/New_York date +%H)
+            if [ "$h" -ge 2 ] && [ "$h" -lt 6 ]; then echo "overnight, stopping"; break; fi
+            git pull -q --rebase -X theirs origin main || git reset -q --hard origin/main
+            python scripts/fetch.py auto || echo "fetch failed, will retry next round"
+            git add data
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Refresh lines $(date -u +%Y-%m-%dT%H:%MZ)"
+              git pull -q --rebase -X ours origin main || true
+              git push -q || echo "push failed, next round"
+            fi
+            sleep 900
+          done

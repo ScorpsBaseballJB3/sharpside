@@ -1,9 +1,5 @@
 name: Refresh lines
 on:
-  schedule:
-    # every 15 min, 6 AM - 2 AM Eastern (off-peak minutes so GitHub actually runs them). 7 AM ET = full refresh; others = pre-game check + live scores
-    - cron: "7,22,37,52 11-23 * * *"
-    - cron: "7,22,37,52 0-6 * * *"
   workflow_dispatch:
     inputs:
       mode:
