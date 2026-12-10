@@ -6,7 +6,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Simple layout: one-line plays, tabs Plays / Board / My Bets, extra stats under "More details", Board = today only.
 - Refresh 7 AM + ~90 min before each game. Pinnacle lines first, ESPN fallback, no API keys.
 - Edge = sharp fair line + Claude's ratings as second opinion. $10 plays, $15 STRONG, no daily cap, no bankroll.
-- "My Book": -110 counts as +100 (exact -110 only). Other books at real prices.
+- "My Book": -110 or better (-110..-101) counts as +100 (Dec 10 rule). Other books at real prices.
 - Bets auto-graded from finals (no W/L buttons once final) + running balance.
 - Flag Memphis football / Clemson. After-loss cooldown lock removed (Dec 7).
 - Skip a play: ✕ under ＋ on Plays tab → "Skipped (n)" per day, ↩︎ to restore (saved per device).
@@ -67,3 +67,6 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 ## v40 (Dec 10) — sticky Today buttons fix
 - Background refreshes (10-min load, 90-sec live scores/props, reopen-app reload) no longer redraw the page while a finger is down, within 2 s of a tap/scroll, or while typing in any box; they wait and redraw after.
+
+## v41 (Dec 10) — even-money rule widened
+- NEWEST RULE (replaces 'exact -110 only'): his book pays even money (+100) on any price -110 or better (-110 through -101). -111 and worse pay as listed. Helper emv() in index.html; fetch.py uses -110 <= price <= -101.

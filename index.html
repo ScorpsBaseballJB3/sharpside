@@ -254,6 +254,8 @@ const _fmt={};
 const tET = (iso,opt) => { const k=JSON.stringify(opt||{}); const f=_fmt[k]||(_fmt[k]=new Intl.DateTimeFormat("en-US",Object.assign({timeZone:"America/New_York"},opt))); return f.format(new Date(iso)); };
 const dayKey = iso => tET(iso,{year:"numeric",month:"2-digit",day:"2-digit"});
 const nowMs = () => Date.now();
+/* his book: any price from -110 to -101 pays even money (+100) */
+const emv = p => (p!=null&&Math.round(p)>=-110&&Math.round(p)<=-101)?100:p;
 
 async function load(){
   try{
@@ -731,7 +733,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v40";
+const VERSION="v41";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -842,7 +844,7 @@ function bookCheck(g){
 }
 function bcEval(g,mk,line,price){
   const e=g.edge||{}, [sg,ts]=SIG[g.lg]||[12,15];
-  const pr=price===-110?100:price, d=dec_(pr);
+  const pr=emv(price), d=dec_(pr);
   let f=null,m=null,fairTxt="",label="",side="",team=null,mkt="";
   const H=g.home.short||g.home.name, A=g.away.short||g.away.name;
   const fmtL=v=>(v>0?"+":"")+v;
@@ -932,7 +934,7 @@ function refreshPending(){
     const g=G.find(x=>x.id===b.gid); if(!g||g.state!=="pre") continue;
     const bl=bestLine(g,b.mk,b.side,b.team), bt=bl&&bestTxt(g,{mk:b.mk,side:b.side,team:b.team,label:b.label});
     if(!bl||!bt) continue;
-    const eff=Math.round(bl.price)===-110?100:bl.price;
+    const eff=emv(bl.price);
     if(b.line!==bl.line||b.listed!==bl.price||b.book!==bl.book){ Object.assign(b,{label:bt.txt,line:bl.line,listed:bl.price,price:eff,book:bl.book}); ch=true; }
   }
   if(ch) store.set(bs);
@@ -945,7 +947,7 @@ let QUICK=null;
 function quickPick(g){
   const pk=g.edge.pick, bl=bestLine(g,pk.mk,pk.side,pk.team), bt=bestTxt(g,pk);
   if(!bl||!bt) return {label:pk.label,line:pk.line,listed:pk.listed!=null?pk.listed:pk.price,price:pk.price,book:pk.book||"My Book"};
-  const eff=Math.round(bl.price)===-110?100:bl.price;
+  const eff=emv(bl.price);
   return {label:bt.txt,line:bl.line,listed:bl.price,price:eff,book:bl.book};
 }
 function quickBox(g){
@@ -975,7 +977,7 @@ document.addEventListener("keydown",ev=>{ const i=ev.target; if(ev.key==="Enter"
 function bestLine(g,mk,side,team){
   // returns {line, price, book} — best number for this side across every book we track (incl. Pinnacle).
   const bs=[...(g.books||[]).filter(b=>!/open|consensus/i.test(b.book||"")), ...(g.pin?[Object.assign({book:"Pinnacle"},g.pin)]:[])];
-  const eff=p=>p==null?null:(Math.round(p)===-110?100:p); // his book pays even money on exact -110
+  const eff=p=>p==null?null:emv(p); // his book pays even money on -110 or better
   const dv=p=>dec_(eff(p));
   let c=[]; const o=g.odds||{};
   const sane=(v,ref,tol)=>ref==null||Math.abs(v-ref)<=tol;   // skip other markets (halves/quarters) mixed into a feed
@@ -1020,13 +1022,13 @@ function openTicket(){
   const sh=document.getElementById("tkShare"); if(sh) sh.onclick=shareTicket;
 }
 let TICKET=[];
-function tkTotals(){ const pay=r=>{const p=Math.round(r.price)===-110?100:r.price; return r.stake*(p>0?p/100:100/Math.abs(p));};
+function tkTotals(){ const pay=r=>{const p=emv(r.price); return r.stake*(p>0?p/100:100/Math.abs(p));};
   return `Total wager: $${TICKET.reduce((s,r)=>s+r.stake,0).toFixed(2)}<br>Total potential winnings: $${TICKET.reduce((s,r)=>s+pay(r),0).toFixed(2)}`; }
 function ticketCanvas(){
   const rows=TICKET, W=1080, top=190, boxH=300, gap=24, foot=230, H=top+rows.length*(boxH+gap)+foot;
   const c=document.createElement("canvas"); c.width=W; c.height=H; const x=c.getContext("2d");
   const F=(w,s)=>`${w} ${s}px -apple-system,Segoe UI,Roboto,Helvetica,sans-serif`;
-  const pay=r=>{const p=Math.round(r.price)===-110?100:r.price; return r.stake*(p>0?p/100:100/Math.abs(p));};
+  const pay=r=>{const p=emv(r.price); return r.stake*(p>0?p/100:100/Math.abs(p));};
   const rr=(X,Y,w,h,rad,fill,stroke,lw)=>{x.beginPath();x.moveTo(X+rad,Y);x.arcTo(X+w,Y,X+w,Y+h,rad);x.arcTo(X+w,Y+h,X,Y+h,rad);x.arcTo(X,Y+h,X,Y,rad);x.arcTo(X,Y,X+w,Y,rad);x.closePath(); if(fill){x.fillStyle=fill;x.fill();} if(stroke){x.strokeStyle=stroke;x.lineWidth=lw||2;x.stroke();}};
   const fit=(t,max,w,s0)=>{let s=s0; x.font=F(w,s); while(x.measureText(t).width>max&&s>24){s-=2;x.font=F(w,s);} return s;};
   x.fillStyle="#fff"; x.fillRect(0,0,W,H); x.textBaseline="top";
@@ -1041,7 +1043,7 @@ function ticketCanvas(){
     fit(pick,w-80-ow-30,800,50); x.fillStyle="#111"; x.fillText(pick,X+30,y+26);
     x.font=F(800,46); x.fillText(odds,X+w-30-ow,y+28);
     x.font=F(500,30); x.fillStyle="#444"; const sub=`${r.game}${r.when?" · "+r.when:""}`; fit(sub,w-60,500,30); x.fillText(sub,X+30,y+92);
-    x.font=F(600,28); x.fillStyle="#444"; x.fillText(`Line from ${r.book==="My Book"?"your book":r.book}${Math.round(r.price)===-110?"  ·  -110 pays even money":""}`,X+30,y+132);
+    x.font=F(600,28); x.fillStyle="#444"; x.fillText(`Line from ${r.book==="My Book"?"your book":r.book}${emv(r.price)!==r.price?"  ·  pays even money":""}`,X+30,y+132);
     const bw=(w-60-20)/2, by=y+182;
     [["WAGER","$"+r.stake.toFixed(2)],["TO WIN","$"+pay(r).toFixed(2)]].forEach(([lab,val],k)=>{ const bx=X+30+k*(bw+20);
       rr(bx,by,bw,96,14,"#fff","#111",2); x.fillStyle="#555"; x.font=F(700,24); x.fillText(lab,bx+18,by+12); x.fillStyle="#111"; x.font=F(800,40); x.fillText(val,bx+18,by+44); });
@@ -1296,7 +1298,7 @@ function importBets(data){
   if(n){ store.set(bs); try{localStorage.setItem("ss_imported",JSON.stringify(done))}catch(e){} }
 }
 function autoGrade(){ const bs=store.get(); bs.forEach(gradeBet); store.set(bs); }
-function profit(b){ if(b.res==="W") return b.stake*(b.price>0?b.price/100:100/Math.abs(b.price)); if(b.res==="L") return -b.stake; return 0; }
+function profit(b){ const bp=emv(b.price); if(b.res==="W") return b.stake*(bp>0?bp/100:100/Math.abs(bp)); if(b.res==="L") return -b.stake; return 0; }
 function recSummary(){
   const all=Object.values(PLAYS).filter(p=>p.status==="open"), done=all.filter(p=>p.res);
   const w=done.filter(p=>p.res==="W").length, l=done.filter(p=>p.res==="L").length, net=done.reduce((s,p)=>s+(p.profit||0),0);
@@ -1546,7 +1548,7 @@ function openProp(id,i){
   document.getElementById("plog").onclick=()=>{ const L=+document.getElementById("pl").value, side=document.getElementById("ps").value, pr=+document.getElementById("pp").value||-110;
     const stat=PSTAT[p.s]; const bs=store.get();
     bs.push({at:Date.now(),gid:g.id,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:`${p.p} ${side==="over"?"Over":"Under"} ${L} ${p.s}`,mk:"prop",side,line:L,
-      player:stat?p.p:undefined,stat,statLabel:p.s,listed:pr,price:pr===-110?100:pr,stake:+document.getElementById("pst").value||10,res:null,book:"My Book"});
+      player:stat?p.p:undefined,stat,statLabel:p.s,listed:pr,price:emv(pr),stake:+document.getElementById("pst").value||10,res:null,book:"My Book"});
     store.set(bs); document.getElementById("plog").textContent="✓ Logged"; setTimeout(()=>{closeSheet();render()},600); };
 }
 // Pinnacle prop name -> ESPN box-score key (for auto-grading); others need a W/L tap

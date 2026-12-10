@@ -35,7 +35,7 @@ LEAGUES = {
 ESPN = "https://site.api.espn.com/apis/site/v2/sports"
 PIN = "https://guest.api.arcadia.pinnacle.com/0.1"
 PIN_KEY = "CmX2KcMrXuFmNg6YFbmTxE0y9CIrOi0R"  # the key Pinnacle's own public website sends
-EVEN_MONEY = True  # Coach confirmed (Dec 7) he gets +100 on every exact -110 bet
+EVEN_MONEY = True  # Coach (Dec 10): any price -110 or better (-110..-101) pays him +100
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36"
 
 LOG = []
@@ -1143,7 +1143,7 @@ def fmt_am(v):
 def reprice(p):
     if p is None:
         return None
-    if EVEN_MONEY and round(p) == -110:
+    if EVEN_MONEY and -110 <= round(p) <= -101:
         return 100.0
     return p
 
@@ -1437,7 +1437,7 @@ def evaluate(key, L, g, rt, inj):
         if price is None:
             return
         price = float(price)
-        rp = reprice(price) if (EVEN_MONEY and round(price) == -110) else price
+        rp = reprice(price) if (EVEN_MONEY and -110 <= round(price) <= -101) else price
         c = dict(mk=mk, side=side, label=label, line=line, price=rp, listed=price, book=book,
                  p_fair=None if pw_f is None else pw_f / max(1e-9, 1 - pp_f),
                  ev_fair=None if pw_f is None else ev_of(pw_f, pp_f, rp),
@@ -1624,7 +1624,7 @@ def evaluate(key, L, g, rt, inj):
                 po_f = 1 - ncdf((bl - fair) / tts_sig)
                 pf = po_f if side == "over" else 1 - po_f
                 price_l = tt["o"] if side == "over" else tt["u"]
-                price = reprice(price_l) if (EVEN_MONEY and round(price_l) == -110) else price_l
+                price = reprice(price_l) if (EVEN_MONEY and -110 <= round(price_l) <= -101) else price_l
                 ev = ev_of(pf, 0.0, price)
                 pm = None
                 if mod is not None:
