@@ -725,7 +725,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v35";
+const VERSION="v36";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -746,7 +746,7 @@ function tapOpen(ev,id){
   ev.stopPropagation(); toggleGame(id);
 }
 function tapRow(ev,id){
-  if(ev.target.closest("[data-log],[data-skip],[data-unskip],[data-goslip]")) return;
+  if(ev.target.closest("[data-log],[data-skip],[data-unskip],[data-goslip],[data-quick],[data-qbox]")) return;
   ev.stopPropagation(); toggleGame(id);
 }
 /* ---------- daily budget: 25% of bankroll, split by edge across the plays you keep ---------- */
@@ -792,7 +792,8 @@ function playRow(g){
     <div class="pst">${kb?`<span style="color:var(--play)">$${kb.stake}</span>`:""}</div>
     ${sk?`<button class="addb" style="font-size:16px" data-unskip="${g.id}" aria-label="Bring back">↩︎</button>`:
       kb?`<button class="addb" style="background:#34e89e;color:#04231a" data-goslip="1" aria-label="On slip">✓</button>`:
-      `<div style="grid-column:3;grid-row:1/3;display:flex;flex-direction:column;gap:6px;align-self:center"><button class="addb" style="grid:none" data-log="${g.id}" aria-label="Keep">＋</button><button class="skipb" data-skip="${g.id}" aria-label="Skip">✕</button></div>`}</div>`;
+      `<div style="grid-column:3;grid-row:1/3;display:flex;flex-direction:column;gap:6px;align-self:center"><button class="addb" style="grid:none" data-quick="${g.id}" aria-label="Keep">＋</button><button class="skipb" data-skip="${g.id}" aria-label="Skip">✕</button></div>`}
+    ${QUICK===g.id&&!kb?quickBox(g):""}</div>`;
 }
 let playDays=new Set(), showSkipped=new Set();
 function ttStrip(g){
@@ -911,6 +912,37 @@ function viewPlays_(){
   const tp=ttPlays(gs); if(tp.length) h+=`<h2 class="sec"><span>Team totals</span><span>${tp.length} plays</span></h2><div class="meta" style="margin:0 2px 8px">Assumes your book hangs the fair number at -110. If your book's line is better than "fair", it's even stronger; worse, skip it.</div>`+tp.map(ttRow).join("");
   return h;
 }
+/* ---------- one-tap betslip on play rows ---------- */
+let QUICK=null;
+function quickPick(g){
+  const pk=g.edge.pick, bl=bestLine(g,pk.mk,pk.side,pk.team), bt=bestTxt(g,pk);
+  if(!bl||!bt) return {label:pk.label,line:pk.line,listed:pk.listed!=null?pk.listed:pk.price,price:pk.price,book:pk.book||"My Book"};
+  const eff=Math.round(bl.price)===-110?100:bl.price;
+  return {label:bt.txt,line:bl.line,listed:bl.price,price:eff,book:bl.book};
+}
+function quickBox(g){
+  const q=quickPick(g), st=g.edge.tier==="STRONG"?15:10, win=x=>(x*(dec_(q.price)-1)).toFixed(2);
+  return `<div data-qbox="${g.id}" style="grid-column:1/-1;margin-top:8px;padding:10px;border:1.5px solid var(--play);border-radius:12px">
+    <div style="font-size:13px"><b>${esc(q.label)}</b> <span class="mono">${am(q.listed)}</span>${q.listed!==q.price?` <span class="meta">(+100 for you)</span>`:""} · <span class="meta">${esc(q.book)}</span></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px">
+      <span style="font-weight:800">$</span><input id="qs-${g.id}" type="number" inputmode="decimal" enterkeyhint="done" value="${st}" style="width:90px;margin:0;text-align:right">
+      <span class="meta" id="qw-${g.id}" style="flex:1">to win $${win(st)}</span>
+      <button class="btn ghost" data-qx="${g.id}" style="padding:6px 10px">✕</button>
+      <button class="btn go" data-qadd="${g.id}" style="padding:6px 14px;width:auto;margin:0">Add</button>
+    </div></div>`;
+}
+function quickAdd(gid){
+  const g=allGames().find(x=>x.id===gid); if(!g||!g.edge||!g.edge.pick) return;
+  const inp=document.getElementById("qs-"+gid), stake=Math.max(0,parseFloat(inp&&inp.value)||0); if(!stake) return;
+  const q=quickPick(g), pk=g.edge.pick, bs=store.get();
+  bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:q.label,mk:pk.mk,side:pk.side,team:pk.team,line:q.line,
+    listed:q.listed,price:q.price,stake,res:null,book:q.book,fromPick:true,tier:g.edge.tier});
+  store.set(bs); QUICK=null; render();
+  const t=document.createElement("div"); t.textContent=`✓ Added ${q.label} · $${stake}`; t.style.cssText="position:fixed;left:50%;top:80px;transform:translateX(-50%);background:#34e89e;color:#04231a;font-weight:800;padding:10px 16px;border-radius:999px;z-index:99;font-size:14px";
+  document.body.appendChild(t); setTimeout(()=>t.remove(),1400);
+}
+document.addEventListener("input",ev=>{ const i=ev.target; if(i.id&&i.id.startsWith("qs-")){ const gid=i.id.slice(3), g=allGames().find(x=>x.id===gid); if(!g) return; const q=quickPick(g); const w=document.getElementById("qw-"+gid); if(w) w.textContent=`to win $${((parseFloat(i.value)||0)*(dec_(q.price)-1)).toFixed(2)}`; } });
+document.addEventListener("keydown",ev=>{ const i=ev.target; if(ev.key==="Enter"&&i.id&&i.id.startsWith("qs-")){ ev.preventDefault(); quickAdd(i.id.slice(3)); } });
 /* ---------- best available line (any book) + day ticket ---------- */
 function bestLine(g,mk,side,team){
   // returns {line, price, book} — best number for this side across every book we track (incl. Pinnacle).
@@ -1697,6 +1729,9 @@ document.addEventListener("click",e=>{
     bw.textContent="★ Watching — shows on Plays tab"; return; }
   const ua=e.target.closest("[data-unskipall]"); if(ua){ const d=ua.dataset.unskipall; setSkips(skips().filter(id=>{const g=allGames().find(x=>x.id===id); return !(g&&ETday(g.start)===d)})); render(); return; }
   const ttb=e.target.closest("[data-ttlog]"); if(ttb){ const [gid,lbl]=ttb.dataset.ttlog.split("|"); openSheet(allGames().find(g=>g.id===gid),lbl); return; }
+  const qk=e.target.closest("[data-quick]"); if(qk){ QUICK=qk.dataset.quick; render(); setTimeout(()=>{const i=document.getElementById("qs-"+QUICK); if(i){i.focus(); i.select();}},30); return; }
+  const qa=e.target.closest("[data-qadd]"); if(qa){ quickAdd(qa.dataset.qadd); return; }
+  const qx=e.target.closest("[data-qx]"); if(qx){ QUICK=null; render(); return; }
   const lgb=e.target.closest("[data-log]"); if(lgb){openSheet(allGames().find(g=>g.id===lgb.dataset.log));return}
   const nr=e.target.closest("[data-open-near]"); if(nr){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
   const mo=e.target.closest("[data-more]"); if(mo){const id=mo.dataset.more;moreId=moreId===id?null:id;if(!redrawGame(id))render();return}
