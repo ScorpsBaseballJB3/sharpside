@@ -451,6 +451,93 @@ def fanduel_lines(key, now):
     log(f"  fanduel lines: {len(out)} games")
     return out
 
+DK_LEAGUE = {"nfl": 88808, "nba": 42648, "cbb": 92483, "cfb": 87637}
+
+def draftkings_lines(key, now):
+    """DraftKings' own main lines (may be blocked from GitHub; fails quietly)."""
+    if key not in DK_LEAGUE:
+        return []
+    hdr = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)", "Accept": "application/json",
+           "Origin": "https://sportsbook.draftkings.com", "Referer": "https://sportsbook.draftkings.com/"}
+    js = get_json(f"https://sportsbook-nash.draftkings.com/api/sportscontent/dkusnj/v1/leagues/{DK_LEAGUE[key]}", hdr, tries=1)
+    evs = {str(e.get("id")): e for e in js.get("events", [])}
+    mkts = {}
+    for m in js.get("markets", []):
+        nm = ((m.get("marketType") or {}).get("name") or m.get("name") or "").lower()
+        if any(w in nm for w in ("half", "quarter", "1st", "alt", "team total", "period")):
+            continue
+        kind = "sp" if nm in ("spread", "point spread", "run line", "puck line") else "tot" if nm in ("total", "total points") else "ml" if nm in ("moneyline", "money line") else None
+        if kind:
+            mkts[str(m.get("id"))] = (str(m.get("eventId")), kind)
+    def am_(x):
+        try:
+            return float(str(x).replace("\u2212", "-").replace("−", "-").replace("+", ""))
+        except Exception:
+            return None
+    lines = {}
+    for sel in js.get("selections", []):
+        mk = mkts.get(str(sel.get("marketId")))
+        if not mk:
+            continue
+        eid, kind = mk
+        ot = (sel.get("outcomeType") or sel.get("label") or "").lower()
+        price = am_(((sel.get("displayOdds") or {}).get("american")))
+        pts = sel.get("points")
+        d = lines.setdefault(eid, {})
+        if kind == "sp" and ot in ("home", "away"):
+            d["sp_" + ot[0]] = price
+            if ot == "home" and pts is not None:
+                d["sp"] = float(pts)
+        elif kind == "tot" and ot in ("over", "under"):
+            d["o" if ot == "over" else "u"] = price
+            if pts is not None:
+                d["tot"] = float(pts)
+        elif kind == "ml" and ot in ("home", "away"):
+            d["ml_" + ot[0]] = price
+    out = []
+    for eid, d in lines.items():
+        e = evs.get(eid) or {}
+        st = e.get("startEventDate")
+        parts = e.get("participants") or []
+        home = next((x.get("name") for x in parts if (x.get("venueRole") or "").lower() == "home"), None)
+        away = next((x.get("name") for x in parts if (x.get("venueRole") or "").lower() == "away"), None)
+        if (not home or not away) and " @ " in (e.get("name") or ""):
+            away, home = [x.strip() for x in e["name"].split(" @ ", 1)]
+        if not home or not away or not st or "(" in home + away:
+            continue
+        try:
+            hrs = (dt.datetime.fromisoformat(st.replace("Z", "+00:00")[:25]) - now).total_seconds() / 3600
+        except Exception:
+            hrs = 0
+        if hrs < -0.1 or hrs > 48:
+            continue
+        b = dict(book="DraftKings", direct=True)
+        if d.get("sp") is not None and d.get("sp_h") and d.get("sp_a"):
+            b.update(sp=d["sp"], sp_h=d["sp_h"], sp_a=d["sp_a"])
+        if d.get("tot") is not None and d.get("o") and d.get("u"):
+            b.update(tot=d["tot"], o=d["o"], u=d["u"])
+        if d.get("ml_h") and d.get("ml_a"):
+            b.update(ml_h=d["ml_h"], ml_a=d["ml_a"])
+        if len(b) > 2:
+            out.append(dict(home=home, away=away, start=st, books=[b]))
+    log(f"  draftkings lines: {len(out)} games")
+    return out
+
+def stamp_line_age(leagues, prev, now_s):
+    """each book line gets 'chg' = when its numbers last changed (kept across refreshes)."""
+    pb = {}
+    for L in (prev or {}).get("leagues", []):
+        for g in L.get("games", []):
+            pb[g["id"]] = {b.get("book"): b for b in g.get("books", [])}
+    keys = ("sp", "sp_h", "sp_a", "tot", "o", "u", "ml_h", "ml_a")
+    for L in leagues:
+        for g in L.get("games", []):
+            old_ = pb.get(g["id"], {})
+            for b in g.get("books", []):
+                o = old_.get(b.get("book"))
+                same = o and all(o.get(k) == b.get(k) for k in keys)
+                b["chg"] = (o.get("chg") or now_s) if same else now_s
+
 def merge_fd_props(g, fd):
     cur = g.get("props") or []
     idx = {(pnorm(p["p"]), p["s"]): p for p in cur}
@@ -507,7 +594,8 @@ def match_games(games, ext, label):
 def flip_line(b):
     """book line dict from the other team's view -> swap home/away."""
     return dict(book=b.get("book"), sp=-b["sp"] if b.get("sp") is not None else None, sp_h=b.get("sp_a"), sp_a=b.get("sp_h"),
-                tot=b.get("tot"), o=b.get("o"), u=b.get("u"), ml_h=b.get("ml_a"), ml_a=b.get("ml_h"))
+                tot=b.get("tot"), o=b.get("o"), u=b.get("u"), ml_h=b.get("ml_a"), ml_a=b.get("ml_h"),
+                **({"direct": True} if b.get("direct") else {}))
 
 # ---------------------------------------------------------------- player values for injuries
 def _byathlete(sport, sort, limit):
@@ -1912,13 +2000,14 @@ def gather_books(key, L, games, days):
                 if flipped:
                     pb = {k: ({"home": v.get("away"), "away": v.get("home")} if k != "total" else v) for k, v in pb.items()}
                 g["pub"] = pb
-            have = {norm(b["book"]) for b in g["books"]}
+            nb = lambda x: norm(x).replace(" ", "")   # "Draft Kings" (ESPN) == "DraftKings"
+            have = {nb(b["book"]) for b in g["books"]}
             for b in x["books"]:
                 b2 = flip_line(b) if flipped else b
-                if norm(b2["book"]) in have:
-                    # replace ESPN's copy with the fuller one
-                    g["books"] = [bb for bb in g["books"] if norm(bb["book"]) != norm(b2["book"])]
-                g["books"].append(b2); have.add(norm(b2["book"]))
+                if nb(b2["book"]) in have:
+                    # replace the older copy with the fuller / direct one
+                    g["books"] = [bb for bb in g["books"] if nb(bb["book"]) != nb(b2["book"])]
+                g["books"].append(b2); have.add(nb(b2["book"]))
             n += 1
         return n
     try:
@@ -1953,6 +2042,13 @@ def gather_books(key, L, games, days):
     except Exception as ex:
         status["Action Network"] = None
         log(f"  action network failed ({str(ex)[:100]})")
+    try:   # DraftKings direct replaces Action Network's DraftKings copy (if GitHub isn't blocked)
+        dkl = draftkings_lines(key, dt.datetime.now(UTC))
+        status["DraftKings lines"] = add(dkl, "draftkings lines")
+        log(f"  draftkings direct: matched {status['DraftKings lines']}")
+    except Exception as ex:
+        status["DraftKings lines"] = None
+        log(f"  draftkings lines failed ({str(ex)[-120:]})")
     try:   # FanDuel direct replaces Action Network's (sometimes stale) FanDuel copy
         fdl = fanduel_lines(key, dt.datetime.now(UTC))
         status["FanDuel lines"] = add(fdl, "fanduel lines")
@@ -2287,6 +2383,10 @@ def main():
     closes = {k: v for k, v in closes.items() if (v.get("start") or "") >= cutoff}
     plays = {k: v for k, v in plays.items() if (v.get("start") or "") >= cutoff}
     order = [k for k in LEAGUES if k in old]
+    try:
+        stamp_line_age([old[k] for k in order], board, now.strftime("%Y-%m-%dT%H:%M:%SZ"))
+    except Exception as e:
+        log(f"line age failed {e}")
     board = dict(even=EVEN_MONEY, day=et.date().isoformat(), updated=now.strftime("%Y-%m-%dT%H:%M:%SZ"), mode=mode,
                  leagues=[old[k] for k in order], log=LOG[-80:])
     save("games.json", board)

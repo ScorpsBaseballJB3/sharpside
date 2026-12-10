@@ -98,3 +98,9 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - [ ] 4. Line age on each best line ("FanDuel updated 3 min ago")
 - [ ] 5. Model: no changes, keeps re-earning trust in the daily backtest (nothing to build)
 - Skipped: 3 (where-I-can-bet setting)
+
+## v48 (Dec 10) — built 1,2,4
+- 1: fetch.py draftkings_lines() (sportsbook-nash v1 leagues: nfl 88808, nba 42648, cbb 92483, cfb 87637) replaces Action Network's DraftKings copy; fails quietly if GitHub is blocked (see log "draftkings lines"). Book merge now ignores spaces ("Draft Kings" == "DraftKings").
+- 2: Report has "Your bets by book" (My Book / Caesars / Caesars / RI / Sportsbook RI all count as "RI Sportsbook").
+- 4: each book line gets 'chg' (when its numbers last changed, kept across refreshes; stamp_line_age). Best line shows "· direct|via feed · set Xm ago".
+- 5: model unchanged (keeps re-earning trust daily).
