@@ -111,3 +111,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - refresh-loop now runs fetch every 5 min (start to start). Page reloads data every 5 min and reads data/*.json from raw.githubusercontent.com (no Pages rebuild wait; falls back to the site copy).
 - Slip bets not yet sent still follow the best line; when it changes the row shows "↕ Line moved — was <old line/price/book>" for 3 hours.
 - Note: GitHub Pages has a soft limit of ~10 builds/hour; data commits every 5 min can exceed it. Data is read from raw so plays still update; only code updates may lag.
+- Dec 10 slip (RI, placed ~3:55 PM, $15 each, all pay even money): Fullerton/Idaho St O165.5 -110, Nicholls/Rice U148.5 -110, So Miss/McNeese O150 -110, Air Force/Austin Peay O168 -110, Heat -1.5 -109. Total $75. Added to data/mybets.json (imp).
