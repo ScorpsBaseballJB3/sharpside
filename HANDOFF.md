@@ -87,3 +87,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - v44: page relabels Caesars as 'Caesars / RI' (display only, at load). No paste-RI box (his call).
 - v45: page self-updates. Each load() fetches index.html (no-store), compares VERSION, and reloads into ?v=NN when newer (waits if finger down/typing/sheet open; max 2 tries per version per session).
 - v46: Plays sorted best to weakest within each day (STRONG > PLAY > LEAN, then EV); team totals by EV.
+
+## v47 (Dec 10) — FanDuel direct + lone-number check
+- Action Network's FanDuel copy lagged the app (Cavs/Heat 236.5 in feed vs 233.5 in app). fetch.py now pulls FanDuel spreads/totals/MLs straight from FanDuel's sbapi (content-managed-page, customPageId nfl/nba/ncaab/ncaaf, NJ) and replaces AN's FanDuel entry each refresh. Untested from sandbox (FanDuel blocked here); check the refresh log line "fanduel direct: matched N".
+- Lone-number check: if a play's line beats every other book by 1.5+ (totals) / 1+ (spreads), e.lone is set, STRONG drops to PLAY, and the page shows "⚠️ Only <book> — check the app" instead of "Stale line — bet now".

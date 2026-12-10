@@ -378,6 +378,77 @@ def fanduel_props(key, now):
     log(f"  fanduel props: {len(out)} games, {sum(len(x['props']) for x in out)} props")
     return out
 
+FD_PAGE = {"nfl": "nfl", "nba": "nba", "cbb": "ncaab", "cfb": "ncaaf"}
+
+def fanduel_lines(key, now):
+    """FanDuel's own spreads/totals/moneylines (Action Network's FanDuel copy can lag the app)."""
+    if key not in FD_PAGE:
+        return []
+    base = "https://sbapi.nj.sportsbook.fanduel.com/api"
+    hdr = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+    js = get_json(f"{base}/content-managed-page?page=CUSTOM&customPageId={FD_PAGE[key]}&_ak={FD_AK}&timezone=America%2FNew_York", hdr, tries=2)
+    att = js.get("attachments", {})
+    evs, mkts = att.get("events", {}), att.get("markets", {})
+    by_ev = {}
+    for m in mkts.values():
+        mt = (m.get("marketType") or "").upper()
+        mn = (m.get("marketName") or "").lower()
+        if m.get("inPlay") or any(w in mn for w in ("half", "quarter", "1st", "2nd", "alt", "team total", "period")):
+            continue
+        kind = ("sp" if mt == "MATCH_HANDICAP_(2-WAY)" else "tot" if mt in ("TOTAL_POINTS_(OVER/UNDER)", "TOTAL_POINTS_(OVER/UNDER)_") or (mt.startswith("TOTAL_POINTS") and "OVER" in mt)
+                else "ml" if mt in ("MONEY_LINE", "MONEYLINE") else None)
+        if kind and m.get("eventId") is not None:
+            by_ev.setdefault(str(m["eventId"]), {}).setdefault(kind, m)
+    def odds(r):
+        try:
+            return float(r["winRunnerOdds"]["americanDisplayOdds"]["americanOdds"])
+        except Exception:
+            return None
+    out = []
+    for eid, mk in by_ev.items():
+        ev = evs.get(eid) or {}
+        nm, st = ev.get("name") or "", ev.get("openDate")
+        sep = " @ " if " @ " in nm else (" v " if " v " in nm else None)
+        if not sep or not st:
+            continue
+        try:
+            hrs = (dt.datetime.fromisoformat(st.replace("Z", "+00:00")) - now).total_seconds() / 3600
+        except Exception:
+            continue
+        if hrs < -0.1 or hrs > 48:      # pregame only
+            continue
+        away, home = [x.strip() for x in nm.split(sep, 1)]
+        b = dict(book="FanDuel", direct=True)
+        def side_of(r, i):
+            rn = (r.get("runnerName") or "").strip()
+            if rn == home or (home and rn and (rn in home or home in rn)):
+                return "home"
+            if rn == away or (away and rn and (rn in away or away in rn)):
+                return "away"
+            return "away" if i == 0 else "home"   # FanDuel lists away first
+        if "sp" in mk:
+            rs = mk["sp"].get("runners") or []
+            if len(rs) == 2:
+                d = {side_of(r, i): r for i, r in enumerate(rs)}
+                if "home" in d and "away" in d and d["home"].get("handicap") is not None:
+                    b.update(sp=float(d["home"]["handicap"]), sp_h=odds(d["home"]), sp_a=odds(d["away"]))
+        if "tot" in mk:
+            rs = mk["tot"].get("runners") or []
+            ov = next((r for r in rs if (r.get("runnerName") or "").lower().startswith("over")), None)
+            un = next((r for r in rs if (r.get("runnerName") or "").lower().startswith("under")), None)
+            if ov and un and ov.get("handicap") is not None:
+                b.update(tot=float(ov["handicap"]), o=odds(ov), u=odds(un))
+        if "ml" in mk:
+            rs = mk["ml"].get("runners") or []
+            if len(rs) == 2:
+                d = {side_of(r, i): r for i, r in enumerate(rs)}
+                if "home" in d and "away" in d:
+                    b.update(ml_h=odds(d["home"]), ml_a=odds(d["away"]))
+        if any(k in b for k in ("sp", "tot", "ml_h")):
+            out.append(dict(home=home, away=away, start=st, books=[b]))
+    log(f"  fanduel lines: {len(out)} games")
+    return out
+
 def merge_fd_props(g, fd):
     cur = g.get("props") or []
     idx = {(pnorm(p["p"]), p["s"]): p for p in cur}
@@ -1578,8 +1649,28 @@ def evaluate(key, L, g, rt, inj):
         if model_ok and e.get("model_tot") is not None:
             pt += 0.15 * (e["model_tot"] - mk_tot)
         e["pred_tot"] = round(pt * 2) / 2
+    # Dec 10: a number only one book shows, far off every other book, is usually a stale feed (FanDuel 236.5 vs 233.5 everywhere).
+    if pick and verdict in ("PLAY", "LEAN") and pick["mk"] in ("spread", "total"):
+        def val(line, side):   # higher = better for the bettor
+            return -line if side == "over" else line
+        others = []
+        for b in books:
+            if (b.get("book") or "") in ("Pinnacle", "My Book", pick["book"]):
+                continue
+            if pick["mk"] == "total" and b.get("tot") is not None:
+                others.append(val(b["tot"], pick["side"]))
+            elif pick["mk"] == "spread" and b.get("sp") is not None:
+                others.append(val(b["sp"] * (1 if pick["side"] == "home" else -1), pick["side"]))
+        if len(others) >= 2:
+            gap = val(pick["line"], pick["side"]) - max(others)
+            if gap >= (1.5 if pick["mk"] == "total" else 1.0):
+                e["lone"] = dict(book=pick["book"], gap=round(gap, 1))
+                if tier == "STRONG":
+                    tier, stake = "PLAY", 10
+                    e.update(tier=tier, stake=stake)
+                why.append(f"⚠️ Only {pick['book']} shows this number — every other book is {gap:g}+ pts worse. Often a stale feed: check the app before betting.")
     r3 = lambda v: None if v is None else round(v, 3)
-    if pick and pin and verdict in ("PLAY", "LEAN"):
+    if pick and pin and verdict in ("PLAY", "LEAN") and not e.get("lone"):
         h = g.get("hist") or []
         if pick["mk"] == "spread" and pin.get("sp") is not None:
             ps = [x.get("psp") for x in h if x.get("psp") is not None]
@@ -1859,7 +1950,14 @@ def gather_books(key, L, games, days):
         log(f"  action network: {len(an)} games, matched {status['Action Network']}")
     except Exception as ex:
         status["Action Network"] = None
-        log(f"  action network failed ({str(ex)[-160:]})")
+        log(f"  action network failed ({str(ex)[:100]})")
+    try:   # FanDuel direct replaces Action Network's (sometimes stale) FanDuel copy
+        fdl = fanduel_lines(key, dt.datetime.now(UTC))
+        status["FanDuel lines"] = add(fdl, "fanduel lines")
+        log(f"  fanduel direct: matched {status['FanDuel lines']}")
+    except Exception as ex:
+        status["FanDuel lines"] = None
+        log(f"  fanduel lines failed ({str(ex)[-160:]})")
     try:
         bv = bovada(key)
         status["Bovada"] = add(bv, "bovada")
