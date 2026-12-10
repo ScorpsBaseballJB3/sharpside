@@ -24,6 +24,8 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 - Dec 8: My Bets shows live score + clock on each bet (updates ~90s), a "✓ covering / ✗ not covering" tag on spreads, and "on track / off track · on pace for X" on totals. Fixed chance-to-cash bug (it read the clock wrong when live feed had no period/clock, so Unders looked near 0%).
 
+- Dec 9 slate ($70, straights): Michigan St -3.5 $20, UMass -3 $15, Toledo -3 $20 (all -110 = +100), Over 163 Utah St/BYU $15 at -120.
+
 ## Open items
 - Confirm the parlay boost size (compare slip "to win" vs ticket after placing, or a past parlay ticket); his current assumption is +$0.20 per $1.
 - (none)
