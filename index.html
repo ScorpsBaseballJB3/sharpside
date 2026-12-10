@@ -380,7 +380,7 @@ async function liveProps(){
       for(const t of (js.boxscore?.players||[])) for(const c of (t.statistics||[])){const keys=c.keys||[];for(const a of (c.athletes||[])){const nm=a.athlete?.displayName;keys.forEach((kk,i)=>{const v=parseFloat(String((a.stats||[])[i]).replace(",",""));if(!isNaN(v)){(stats[nm]=stats[nm]||{})[kk]=v}})}}
       const st=js.header?.competitions?.[0]?.status?.type||{};
       if(st.state==="pre") continue;
-      for(const b of bs.filter(b=>b.gid===gid)){ PROPS[b.at]={player:b.player,stat:b.stat,value:(stats[b.player]||{})[b.stat]||0,line:b.line,side:b.side,final:!!st.completed,status:st.shortDetail,live:true}; changed=true; }
+      for(const b of bs.filter(b=>b.gid===gid)){ const nm_=stats[b.player]?b.player:(Object.keys(stats).find(k=>k.startsWith(b.player)||b.player.startsWith(k))||b.player); PROPS[b.at]={player:b.player,stat:b.stat,value:(stats[nm_]||{})[b.stat]||0,line:b.line,side:b.side,final:!!st.completed,status:st.shortDetail,live:true}; changed=true; }
     }catch(e){}
   }
   if(changed){ autoGrade(); softRender(); }
@@ -726,7 +726,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v30";
+const VERSION="v31";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1272,6 +1272,7 @@ function openProp(id,i){
    <label>Your book's line</label><input id="pl" inputmode="decimal" value="${p.line}">
    <div class="row2"><div><label>Side</label><select id="ps"><option value="over">Over</option><option value="under">Under</option></select></div><div><label>Your price</label><input id="pp" inputmode="numeric" value="-110"></div></div>
    <div id="pres" class="vline" style="margin-top:12px"></div>
+   <div class="row2" style="margin-top:8px"><div><label>Stake $</label><input id="pst" inputmode="decimal" value="10"></div><div style="display:flex;align-items:flex-end"><button class="btn go" id="plog" style="width:100%">＋ Log this bet</button></div></div>
    <button class="btn ghost" style="width:100%;margin-top:8px" id="closeS">Close</button>`;
   document.getElementById("sheet").classList.add("on");
   const calc=()=>{ if(p.fo==null) return; const L=+document.getElementById("pl").value, side=document.getElementById("ps").value, pr=+document.getElementById("pp").value;
@@ -1279,7 +1280,14 @@ function openProp(id,i){
     document.getElementById("pres").innerHTML=`${side==="over"?"Over":"Under"} ${L} hits about <b>${(q*100).toFixed(1)}%</b> → <span style="font-weight:800;color:${ev>=0.02?"var(--play)":ev>0?"var(--strong)":"var(--nobet)"}">${(ev*100).toFixed(1)}% EV ${ev>=0.02?"✅ bet it":ev>0?"thin":"❌ pass"}</span>`;};
   ["pl","ps","pp"].forEach(i=>document.getElementById(i).oninput=calc); document.getElementById("ps").onchange=calc; calc();
   document.getElementById("closeS").onclick=closeSheet;
+  document.getElementById("plog").onclick=()=>{ const L=+document.getElementById("pl").value, side=document.getElementById("ps").value, pr=+document.getElementById("pp").value||-110;
+    const stat=PSTAT[p.s]; const bs=store.get();
+    bs.push({at:Date.now(),gid:g.id,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:`${p.p} ${side==="over"?"Over":"Under"} ${L} ${p.s}`,mk:"prop",side,line:L,
+      player:stat?p.p:undefined,stat,statLabel:p.s,listed:pr,price:pr===-110?100:pr,stake:+document.getElementById("pst").value||10,res:null,book:"My Book"});
+    store.set(bs); document.getElementById("plog").textContent="✓ Logged"; setTimeout(()=>{closeSheet();render()},600); };
 }
+// Pinnacle prop name -> ESPN box-score key (for auto-grading); others need a W/L tap
+const PSTAT={"Receiving Yards":"receivingYards","Receptions":"receptions","Rush Attempts":"rushingAttempts","Rushing Yards":"rushingYards","Passing Yards":"passingYards","Interceptions":"interceptions","Points":"points","Rebounds":"rebounds","Assists":"assists","Threes":"threePointFieldGoalsMade","3-Pointers":"threePointFieldGoalsMade"};
 function ninv_(p){p=Math.min(Math.max(p,1e-6),1-1e-6);let lo=-8,hi=8;for(let i=0;i<60;i++){const m=(lo+hi)/2;if(Ncdf(m)<p)lo=m;else hi=m}return (lo+hi)/2}
 
 function openBank(){

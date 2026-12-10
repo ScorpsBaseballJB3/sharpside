@@ -28,6 +28,9 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 - Dec 9 slate ($70, straights): Michigan St -3.5 $20, UMass -3 $15, Toledo -3 $20 (all -110 = +100), Over 163 Utah St/BYU $15 at -120, BYU -4 $20, Fresno St -2 $20 (total $110).
 
+- Dec 10 (TNF Vikings @ Patriots) props: Aaron Jones Sr. O8.5 rec yds -112 $20, Hunter Henry U25.5 rec yds -115 $15, Aaron Jones Sr. U9.5 rush att -108 $15. Auto-graded from ESPN box score.
+- v31: player props can be logged from the prop sheet (tap a prop on a game card -> ＋ Log this bet); yards/receptions/attempts/points etc. auto-grade, others need a W/L tap. Name match allows "Aaron Jones" vs "Aaron Jones Sr.".
+
 ## Open items
 - DK/FanDuel prop lines next to Pinnacle + blended prop % (he wants them even as a rough guide). Need a no-key source tested from GitHub Actions (Action Network props endpoint is the likely one).
 - Confirm the parlay boost size (compare slip "to win" vs ticket after placing, or a past parlay ticket); his current assumption is +$0.20 per $1.

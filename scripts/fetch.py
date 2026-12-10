@@ -1462,7 +1462,10 @@ def update_props():
         stats, state, done, det = g
         if state == "pre":
             continue
-        val = (stats.get(b["player"]) or {}).get(b["stat"], 0.0)
+        nm_ = b["player"]
+        if nm_ not in stats:  # "Aaron Jones" vs "Aaron Jones Sr."
+            nm_ = next((k for k in stats if k.startswith(b["player"]) or b["player"].startswith(k)), nm_)
+        val = (stats.get(nm_) or {}).get(b["stat"], 0.0)
         props[key] = dict(player=b["player"], stat=b["stat"], value=val, line=b["line"], side=b["side"],
                           final=done, status=det)
     save("props.json", props)
