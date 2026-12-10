@@ -80,3 +80,6 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 ## v43 (Dec 10)
 - Bug fix: 'Check my book's line' still let the untrusted model veto (mine<47% -> PASS). Now uses the same trust rule as the plays (model votes only where tune.json trust_sp/trust_tot is true; totals need +3%).
 - Also: fetch.py auto mode used 'pregame' (only leagues with games 55-125 min out), so lines sat stale most of the day. Auto now runs 'lines' (all leagues) every round; 'full' still at 7 AM / new day.
+
+## Dec 10 — his book
+- His book ("My Book") is Rhode Island Sportsbook. It's not in the odds feed, so he'll send screenshots of its lines; Claude checks them vs Pinnacle (normal approx, sigma from tune.json, -110..-101 = +100). Dec 10 1:46 PM check: best at RI were Fullerton/Idaho St O165.5, Nicholls/Rice U148.5, Knicks/Hornets U208.5 (-106), Lamar/Portland O162, Air Force/Austin Peay O167.5, So Miss/McNeese O150.5.
