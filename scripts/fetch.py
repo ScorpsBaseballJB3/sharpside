@@ -418,6 +418,8 @@ def fanduel_lines(key, now):
         if hrs < -0.1 or hrs > 48:      # pregame only
             continue
         away, home = [x.strip() for x in nm.split(sep, 1)]
+        if "(" in away or "(" in home:   # women's "(W)" and virtual/sim games
+            continue
         b = dict(book="FanDuel", direct=True)
         def side_of(r, i):
             rn = (r.get("runnerName") or "").strip()
