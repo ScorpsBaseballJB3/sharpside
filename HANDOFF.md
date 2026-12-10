@@ -91,3 +91,10 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 ## v47 (Dec 10) — FanDuel direct + lone-number check
 - Action Network's FanDuel copy lagged the app (Cavs/Heat 236.5 in feed vs 233.5 in app). fetch.py now pulls FanDuel spreads/totals/MLs straight from FanDuel's sbapi (content-managed-page, customPageId nfl/nba/ncaab/ncaaf, NJ) and replaces AN's FanDuel entry each refresh. Untested from sandbox (FanDuel blocked here); check the refresh log line "fanduel direct: matched N".
 - Lone-number check: if a play's line beats every other book by 1.5+ (totals) / 1+ (spreads), e.lone is set, STRONG drops to PLAY, and the page shows "⚠️ Only <book> — check the app" instead of "Stale line — bet now".
+
+## Dec 10 3:22 PM — voted, waiting on GO
+- [ ] 1. DraftKings main lines direct (like FanDuel; props were blocked, try main lines)
+- [ ] 2. Report: your results by book
+- [ ] 4. Line age on each best line ("FanDuel updated 3 min ago")
+- [ ] 5. Model: no changes, keeps re-earning trust in the daily backtest (nothing to build)
+- Skipped: 3 (where-I-can-bet setting)
