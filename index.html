@@ -239,7 +239,7 @@ const COOL_MIN = 120;
 let moreId=null, boardDay="today", showRec=false;
 let PROPS={}, TUNEJ={}, PREDL={};
 const LEAGUE_HFA={nfl:1.5,cfb:2.5,nba:2.0,cbb:3.0};
-let RECAP=null, repPer="30", PARLAY=(()=>{try{return JSON.parse(localStorage.getItem("ss_parlay")||"[]")}catch(e){return []}})();
+let RECAP=null, repOld=false, repPer="30", PARLAY=(()=>{try{return JSON.parse(localStorage.getItem("ss_parlay")||"[]")}catch(e){return []}})();
 let DATA=null, CLOSES={}, PLAYS={}, recLg="all", tab="plays", lg="all", day="all", q="", playsOnly=false, openId=null;
 
 const store = {
@@ -733,7 +733,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v41";
+const VERSION="v42";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1075,7 +1075,8 @@ function recapCard(){
 function viewReport(){
   const days=repPer==="all"?1e9:+repPer, since=Date.now()-days*864e5;
   const inPer=s=>{const t=new Date(s).getTime(); return !isNaN(t)&&t>=since};
-  const P=Object.values(PLAYS).filter(p=>p.status==="open"&&p.res&&inPer(p.start));
+  const CLEAN="2026-12-10T15:50Z"; /* real-lines fix: older plays used fake My Book lines */
+  const P=Object.values(PLAYS).filter(p=>p.status==="open"&&p.res&&inPer(p.start)&&(repOld||(p.last||"")>=CLEAN));
   const stat=(arr,pf,cf)=>{ const w=arr.filter(x=>x.res==="W").length,l=arr.filter(x=>x.res==="L").length,pu=arr.filter(x=>x.res==="P").length;
     const net=arr.reduce((s,x)=>s+pf(x),0), risk=arr.reduce((s,x)=>s+(x.stake||0),0); const cl=arr.map(cf).filter(v=>v!=null);
     return {w,l,pu,n:arr.length,net,roi:risk?net/risk*100:null,clv:cl.length?cl.reduce((a,b)=>a+b,0)/cl.length:null,beat:cl.length?Math.round(100*cl.filter(v=>v>0).length/cl.length):null}; };
@@ -1084,7 +1085,8 @@ function viewReport(){
   const pp=x=>x.profit||0, pc=x=>x.clv;
   const isTT=x=>/team total/i.test(x.label||"")||x.mk==="tt";
   let h=`<div class="chips" style="margin:0 0 10px">${[["7","Last 7 days"],["30","Last 30 days"],["all","All time"]].map(([k,t])=>`<button class="chip ${repPer===k?"on":""}" data-rper="${k}">${t}</button>`).join("")}</div>`;
-  if(!P.length) h+=`<div class="empty"><b>📊</b>No graded page plays in this window yet.</div>`;
+  h+=`<div class="meta" style="margin:0 2px 10px">${repOld?"Showing old plays too (graded before the Dec 10 real-lines fix).":"Clean plays only: graded at real posted lines (Dec 10 fix on)."} <button class="chip" data-rold="1" style="padding:2px 8px">${repOld?"Clean only":"Show old"}</button></div>`;
+  if(!P.length) h+=`<div class="empty"><b>📊</b>No clean graded page plays yet. They start counting with tonight's games.</div>`;
   else {
     h+=tbl("Page plays",[row("All plays",stat(P,pp,pc)),row("★ STRONG",stat(P.filter(p=>p.tier==="STRONG"),pp,pc)),row("PLAY",stat(P.filter(p=>p.tier!=="STRONG"),pp,pc))]);
     h+=tbl("By league",["nfl","nba","cbb","cfb"].map(k=>[k,P.filter(p=>p.lg===k)]).filter(([,a])=>a.length).map(([k,a])=>row(LG[k]||k,stat(a,pp,pc))));
@@ -1765,6 +1767,7 @@ function render(){
 document.addEventListener("click",e=>{
   const t=e.target.closest("[data-t]"); if(t){tab=t.dataset.t;openId=null;render();window.scrollTo({top:0});return}
   const c=e.target.closest("[data-lg]"); if(c){lg=c.dataset.lg;render();return}
+  if(e.target.closest("[data-rold]")){repOld=!repOld;render();return}
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
   const uw=e.target.closest("[data-unwatch]"); if(uw){ e.stopPropagation(); setWatches(watches().filter(w=>String(w.at)!==uw.dataset.unwatch)); render(); return; }
   if(e.target.closest("#parlayBtn")){ openParlay(); return; }
