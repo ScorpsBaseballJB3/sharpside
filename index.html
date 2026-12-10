@@ -270,6 +270,10 @@ async function load(){
       fetch("data/mybets.json?t="+Date.now()).then(r=>r.ok?r.json():[]).then(importBets).catch(()=>{})
     ]);
     DATA=g; CLOSES=c||{}; PLAYS=pl||{};
+    /* his RI Sportsbook takes its prices from Caesars: label it so it's easy to spot */
+    const RI="Caesars / RI", ri=o=>{ if(o&&o.book==="Caesars") o.book=RI; };
+    if(DATA&&DATA.leagues) for(const L of DATA.leagues) for(const gm of L.games){ (gm.books||[]).forEach(ri); ri(gm.odds); }
+    for(const k in PLAYS) ri(PLAYS[k]);
     if(DATA&&DATA.leagues){ const ORD=["nfl","nba","cbb","cfb"]; DATA.leagues.sort((x,y)=>ORD.indexOf(x.key)-ORD.indexOf(y.key)); }
   }catch(e){ DATA=null }
   autoGrade();
@@ -733,7 +737,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v43";
+const VERSION="v44";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
