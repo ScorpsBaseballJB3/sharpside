@@ -83,3 +83,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 ## Dec 10 — his book
 - His book ("My Book") is Rhode Island Sportsbook. It's not in the odds feed, so he'll send screenshots of its lines; Claude checks them vs Pinnacle (normal approx, sigma from tune.json, -110..-101 = +100). Dec 10 1:46 PM check: best at RI were Fullerton/Idaho St O165.5, Nicholls/Rice U148.5, Knicks/Hornets U208.5 (-106), Lamar/Portland O162, Air Force/Austin Peay O167.5, So Miss/McNeese O150.5.
+- FOUND (Dec 10): RI Sportsbook (IGT app) gets its prices from Caesars. His 1:46 PM RI screenshots matched the feed's Caesars lines almost exactly (Bulls/Magic, Pelicans/Nets, Raptors/Bucks, Blazers/Mavs, Jazz/Lakers identical; others a few cents off). So Caesars in the feed = his RI book; screenshots / 'Paste RI lines' build likely unnecessary (pending his call).
