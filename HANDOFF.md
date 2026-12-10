@@ -37,6 +37,10 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Phone alerts via ntfy: topic "sharpside-jb3-q7m4x2" (fetch.py alerts_and_recap, state in data/alerts.json). Sends new STRONG plays/team totals, books lagging, key injuries (2.5+ pts, or 1.5+ on games he has bets on), watch targets from data/watch.json (server watch list; the phone ☆ list is local only), and a 7 AM morning recap (data/recap.json, also shown as a card on Plays). Max 8 alerts per refresh, 6 AM-2 AM ET. First run only records, doesn't send.
 - data/watch.json: Patriots +5 or better (TNF).
 
+- Dec 10 MODEL UPGRADE (v33): (1) totals need +3% EV (spreads/ML still +2%). (2) Model totals now blend score-based O/D with market "pace" ratings fit from closing totals (weight wtot tuned daily: NFL .7, NBA 1.0, CBB .7). (3) NFL adds nflverse EPA (stats_team_week CSV from GitHub; weight wepa tuned daily, .25 now; falls back if download fails). (4) backtest_league runs each morning (walk-forward, last 3-4 wks): model miss vs close miss, and how often the model is right when it disagrees with the close by 1.5+. Model gets a vote (veto + STRONG check) only where right >=52% on 40+ disagreements (trust_sp / trust_tot in tune.json). As of Dec 10 it has NOT earned a vote anywhere (NFL sp 43%, NBA 47%, CBB 51%; totals 41-51%), so plays are market-only for now; model shown as info. (5) Report tab: beat-the-close bar (55% target), calibration table, model vs close table.
+- Backtest results Dec 10: totals model miss improved NFL 11.34->11.16, NBA 16.0->15.26, CBB 14.27->13.19 (close 10.36/14.01/12.93). NFL spreads 9.64->9.46 with EPA (close 8.94).
+- CFB closing lines still not backfilling from Action Network (0 of 901) - not fixed; season nearly over.
+
 ## Open items
 - DK/FanDuel prop lines next to Pinnacle + blended prop % (he wants them even as a rough guide). Need a no-key source tested from GitHub Actions (Action Network props endpoint is the likely one).
 - Confirm the parlay boost size (compare slip "to win" vs ticket after placing, or a past parlay ticket); his current assumption is +$0.20 per $1.

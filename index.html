@@ -730,7 +730,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v32";
+const VERSION="v33";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -949,6 +949,24 @@ function viewReport(){
   if(B.length){
     const bp=x=>profit(x), bc=x=>x.clv;
     h+=tbl("Your bets",[row("All your bets",stat(B,bp,bc)),row("From page plays",stat(B.filter(isPage),bp,bc)),row("Your own picks",stat(B.filter(b=>!isPage(b)),bp,bc))]);
+  }
+  // CLV tracker
+  const clvA=P.filter(p=>p.clv!=null), beatPct=clvA.length?Math.round(100*clvA.filter(p=>p.clv>0).length/clvA.length):null;
+  if(clvA.length){ const col=beatPct>=55?"var(--play)":beatPct>=50?"var(--strong)":"var(--nobet)";
+    h+=`<h2 class="sec"><span>Beat the closing line</span><span>${clvA.length} plays</span></h2><div class="game" style="padding:12px">
+     <div style="display:flex;justify-content:space-between;font-size:13px"><b style="color:${col}">${beatPct}% beat the close</b><span class="meta">target 55%+</span></div>
+     <div style="position:relative;height:10px;background:var(--line);border-radius:6px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${beatPct}%;background:${col}"></div><div style="position:absolute;left:55%;top:0;bottom:0;width:2px;background:var(--tx)"></div></div>
+     <div class="meta" style="font-size:12px;margin-top:6px">${beatPct>=55?"✓ Finding real value — keep going.":beatPct>=50?"Around break-even on value — needs more plays to tell.":"✗ Lines are moving against the plays — the edge isn't showing up yet."}</div></div>`; }
+  // calibration
+  const cal=P.filter(p=>p.res&&p.res!=="P"&&p.ev!=null&&p.price).map(p=>({pr:(p.ev/100+1)/dec_(p.price),w:p.res==="W"}));
+  if(cal.length>=5){ const bk=[[0,.53,"Under 53%"],[.53,.56,"53–56%"],[.56,.6,"56–60%"],[.6,1,"60%+"]];
+    h+=`<h2 class="sec"><span>Calibration</span><span>said vs happened</span></h2><div class="game" style="padding:8px"><table style="width:100%;font-size:12.5px"><tr style="color:var(--mut);text-align:left"><th>Page said it hits</th><th>Plays</th><th>Said</th><th>Actually hit</th></tr>${bk.map(([a,b,n])=>{const x=cal.filter(c=>c.pr>=a&&c.pr<b); if(!x.length) return ""; const said=x.reduce((s,c)=>s+c.pr,0)/x.length, hit=x.filter(c=>c.w).length/x.length; return `<tr><td>${n}</td><td class="mono">${x.length}</td><td class="mono">${(said*100).toFixed(0)}%</td><td class="mono" style="color:${hit>=said-0.03?"var(--play)":"var(--nobet)"}">${(hit*100).toFixed(0)}%</td></tr>`}).join("")}</table><div class="meta" style="font-size:11.5px;margin-top:6px">Small samples swing a lot — this gets meaningful around 100+ plays.</div></div>`; }
+  // model vs closing line (backtest, refreshed daily)
+  const bt=Object.entries(TUNEJ||{}).filter(([k,v])=>v&&v.bt);
+  if(bt.length){
+    h+=`<h2 class="sec"><span>My model vs the closing line</span><span>last 3–4 wks</span></h2><div class="game" style="padding:8px;overflow-x:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="color:var(--mut);text-align:left"><th></th><th>Games</th><th>Model miss</th><th>Close miss</th><th>Right when it disagreed</th><th>Gets a vote?</th></tr>`+
+     bt.flatMap(([k,v])=>[["Spreads",v.bt.sp,v.trust_sp],["Totals",v.bt.tot,v.trust_tot]].filter(x=>x[1]).map(([m,b,t])=>`<tr><td>${LG[k]||k} ${m}</td><td class="mono">${b.n}</td><td class="mono">${b.old!=null&&b.old!==b.model?`<s style="opacity:.6">${b.old}</s> `:""}${b.model}</td><td class="mono">${b.close}</td><td class="mono" style="color:${(b.dis_right||0)>=52?"var(--play)":"var(--nobet)"}">${b.dis_right==null?"–":b.dis_right+"% of "+b.dis_n}</td><td>${t?"✓ yes":"info only"}</td></tr>`)).join("")+
+     `</table><div class="meta" style="font-size:11.5px;margin-top:6px">Miss = average points off the final score (lower is better). Crossed-out = before this week's upgrades. The model gets a vote (veto + STRONG check) only in markets where it's been right 52%+ of the time when it disagreed with the close; it re-earns it automatically. Re-tested every morning.</div></div>`;
   }
   h+=`<div class="meta" style="margin:10px 2px">CLV = points better (+) or worse (−) than the closing line. Beating the close most of the time is the best sign the edge is real; records need ~100 bets to mean much.</div>`;
   return h;

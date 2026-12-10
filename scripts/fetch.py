@@ -890,6 +890,17 @@ def fit_ratings(key, L, res, today, games=None, params=None, store=True):
         if g.get("sp") is not None:
             priced[g["h"]] += 1; priced[g["a"]] += 1
     R = {t: (wmk * M[t] + (1 - wmk) * R[t]) if priced[t] >= 3 else R[t] for t in teams}
+    # market "pace" ratings from closing totals: total ~ avgT + T[home] + T[away]
+    pt = [(g, w) for g, w in zip(games, W) if g.get("tot") is not None]
+    T, avgT = {t: 0.0 for t in teams}, None
+    if len(pt) >= 20:
+        avgT = sum(w * g["tot"] for g, w in pt) / sum(w for g, w in pt)
+        for _ in range(40):
+            nt = {t: [0.0, 0.5] for t in teams}
+            for g, w in pt:
+                nt[g["h"]][0] += w * (g["tot"] - avgT - T[g["a"]]); nt[g["h"]][1] += w
+                nt[g["a"]][0] += w * (g["tot"] - avgT - T[g["h"]]); nt[g["a"]][1] += w
+            T = {t: v[0] / v[1] for t, v in nt.items()}
     # team-specific home court from the market: how much more the market gives each team at home
     hres = {t: [0.0, 0] for t in teams}
     for g in games:
@@ -899,7 +910,7 @@ def fit_ratings(key, L, res, today, games=None, params=None, store=True):
     kh = 10.0
     HCA = {t: round((v[0] + kh * hfa) / (v[1] + kh), 2) for t, v in hres.items()}
     if not store:
-        return dict(R=R, O=O, D=D, avg=avg, HCA=HCA, hfa=hfa)
+        return dict(R=R, O=O, D=D, avg=avg, HCA=HCA, hfa=hfa, T=T, avgT=avgT)
     # team form
     by = {t: [] for t in teams}
     for g in sorted(games, key=lambda x: x["d"]):
@@ -929,6 +940,7 @@ def fit_ratings(key, L, res, today, games=None, params=None, store=True):
         tdiff = round(sum(x[6] - x[5] for x in ou_all) / len(ou_all), 1) if ou_all else None
         out["teams"][t] = dict(hca=HCA.get(t), pg=priced[t], ats_s=f"{sw}-{sl}" if ats_all else None, cov=cov,
                                ou_s=f"{so}-{su}" if ou_all else None, tdiff=tdiff, mk=round(M[t], 2), r=round(R[t], 2), o=round(O[t], 2), d=round(D[t], 2), rk=rank[t], gp=len(lst),
+                               t=round(T[t], 2) if avgT is not None else None,
                                last=lst[-1][0] if lst else None,
                                form="".join("W" if x[1] > 0 else "L" for x in last5),
                                l5=round(sum(x[1] for x in last5) / len(last5), 1) if last5 else None,
@@ -937,6 +949,7 @@ def fit_ratings(key, L, res, today, games=None, params=None, store=True):
                                g7=sum(1 for x in lst if (today - dt.date.fromisoformat(x[0])).days <= 7))
     out["count"] = len(teams)
     out["hfa"] = hfa
+    out["avgT"] = round(avgT, 2) if avgT is not None else None
     if store:
         save(f"ratings/{key}.json", out)
     return out
@@ -1100,6 +1113,120 @@ def tune_league(key, L, res, today):
         f"model miss {best['mae']} vs closing line {best['mae_close']}, sigma {best.get('sigma')}/{best.get('tsigma')}")
     return best
 
+# ---------------------------------------------------------------- NFL efficiency (EPA) from nflverse (free, GitHub)
+NFL_ESPN_ABBR = {"1": "ATL", "2": "BUF", "3": "CHI", "4": "CIN", "5": "CLE", "6": "DAL", "7": "DEN", "8": "DET", "9": "GB", "10": "TEN",
+                 "11": "IND", "12": "KC", "13": "LV", "14": "LA", "15": "MIA", "16": "MIN", "17": "NE", "18": "NO", "19": "NYG",
+                 "20": "NYJ", "21": "PHI", "22": "ARI", "23": "PIT", "24": "LAC", "25": "SF", "26": "SEA", "27": "TB", "28": "WAS",
+                 "29": "CAR", "30": "JAX", "33": "BAL", "34": "HOU"}
+_EPA = {}
+NFL_E = {}
+
+def nfl_epa_rows(season=2026):
+    """per team-game offensive EPA from nflverse stats_team_week; None if unavailable."""
+    if season in _EPA:
+        return _EPA[season]
+    import csv, io
+    rows = None
+    try:
+        req = urllib.request.Request(f"https://github.com/nflverse/nflverse-data/releases/download/stats_team/stats_team_week_{season}.csv",
+                                     headers={"User-Agent": "Mozilla/5.0"})
+        txt = urllib.request.urlopen(req, timeout=30).read().decode("utf-8")
+        rows = []
+        for r in csv.DictReader(io.StringIO(txt)):
+            if r.get("season_type") != "REG" and r.get("season_type") != "POST":
+                continue
+            f = lambda k: float(r.get(k) or 0)
+            rows.append(dict(wk=int(r["week"]), team=r["team"], opp=r["opponent_team"],
+                             epa=f("passing_epa") + f("rushing_epa"), plays=f("attempts") + f("carries") + f("sacks_suffered")))
+        log(f"  nflverse EPA: {len(rows)} team-games")
+    except Exception as ex:
+        log(f"  nflverse EPA unavailable ({str(ex)[:80]}) - NFL model runs on scores + market only")
+    _EPA[season] = rows
+    return rows
+
+def nfl_epa_ratings(rows, before_wk, half_wk=6.0):
+    """net EPA per game (offense minus defense allowed), recency weighted, from weeks < before_wk."""
+    use = [r for r in rows if r["wk"] < before_wk]
+    if not use:
+        return None
+    off, dfn = {}, {}
+    for r in use:
+        w = 0.5 ** ((before_wk - r["wk"]) / half_wk)
+        off.setdefault(r["team"], []).append((w, r["epa"]))
+        dfn.setdefault(r["opp"], []).append((w, r["epa"]))
+    wm = lambda L: sum(w * v for w, v in L) / sum(w for w, _ in L) if L else 0.0
+    return {t: wm(off.get(t, [])) - wm(dfn.get(t, [])) for t in set(off) | set(dfn)}
+
+def backtest_league(key, L, res, today):
+    """Walk-forward test (refit before every game day) over the last 3 weeks (4 for NFL).
+    Grades my ratings against the closing line, picks the totals blend, and decides whether
+    the model has earned a vote in each market (right more than 52% when it disagrees with the close)."""
+    P = TUNE.get(key, {})
+    games = sorted(res["games"], key=lambda g: g["d"])
+    days = sorted({g["d"] for g in games})
+    if len(games) < 80 or not days:
+        return None
+    start = (dt.date.fromisoformat(days[-1]) - dt.timedelta(days=28 if key == "nfl" else 21)).isoformat()
+    sp_rows, tot_rows = [], []
+    erows = nfl_epa_rows() if key == "nfl" else None
+    for d in [x for x in days if x >= start]:
+        train = [g for g in games if g["d"] < d]
+        test = [g for g in games if g["d"] == d]
+        if len(train) < 40 or not test:
+            continue
+        fit = fit_ratings(key, L, res, dt.date.fromisoformat(d), games=train, params=P, store=False)
+        if not fit:
+            continue
+        for g in test:
+            h, a = g["h"], g["a"]
+            if h not in fit["R"] or a not in fit["R"]:
+                continue
+            if g.get("sp") is not None:
+                hf = 0 if g["n"] else fit["HCA"].get(h, fit["hfa"])
+                pred = fit["R"][h] - fit["R"][a] + hf
+                ep = None
+                if erows:
+                    E = nfl_epa_ratings(erows, (dt.date.fromisoformat(d) - WEEK1["nfl"]).days // 7 + 1) or {}
+                    eh, ea = E.get(NFL_ESPN_ABBR.get(h)), E.get(NFL_ESPN_ABBR.get(a))
+                    ep = None if eh is None or ea is None else eh - ea + hf
+                sp_rows.append((pred, -g["sp"], g["hs"] - g["as_"], ep if ep is not None else pred, g["hs"] - g["as_"]))
+            if g.get("tot") is not None and fit.get("avgT") is not None:
+                hh = 0 if g["n"] else fit["hfa"] / 2
+                sc = (fit["avg"] + fit["O"][h] + fit["D"][a] + hh) + (fit["avg"] + fit["O"][a] + fit["D"][h] - hh)
+                mk = fit["avgT"] + fit["T"].get(h, 0) + fit["T"].get(a, 0)
+                tot_rows.append((sc, mk, g["tot"], g["hs"] + g["as_"]))
+    if len(sp_rows) < 30:
+        return None
+    mae = lambda rows, f: round(sum(abs(f(r) - r[-1]) for r in rows) / len(rows), 2)
+    def disagree(rows, f, close_i, th):
+        dis = [r for r in rows if abs(f(r) - r[close_i]) >= th and r[-1] != r[close_i]]
+        right = sum(1 for r in dis if (f(r) > r[close_i]) == (r[-1] > r[close_i]))
+        return len(dis), (round(100 * right / len(dis)) if dis else None)
+    out = {"bt_date": today.isoformat()}
+    we = 0.0
+    if erows:
+        sc_ = {w: mae(sp_rows, lambda r, w=w: (1 - w) * r[0] + w * r[3]) for w in (0.0, 0.25, 0.5)}
+        we = min(sc_, key=lambda w: sc_[w])
+        out["wepa"] = we
+    fsp = lambda r: (1 - we) * r[0] + we * r[3]
+    n1, r1 = disagree(sp_rows, fsp, 1, 1.5)
+    bt = {"sp": dict(n=len(sp_rows), old=mae(sp_rows, lambda r: r[0]), model=mae(sp_rows, fsp), close=mae(sp_rows, lambda r: r[1]), dis_n=n1, dis_right=r1)}
+    if erows:
+        bt["sp"]["epa_w"] = we
+    out["trust_sp"] = bool(n1 >= 40 and r1 is not None and r1 >= 52)
+    if len(tot_rows) >= 30:
+        grid = [0.0, 0.5, 0.7, 0.85, 1.0]
+        scores = {w: mae(tot_rows, lambda r, w=w: w * r[1] + (1 - w) * r[0]) for w in grid}
+        wbest = min(grid, key=lambda w: scores[w])
+        n2, r2 = disagree(tot_rows, lambda r: wbest * r[1] + (1 - wbest) * r[0], 2, 1.5)
+        bt["tot"] = dict(n=len(tot_rows), old=scores[0.0], model=scores[wbest], close=mae(tot_rows, lambda r: r[2]), w=wbest, dis_n=n2, dis_right=r2)
+        out["wtot"] = wbest
+        out["trust_tot"] = bool(n2 >= 40 and r2 is not None and r2 >= 52)
+    out["bt"] = bt
+    log(f"  backtest {key}: spreads model {bt['sp']['model']} vs close {bt['sp']['close']} (right {r1}% of {n1} disagreements)"
+        + (f"; totals {bt['tot']['old']}→{bt['tot']['model']} vs close {bt['tot']['close']} (right {bt['tot']['dis_right']}%)" if "tot" in bt else ""))
+    return out
+
 def apply_tune():
     for k, t in TUNE.items():
         if k in LEAGUES:
@@ -1122,8 +1249,17 @@ def evaluate(key, L, g, rt, inj):
         hfa = 0 if g["neutral"] else (th.get("hca") if th.get("hca") is not None else lhfa)
         e["hca"] = None if g["neutral"] else round(hfa, 1)
         mu_m = th["r"] - ta["r"] + hfa
+        if key == "nfl" and NFL_E and TUNE.get("nfl", {}).get("wepa"):
+            eh, ea = NFL_E.get(NFL_ESPN_ABBR.get(hm["id"])), NFL_E.get(NFL_ESPN_ABBR.get(aw["id"]))
+            if eh is not None and ea is not None:
+                we = TUNE["nfl"]["wepa"]
+                mu_m = (1 - we) * mu_m + we * (eh - ea + hfa)
+                e["epa"] = dict(h=round(eh, 1), a=round(ea, 1))
         hh = 0 if g["neutral"] else hfa / 2
         tot_m = (rt["avg"] + th["o"] + ta["d"] + hh) + (rt["avg"] + ta["o"] + th["d"] - hh)
+        if rt.get("avgT") is not None and th.get("t") is not None and ta.get("t") is not None:
+            wt = TUNE.get(key, {}).get("wtot", 0.7)
+            tot_m = wt * (rt["avgT"] + th["t"] + ta["t"]) + (1 - wt) * tot_m
     model_ok = bool(th and ta and th.get("pg", 0) >= 5 and ta.get("pg", 0) >= 5)
     e["model_ok"] = model_ok
     adjs = []
@@ -1266,13 +1402,25 @@ def evaluate(key, L, g, rt, inj):
     if not cands:
         why.append("No lines posted yet.")
     elif src:
-        top = max((c for c in cands if c["ev_fair"] is not None and not c.get("suspect")), key=lambda c: c["ev_fair"], default=None)
-        thr = 0.02 if src == "pin" else 0.03
-        disagree = model_ok and top and top["p_mod"] is not None and top["p_mod"] < 0.47
+        TU = TUNE.get(key, {})
+        def trusted(c):   # model only gets a vote in markets where it has beaten the close when it disagreed
+            return TU.get("trust_tot" if c.get("mk") == "total" else "trust_sp", False)
+        def thr_of(c):    # totals need a bigger cushion (Dec 10 decision)
+            base = 0.02 if src == "pin" else 0.03
+            return base + (0.01 if c.get("mk") == "total" else 0.0)
+        def vetoed(c):
+            if not (model_ok and c["p_mod"] is not None and trusted(c)):
+                return False
+            return c["p_mod"] < (0.5 if c.get("mk") == "total" else 0.47)
+        pool = [c for c in cands if c["ev_fair"] is not None and not c.get("suspect")]
+        ok_ = [c for c in pool if c["ev_fair"] >= thr_of(c) and not vetoed(c)]
+        top = max(ok_, key=lambda c: c["ev_fair"], default=None) or max(pool, key=lambda c: c["ev_fair"], default=None)
+        thr = thr_of(top) if top else 0.02
+        disagree = bool(top) and vetoed(top)
         if top and top["ev_fair"] >= thr and not disagree:
             pick = top
             if src == "pin":
-                strong = top["ev_fair"] >= 0.04 and (not model_ok or (top["p_mod"] or 0) >= 0.52)
+                strong = top["ev_fair"] >= 0.04 and (not (model_ok and trusted(top)) or (top["p_mod"] or 0) >= 0.52)
                 verdict, stake, tier = "PLAY", (15 if strong else 10), ("STRONG" if strong else "PLAY")
                 why.append(f"Best number: {top['label']} {got(top)} at {top['book']}. Pinnacle's no-vig price says it hits "
                            f"{top['p_fair']*100:.1f}% → {top['ev_fair']*100:+.1f}% expected value.")
@@ -1281,7 +1429,8 @@ def evaluate(key, L, g, rt, inj):
                 why.append(f"Best number: {top['label']} {got(top)} at {top['book']}. No Pinnacle line, so fair price is the "
                            f"average of {e['nbooks']} books: {top['p_fair']*100:.1f}% → {top['ev_fair']*100:+.1f}% EV. A step weaker than Pinnacle.")
             if model_ok and top["p_mod"] is not None:
-                why.append(f"My ratings give it {top['p_mod']*100:.0f}% ({'agrees' if top['p_mod'] >= 0.5 else 'neutral'}).")
+                why.append(f"My ratings give it {top['p_mod']*100:.0f}% ({'agrees' if top['p_mod'] >= 0.5 else 'neutral'})"
+                           + ("." if trusted(top) else " — info only: in this market my ratings haven't beaten the closing line yet, so they don't get a vote."))
             elif not model_ok:
                 why.append("My ratings are still learning these teams' market prices, so they stay out of this one.")
         else:
@@ -1399,8 +1548,9 @@ def evaluate(key, L, g, rt, inj):
                                  model=None if mod is None else round(mod, 1)))
             best_o = max(opts, key=lambda x: x["ev"])
             tier = None
-            if best_o["ev"] >= 2.0 and not (best_o["p_mod"] is not None and best_o["p_mod"] < 0.47) and best_o["ev"] <= 15:
-                tier = "STRONG" if best_o["ev"] >= 4.0 and (best_o["p_mod"] is None or best_o["p_mod"] >= 0.52) else "PLAY"
+            tt_trust = TUNE.get(key, {}).get("trust_tot", False)
+            if best_o["ev"] >= 2.0 and not (tt_trust and best_o["p_mod"] is not None and best_o["p_mod"] < 0.47) and best_o["ev"] <= 15:
+                tier = "STRONG" if best_o["ev"] >= 4.0 and (not tt_trust or best_o["p_mod"] is None or best_o["p_mod"] >= 0.52) else "PLAY"
             for o_ in opts:
                 o_["tier"] = tier if o_ is best_o else None
             tts.append(dict(team=team, line=tt["line"], o=tt["o"], u=tt["u"], model=opts[0]["model"], fair=round(fair, 1), fair_over=r3(fo), opts=opts,
@@ -1624,13 +1774,25 @@ def gather_books(key, L, games, days):
 def refresh_league(key, L, now, full, hist, closes, plays):
     log(f"== {L['name']}")
     today = now.astimezone(ET).date()
+    if key == "nfl":
+        rows_ = nfl_epa_rows()
+        NFL_E.clear()
+        if rows_:
+            NFL_E.update(nfl_epa_ratings(rows_, (today - WEEK1["nfl"]).days // 7 + 2) or {})
     if full:
         res = update_results(key, L, today)
         if (TUNE.get(key) or {}).get("date") != today.isoformat():
             try:
                 t = tune_league(key, L, res, today)
                 if t:
+                    old_bt = {k_: TUNE.get(key, {}).get(k_) for k_ in ("wtot", "trust_sp", "trust_tot", "bt", "bt_date")}
                     TUNE[key] = t; apply_tune()
+                    TUNE[key].update({k_: v_ for k_, v_ in old_bt.items() if v_ is not None})
+                bt_ = TUNE.get(key, {}).get("bt_date")
+                if key != "cfb" and (not bt_ or (today - dt.date.fromisoformat(bt_)).days >= 1):
+                    b = backtest_league(key, L, res, today)
+                    if b:
+                        TUNE.setdefault(key, {}).update(b)
             except Exception as ex:
                 log(f"  tuning failed {ex}")
         rt = fit_ratings(key, L, res, today)
