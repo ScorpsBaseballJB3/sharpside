@@ -28,7 +28,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 - Dec 9 slate ($70, straights): Michigan St -3.5 $20, UMass -3 $15, Toledo -3 $20 (all -110 = +100), Over 163 Utah St/BYU $15 at -120, BYU -4 $20, Fresno St -2 $20 (total $110).
 
-- Dec 10 (TNF Vikings @ Patriots) props: Aaron Jones Sr. O8.5 rec yds -112 $20, Hunter Henry U25.5 rec yds -115 $15, Aaron Jones Sr. U9.5 rush att -108 $15. Auto-graded from ESPN box score.
+- Dec 10 (TNF Vikings @ Patriots) props: Aaron Jones Sr. O8.5 rec yds -112, Hunter Henry U25.5 rec yds -115, Aaron Jones Sr. U9.5 rush att -108 - $10 each (changed from 20/15/15 on Dec 10). Auto-graded from ESPN box score.
 - v31: player props can be logged from the prop sheet (tap a prop on a game card -> ＋ Log this bet); yards/receptions/attempts/points etc. auto-grade, others need a W/L tap. Name match allows "Aaron Jones" vs "Aaron Jones Sr.".
 
 - Dec 10: GitHub was skipping most 15-min cron runs. Now .github/workflows/refresh-loop.yml starts at 6 AM, 11 AM, 4 PM, 9 PM ET and loops fetch.py auto every 15 min for ~5h (stops 2-6 AM ET). refresh.yml is now manual-only (workflow_dispatch).
