@@ -79,3 +79,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 ## v43 (Dec 10)
 - Bug fix: 'Check my book's line' still let the untrusted model veto (mine<47% -> PASS). Now uses the same trust rule as the plays (model votes only where tune.json trust_sp/trust_tot is true; totals need +3%).
+- Also: fetch.py auto mode used 'pregame' (only leagues with games 55-125 min out), so lines sat stale most of the day. Auto now runs 'lines' (all leagues) every round; 'full' still at 7 AM / new day.

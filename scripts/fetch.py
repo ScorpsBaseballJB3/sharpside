@@ -2126,7 +2126,7 @@ def main():
     board = load("games.json", None)
     if mode == "auto":
         mode = "full" if (board is None or (et.hour == 7) or
-                          board.get("day") != et.date().isoformat()) else "pregame"
+                          board.get("day") != et.date().isoformat()) else "lines"  # Dec 10: every round refreshes all lines (pregame-only left lines stale all afternoon)
     keys = list(LEAGUES)
     if only:
         keys = [k for k in keys if k in only]
