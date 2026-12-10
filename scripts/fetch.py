@@ -1689,6 +1689,175 @@ def refresh_league(key, L, now, full, hist, closes, plays):
     return dict(key=key, name=L["name"], pin=bool(status.get("Pinnacle")), sources=status, updated=ts, games=games,
                 rated=(rt or {}).get("count", 0), results=(rt or {}).get("n", 0))
 
+# ---------------------------------------------------------------- phone alerts (ntfy) + morning recap
+NTFY_TOPIC = "sharpside-jb3-q7m4x2"   # Coach subscribes to this in the free ntfy app
+
+def ntfy(title, msg, tags="", prio="default"):
+    try:
+        req = urllib.request.Request(f"https://ntfy.sh/{NTFY_TOPIC}", data=msg.encode("utf-8"), method="POST",
+                                     headers={"Title": title.encode("ascii", "ignore").decode() or "Sharp Side",
+                                              "Tags": tags, "Priority": prio,
+                                              "Click": "https://scorpsbaseballjb3.github.io/sharpside/"})
+        urllib.request.urlopen(req, timeout=15).read()
+        return True
+    except Exception as e:
+        log(f"  ntfy failed: {e}")
+        return False
+
+def _sp(v):
+    return f"{v:+g}" if v else "PK"
+
+def _cover(b, c):
+    """grade a straight bet (spread/total/team total) from a final score; None if it can't."""
+    hs, as_ = c.get("hs"), c.get("as_")
+    if hs is None or as_ is None or b.get("line") is None:
+        return None
+    mk, side, L = b.get("mk"), b.get("side"), b["line"]
+    if mk == "spread":
+        x = (hs - as_ if side == "home" else as_ - hs) + L
+    elif mk == "total":
+        x = (hs + as_ - L) if side == "over" else (L - hs - as_)
+    elif mk == "tt":
+        t = hs if b.get("team") == "home" else as_
+        x = (t - L) if side == "over" else (L - t)
+    else:
+        return None
+    return "W" if x > 0 else "L" if x < 0 else "P"
+
+def _profit(res, stake, price):
+    if res == "W":
+        return stake * (price / 100 if price > 0 else 100 / abs(price))
+    return -stake if res == "L" else 0.0
+
+def alerts_and_recap(board, plays, closes, now, et):
+    st = load("alerts.json", None)
+    first = st is None
+    st = st or {"sent": {}}
+    sent = st.setdefault("sent", {})
+    games = [(lg["key"], g) for lg in board.get("leagues", []) for g in lg["games"]]
+    mybets = (load("mybets.json", {}) or {}).get("bets", [])
+    open_gids = {b.get("gid") for b in mybets if not b.get("res")}
+    watch = load("watch.json", [])
+    out = []
+    day_ok = 6 <= et.hour or et.hour < 2
+    for key, g in games:
+        if g.get("state") != "pre":
+            continue
+        try:
+            stt = dt.datetime.fromisoformat(g["start"].replace("Z", "+00:00"))
+        except Exception:
+            continue
+        hrs = (stt - now).total_seconds() / 3600
+        if hrs < 0 or hrs > 36:
+            continue
+        nm = f"{g['away'].get('short') or g['away']['name']} @ {g['home'].get('short') or g['home']['name']}"
+        when = stt.astimezone(ET).strftime("%a %-I:%M %p")
+        e = g.get("edge") or {}
+        pk = e.get("pick") or {}
+        # 1) new STRONG plays
+        if e.get("tier") == "STRONG" and pk and not e.get("flag"):
+            k = f"strong|{g['id']}|{pk.get('label')}"
+            if k not in sent:
+                out.append((k, "STRONG play", f"{pk.get('label')} ({pk.get('listed'):+g}) · {nm} · {when} · +{pk.get('ev')}% EV", "star"))
+        for t in e.get("tt") or []:
+            tp = t.get("pick")
+            if tp and tp.get("tier") == "STRONG":
+                k = f"strongtt|{g['id']}|{tp['label']}"
+                if k not in sent:
+                    out.append((k, "STRONG team total", f"{tp['label']} · {nm} · {when} · +{tp['ev']}% EV", "star"))
+        # 2) lagging books: Pinnacle moved 1+ in 24h and books still on the old number
+        h = [x for x in (g.get("hist") or []) if x.get("t") and x["t"] != "open"]
+        try:
+            h = [x for x in h if (now - dt.datetime.fromisoformat(x["t"].replace("Z", "+00:00"))).total_seconds() <= 86400]
+        except Exception:
+            h = []
+        ps = [x.get("psp") for x in h if x.get("psp") is not None]
+        if len(ps) >= 2 and h and abs(ps[-1] - ps[0]) >= 1:
+            last = h[-1]
+            b_, p_ = last.get("bsp"), last.get("psp")
+            if b_ is not None and p_ is not None and abs(b_ - p_) >= 1 and (b_ - p_) * (ps[-1] - ps[0]) < 0:
+                hn, an = g["home"].get("short") or g["home"]["name"], g["away"].get("short") or g["away"]["name"]
+                grab = f"{hn} {_sp(b_)}" if b_ > p_ else f"{an} {_sp(-b_)}"
+                k = f"lag|{g['id']}|{b_}"
+                if k not in sent:
+                    out.append((k, "Books lagging", f"Grab {grab} · {nm} · books {_sp(b_)}, Pinnacle {_sp(p_)} · {when}", "turtle"))
+        # 3) key injuries (worth 1.5+ points) on games inside 36h
+        for a in e.get("adj") or []:
+            for part in re.split(r";\s*", a.split(": ", 1)[-1]) if ": " in a else []:
+                m = re.match(r"(.+?) (Out|Doubtful)\s*[−-]([\d.]+)", part)
+                if m and (float(m.group(3)) >= 2.5 or (float(m.group(3)) >= 1.5 and g["id"] in open_gids)):
+                    k = f"inj|{g['id']}|{m.group(1)}|{m.group(2)}"
+                    if k not in sent:
+                        mine = " · YOU HAVE A BET ON THIS GAME" if g["id"] in open_gids else ""
+                        out.append((k, "Key injury", f"{m.group(1)} {m.group(2)} (worth ~{m.group(3)} pts) · {nm} · {when}{mine}", "ambulance"))
+        # 4) watch targets Coach asked Claude to track (data/watch.json)
+        o = g.get("odds") or {}
+        for w in watch:
+            if w.get("gid") != g["id"]:
+                continue
+            mk, L = w.get("mk"), w.get("line")
+            cur = o.get("sp") if mk == "sp_h" else (-o["sp"] if mk == "sp_a" and o.get("sp") is not None else None) if mk in ("sp_h", "sp_a") else o.get("tot")
+            if cur is None or L is None:
+                continue
+            hit = cur >= L if mk in ("sp_h", "sp_a", "un") else cur <= L
+            k = f"watch|{g['id']}|{mk}|{L}"
+            if hit and k not in sent:
+                out.append((k, "Target hit", f"{w.get('label')} · books now {cur:g} · {nm} · {when}", "dart"))
+    rank = {"dart": 0, "star": 1, "turtle": 2, "ambulance": 3}
+    out.sort(key=lambda x: rank.get(x[3], 9))
+    if first:   # first run: remember what's already out there instead of blasting a pile of alerts
+        for k, *_ in out:
+            sent[k] = now.strftime("%Y-%m-%dT%H:%MZ")
+        out = []
+    if day_ok:
+        for k, title, msg, tag in out[:8]:
+            if ntfy(title, msg, tag, "high" if tag in ("dart", "turtle") else "default"):
+                sent[k] = now.strftime("%Y-%m-%dT%H:%MZ")
+        for k, *_ in out[8:]:
+            sent[k] = now.strftime("%Y-%m-%dT%H:%MZ")   # don't flood; mark the rest as seen
+    # 5) morning recap (once a day, 7 AM ET or later)
+    today = et.date().isoformat()
+    if et.hour >= 7 and st.get("recap_day") != today:
+        yday = (et.date() - dt.timedelta(days=1)).isoformat()
+        def eday(s):
+            try:
+                return dt.datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(ET).date().isoformat()
+            except Exception:
+                return ""
+        pg = [p for p in plays.values() if eday(p.get("start", "")) == yday and p.get("status") == "open" and p.get("res")]
+        w = sum(p["res"] == "W" for p in pg); l = sum(p["res"] == "L" for p in pg); pu = sum(p["res"] == "P" for p in pg)
+        prof = sum(p.get("profit") or 0 for p in pg)
+        clvs = [p["clv"] for p in pg if p.get("clv") is not None]
+        mine = []
+        for b in mybets:
+            c = closes.get(b.get("gid")) or {}
+            if eday(c.get("start") or "") != yday or not c.get("final"):
+                continue
+            r = b.get("res") or _cover(b, c)
+            if r:
+                mine.append((r, _profit(r, b.get("stake", 0), b.get("price", 100))))
+        mw = sum(r == "W" for r, _ in mine); ml_ = sum(r == "L" for r, _ in mine); mp = sum(r == "P" for r, _ in mine)
+        mprof = sum(x for _, x in mine)
+        best = sorted([(g["edge"]["pick"], g) for _, g in games if g.get("state") == "pre" and (g.get("edge") or {}).get("pick")
+                       and (g["edge"].get("verdict") == "PLAY") and eday(g["start"]) == today],
+                      key=lambda x: -(x[0].get("ev") or 0))[:3]
+        rc = dict(day=today, yday=yday,
+                  page=dict(w=w, l=l, p=pu, profit=round(prof, 2), clv=round(sum(clvs) / len(clvs), 2) if clvs else None,
+                            beat=round(100 * sum(c > 0 for c in clvs) / len(clvs)) if clvs else None),
+                  mine=dict(w=mw, l=ml_, p=mp, profit=round(mprof, 2)),
+                  best=[dict(label=p["label"], game=f"{g['away'].get('short')} @ {g['home'].get('short')}", ev=p.get("ev"), tier=g["edge"].get("tier"),
+                             start=g["start"]) for p, g in best])
+        save("recap.json", rc)
+        msg = (f"Page plays {w}-{l}" + (f"-{pu}" if pu else "") + f", {'+' if prof >= 0 else '-'}${abs(prof):.0f}"
+               + (f", CLV {rc['page']['clv']:+.1f}" if rc["page"]["clv"] is not None else "")
+               + (f"\nYour bets {mw}-{ml_}" + (f"-{mp}" if mp else "") + f", {'+' if mprof >= 0 else '-'}${abs(mprof):.0f}" if mine else "")
+               + ("\nToday: " + "; ".join(f"{b['label']} (+{b['ev']}%)" for b in rc["best"]) if rc["best"] else ""))
+        ntfy("Sharp Side morning recap", msg, "sunrise")
+        st["recap_day"] = today
+    cut = (now - dt.timedelta(days=4)).strftime("%Y-%m-%d")
+    st["sent"] = {k: v for k, v in sent.items() if v[:10] >= cut}
+    save("alerts.json", st)
+
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "auto"
     only = sys.argv[2].split(",") if len(sys.argv) > 2 else None
@@ -1769,6 +1938,10 @@ def main():
     cut2 = (now - dt.timedelta(days=60)).isoformat()[:10]
     save("predlog.json", {k: v for k, v in PREDLOG.items() if (v.get("start") or "") >= cut2})
     save("geo.json", GEO)
+    try:
+        alerts_and_recap(board, plays, closes, now, et)
+    except Exception as e:
+        log(f"alerts failed {e}")
     log("saved")
 
 if __name__ == "__main__":

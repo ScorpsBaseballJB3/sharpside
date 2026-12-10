@@ -33,6 +33,10 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 - Dec 10: GitHub was skipping most 15-min cron runs. Now .github/workflows/refresh-loop.yml starts at 6 AM, 11 AM, 4 PM, 9 PM ET and loops fetch.py auto every 15 min for ~5h (stops 2-6 AM ET). refresh.yml is now manual-only (workflow_dispatch).
 
+- Dec 10 (v32): Report tab (page plays record/profit/ROI/CLV/beat-close, splits by tier/league/bet type, his bets: page plays vs own picks; 7/30/all-time). Middles on Board (🎯 Middles: best home vs best away spread across books, both-win % and combined EV). 🧮 Parlay checker (header button; add legs with "＋ Parlay" in Check my book's line; true odds, +$0.20/$1 boost, EV, same-game warnings). 🚑 key injuries (worth 1.5+ pts, Out/Doubtful) under open bets.
+- Phone alerts via ntfy: topic "sharpside-jb3-q7m4x2" (fetch.py alerts_and_recap, state in data/alerts.json). Sends new STRONG plays/team totals, books lagging, key injuries (2.5+ pts, or 1.5+ on games he has bets on), watch targets from data/watch.json (server watch list; the phone ☆ list is local only), and a 7 AM morning recap (data/recap.json, also shown as a card on Plays). Max 8 alerts per refresh, 6 AM-2 AM ET. First run only records, doesn't send.
+- data/watch.json: Patriots +5 or better (TNF).
+
 ## Open items
 - DK/FanDuel prop lines next to Pinnacle + blended prop % (he wants them even as a rough guide). Need a no-key source tested from GitHub Actions (Action Network props endpoint is the likely one).
 - Confirm the parlay boost size (compare slip "to win" vs ticket after placing, or a past parlay ticket); his current assumption is +$0.20 per $1.

@@ -214,6 +214,7 @@ html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
     <h1>Sharp<span>Side</span></h1>
     <div class="upd" id="upd">Loading…</div>
     <button class="hbtn" id="srchBtn" aria-label="Search teams" style="margin-left:8px">🔍</button>
+    <button class="hbtn" id="parlayBtn" aria-label="Parlay checker" style="margin-left:8px">🧮</button>
     <button class="hbtn" id="rfBtn" aria-label="Refresh" style="margin-left:8px">↻</button>
     <button class="hbtn" id="help" aria-label="Guide">?</button>
   </div>
@@ -225,6 +226,7 @@ html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 <nav class="tabs" id="tabs">
   <button data-t="plays" class="on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>Plays</button>
   <button data-t="board"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 10h18M9 4v16"/></svg>Board</button>
+  <button data-t="report"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Report</button>
   <button data-t="bets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>My Bets</button>
 </nav>
 
@@ -237,6 +239,7 @@ const COOL_MIN = 120;
 let moreId=null, boardDay="today", showRec=false;
 let PROPS={}, TUNEJ={}, PREDL={};
 const LEAGUE_HFA={nfl:1.5,cfb:2.5,nba:2.0,cbb:3.0};
+let RECAP=null, repPer="30", PARLAY=(()=>{try{return JSON.parse(localStorage.getItem("ss_parlay")||"[]")}catch(e){return []}})();
 let DATA=null, CLOSES={}, PLAYS={}, recLg="all", tab="plays", lg="all", day="all", q="", playsOnly=false, openId=null;
 
 const store = {
@@ -261,6 +264,7 @@ async function load(){
       fetch("data/tune.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(x=>{TUNEJ=x||{};for(const k in TUNEJ) if(TUNEJ[k].hfa!=null) LEAGUE_HFA[k]=TUNEJ[k].hfa;}).catch(()=>{}),
       fetch("data/predlog.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(x=>{PREDL=x||{}}).catch(()=>{}),
       fetch("data/props.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(x=>{PROPS=x||{}}).catch(()=>{}),
+      fetch("data/recap.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(x=>{RECAP=x}).catch(()=>{}),
       fetch("data/mybets.json?t="+Date.now()).then(r=>r.ok?r.json():[]).then(importBets).catch(()=>{})
     ]);
     DATA=g; CLOSES=c||{}; PLAYS=pl||{};
@@ -418,7 +422,7 @@ function header(){
   const games=allGames().filter(g=>g.state!=="post");
   const counts={all:games.length}; for(const g of games) counts[g.lg]=(counts[g.lg]||0)+1;
   const keys=["all",...DATA.leagues.map(l=>l.key)];
-  document.getElementById("lgchips").innerHTML = (tab==="bets"||tab==="how"||tab==="record")?"":
+  document.getElementById("lgchips").innerHTML = (tab==="bets"||tab==="how"||tab==="record"||tab==="report")?"":
     keys.map(k=>`<button class="chip ${lg===k?"on":""}" data-lg="${k}">${k==="all"?"⭐ All":ICON[k]+" "+LG[k]}<span class="n">${counts[k]||0}</span></button>`).join("");
 }
 
@@ -726,7 +730,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v31";
+const VERSION="v32";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -743,7 +747,7 @@ function toggleGame(id){
   if(!ok) render();
 }
 function tapOpen(ev,id){
-  if(ev.target.closest("[data-log]")||ev.target.closest("[data-ttlog]")||ev.target.closest("[data-more]")) return;
+  if(ev.target.closest("[data-log]")||ev.target.closest("[data-ttlog]")||ev.target.closest("[data-more]")||ev.target.closest("[data-bcwrap]")) return;
   ev.stopPropagation(); toggleGame(id);
 }
 function tapRow(ev,id){
@@ -852,7 +856,7 @@ function bcEval(g,mk,line,price){
   }
   const ev=f[0]*(d-1)-(1-f[0]-f[1]), pm=m?m[0]/Math.max(1e-9,1-m[1]):null;
   let tier="PASS"; if(ev>=0.02&&!(pm!=null&&pm<0.47)) tier=(ev>=0.04&&(pm==null||pm>=0.52))?"STRONG":"PLAY";
-  return {ev,pm,tier,fairTxt,label,mkt,side,team,diff,price:pr,listed:price};
+  return {ev,pm,tier,fairTxt,label,mkt,side,team,diff,price:pr,listed:price,pw:f[0],pp:f[1]};
 }
 const BCR={};
 function bcRun(gid){
@@ -866,7 +870,7 @@ function bcRun(gid){
   out.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
     <div><b style="color:${col};font-size:15px">${r.tier==="STRONG"?"★ STRONG":r.tier==="PLAY"?"✓ PLAY":"✗ PASS"}</b> <span class="mono">${r.ev>=0?"+":""}${(r.ev*100).toFixed(1)}% EV</span>
      <div style="font-size:12px;margin-top:2px">${esc(r.label)} · ${r.fairTxt} · <b>${dd>0?dd+" pts better":dd<0?Math.abs(dd)+" pts worse":"right on fair"}</b>${r.pm!=null?` · mine ${(r.pm*100).toFixed(0)}%`:""}${r.listed!==r.price?` · ${am(r.listed)} pays +100`:""}</div></div>
-    ${r.tier!=="PASS"?`<button class="addb sm" data-bclog="${gid}" aria-label="Log">＋</button>`:""}</div>`;
+    <div style="display:flex;gap:6px">${r.tier!=="PASS"?`<button class="addb sm" data-bclog="${gid}" aria-label="Log">＋</button>`:""}<button class="btn ghost" data-bcparlay="${gid}" style="padding:4px 8px;font-size:11px">＋ Parlay</button></div></div>`;
   BCR[gid]=r; BCR[gid].lineVal=line;
 }
 document.addEventListener("input",ev=>{ const x=ev.target.closest("[data-bc]"); if(x) bcRun(x.dataset.bc); });
@@ -877,7 +881,7 @@ document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-bclog]"
     line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:"My Book",fromPick:false});
   store.set(bs); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`;
 },true);
-function viewPlays(){ return watchRows()+viewPlays_(); }
+function viewPlays(){ return recapCard()+watchRows()+viewPlays_(); }
 function viewPlays_(){
   rebalance();
   const gs=filtered();
@@ -911,6 +915,101 @@ function viewPlays_(){
   const tp=ttPlays(gs); if(tp.length) h+=`<h2 class="sec"><span>Team totals</span><span>${tp.length} plays</span></h2><div class="meta" style="margin:0 2px 8px">Assumes your book hangs the fair number at -110. If your book's line is better than "fair", it's even stronger; worse, skip it.</div>`+tp.map(ttRow).join("");
   return h;
 }
+/* ---------- morning recap card ---------- */
+function recapCard(){
+  const R=RECAP; if(!R||R.day!==ETday(new Date().toISOString())) return "";
+  const p=R.page||{}, m=R.mine||{}, $=v=>(v>=0?"+":"-")+"$"+Math.abs(Math.round(v));
+  return `<div class="game" style="padding:12px;margin-bottom:12px;border-color:var(--strong)"><b>🌅 Morning recap</b>
+   <div style="font-size:13px;margin-top:6px">Yesterday — page plays <b>${p.w||0}-${p.l||0}${p.p?"-"+p.p:""}</b> (${$(p.profit||0)})${p.clv!=null?` · CLV ${p.clv>0?"+":""}${p.clv} · beat close ${p.beat}%`:""}</div>
+   <div style="font-size:13px">Your bets <b>${m.w||0}-${m.l||0}${m.p?"-"+m.p:""}</b> (${$(m.profit||0)})</div>
+   ${(R.best||[]).length?`<div style="font-size:13px;margin-top:6px">Today's best: ${R.best.map(b=>`<b>${esc(b.label)}</b> <span class="meta">(${esc(b.game)}, +${b.ev}%)</span>`).join(" · ")}</div>`:""}</div>`;
+}
+/* ---------- report card ---------- */
+function viewReport(){
+  const days=repPer==="all"?1e9:+repPer, since=Date.now()-days*864e5;
+  const inPer=s=>{const t=new Date(s).getTime(); return !isNaN(t)&&t>=since};
+  const P=Object.values(PLAYS).filter(p=>p.status==="open"&&p.res&&inPer(p.start));
+  const stat=(arr,pf,cf)=>{ const w=arr.filter(x=>x.res==="W").length,l=arr.filter(x=>x.res==="L").length,pu=arr.filter(x=>x.res==="P").length;
+    const net=arr.reduce((s,x)=>s+pf(x),0), risk=arr.reduce((s,x)=>s+(x.stake||0),0); const cl=arr.map(cf).filter(v=>v!=null);
+    return {w,l,pu,n:arr.length,net,roi:risk?net/risk*100:null,clv:cl.length?cl.reduce((a,b)=>a+b,0)/cl.length:null,beat:cl.length?Math.round(100*cl.filter(v=>v>0).length/cl.length):null}; };
+  const row=(name,a)=>`<tr><td>${name}</td><td class="mono">${a.w}-${a.l}${a.pu?"-"+a.pu:""}</td><td class="mono" style="color:${a.net>=0?"var(--play)":"var(--nobet)"}">${a.net>=0?"+":"-"}$${Math.abs(a.net).toFixed(0)}</td><td class="mono">${a.roi==null?"–":(a.roi>0?"+":"")+a.roi.toFixed(1)+"%"}</td><td class="mono">${a.clv==null?"–":(a.clv>0?"+":"")+a.clv.toFixed(2)}</td><td class="mono">${a.beat==null?"–":a.beat+"%"}</td></tr>`;
+  const tbl=(title,rows)=>`<h2 class="sec"><span>${title}</span><span></span></h2><div class="game" style="padding:8px;overflow-x:auto"><table style="width:100%;font-size:12.5px;border-collapse:collapse"><tr style="color:var(--mut);text-align:left"><th></th><th>Record</th><th>Profit</th><th>ROI</th><th>CLV</th><th>Beat close</th></tr>${rows.join("")}</table></div>`;
+  const pp=x=>x.profit||0, pc=x=>x.clv;
+  const isTT=x=>/team total/i.test(x.label||"")||x.mk==="tt";
+  let h=`<div class="chips" style="margin:0 0 10px">${[["7","Last 7 days"],["30","Last 30 days"],["all","All time"]].map(([k,t])=>`<button class="chip ${repPer===k?"on":""}" data-rper="${k}">${t}</button>`).join("")}</div>`;
+  if(!P.length) h+=`<div class="empty"><b>📊</b>No graded page plays in this window yet.</div>`;
+  else {
+    h+=tbl("Page plays",[row("All plays",stat(P,pp,pc)),row("★ STRONG",stat(P.filter(p=>p.tier==="STRONG"),pp,pc)),row("PLAY",stat(P.filter(p=>p.tier!=="STRONG"),pp,pc))]);
+    h+=tbl("By league",["nfl","nba","cbb","cfb"].map(k=>[k,P.filter(p=>p.lg===k)]).filter(([,a])=>a.length).map(([k,a])=>row(LG[k]||k,stat(a,pp,pc))));
+    h+=tbl("By bet type",[["Spreads",p=>p.mk==="spread"],["Totals",p=>p.mk==="total"],["Team totals",isTT],["Moneylines",p=>p.mk==="ml"]].map(([n,f])=>[n,P.filter(f)]).filter(([,a])=>a.length).map(([n,a])=>row(n,stat(a,pp,pc))));
+  }
+  const B=store.get().filter(b=>b.res&&b.gid&&inPer(new Date(betDay(b)+"T12:00:00").toISOString()));
+  const pageKey=new Set(Object.values(PLAYS).map(p=>p.game+"|"+p.label));
+  const isPage=b=>{ const g=allGames().find(x=>x.id===b.gid), c=CLOSES[b.gid]; return Object.values(PLAYS).some(p=>p.label===b.label&&p.start&&((g&&p.start===g.start)||(c&&p.start===c.start))); };
+  if(B.length){
+    const bp=x=>profit(x), bc=x=>x.clv;
+    h+=tbl("Your bets",[row("All your bets",stat(B,bp,bc)),row("From page plays",stat(B.filter(isPage),bp,bc)),row("Your own picks",stat(B.filter(b=>!isPage(b)),bp,bc))]);
+  }
+  h+=`<div class="meta" style="margin:10px 2px">CLV = points better (+) or worse (−) than the closing line. Beating the close most of the time is the best sign the edge is real; records need ~100 bets to mean much.</div>`;
+  return h;
+}
+/* ---------- middle finder ---------- */
+function middleRows(gs){
+  const out=[];
+  for(const g of gs){ if(g.state!=="pre") continue;
+    const bs=(g.books||[]).filter(b=>b.sp!=null&&b.sp_h&&b.sp_a&&!/open|consensus/i.test(b.book)); if(bs.length<2) continue;
+    const hi=bs.reduce((a,b)=>b.sp>a.sp?b:a), lo=bs.reduce((a,b)=>b.sp<a.sp?b:a); const gap=hi.sp-lo.sp;
+    const key=g.lg==="nfl"&&[3,7].some(k=>(-hi.sp<k&&k< -lo.sp)||(-hi.sp< -k&& -k< -lo.sp));
+    if(gap<2&&!(key&&gap>=1)) continue;
+    const e=g.edge||{}, mu=e.fair_sp!=null?-e.fair_sp:-(g.odds||{}).sp, [sg]=SIG[g.lg]||[12,15];
+    const pH=sideProbs(g.lg,mu,sg,-hi.sp,1), pA=sideProbs(g.lg,mu,sg,-lo.sp,-1);
+    let mid=0; for(let m=Math.ceil(-hi.sp+1e-9);m<= -lo.sp+1e-9;m++){ if(m> -hi.sp&&m< -lo.sp){ mid+=Ncdf((m+.5-mu)/sg)-Ncdf((m-.5-mu)/sg);} }
+    const ev=(pH[0]*(dec_(hi.sp_h)-1)-(1-pH[0]-pH[1]))+(pA[0]*(dec_(lo.sp_a)-1)-(1-pA[0]-pA[1]));
+    out.push({g,hi,lo,mid,ev});
+  }
+  return out.sort((a,b)=>b.mid-a.mid).slice(0,12);
+}
+function middlesSection(gs){
+  const rows=middleRows(gs); if(!rows.length) return "";
+  const sp=v=>(v>0?"+":"")+v;
+  return `<div class="tog" data-mids style="cursor:pointer"><span>🎯 Middles <span style="color:var(--mut)">(${rows.length})</span></span><span style="color:var(--mut)">${showMids?"▲":"▼"}</span></div>`+(showMids?rows.map(({g,hi,lo,mid,ev})=>{
+    const H=esc(g.home.short||g.home.abbr), A=esc(g.away.short||g.away.abbr);
+    return `<div class="game" style="padding:10px 12px;margin-bottom:8px" data-sgo="${g.id}"><b>${ICON[g.lg]||""} ${A} @ ${H}</b> <span class="meta" style="font-size:12px">${tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"})}</span>
+     <div style="font-size:12px;margin-top:3px">${H} ${sp(hi.sp)} (${am(hi.sp_h)}, ${esc(hi.book)}) + ${A} ${sp(-lo.sp)} (${am(lo.sp_a)}, ${esc(lo.book)})<br>Both win about <b>${(mid*100).toFixed(1)}%</b> of the time · combined EV <b style="color:${ev>=0?"var(--play)":"var(--nobet)"}">${ev>=0?"+":""}${(ev*100).toFixed(1)}%</b> of one stake</div></div>`;}).join(""):"");
+}
+let showMids=false;
+/* ---------- key injuries on a bet ---------- */
+function injLine(b){
+  if(b.res||!b.gid) return ""; const g=allGames().find(x=>x.id===b.gid); if(!g||g.state==="post") return "";
+  const out=[]; for(const a of (g.edge&&g.edge.adj)||[]){ if(!a.includes(": ")) continue; const [tm,rest]=a.split(": ");
+    for(const part of rest.split(/;\s*/)){ const m=part.match(/(.+?) (Out|Doubtful)\s*[−-]([\d.]+)/); if(m&&+m[3]>=1.5) out.push(`${esc(m[1])} ${m[2]} (${esc(tm)}, ~${m[3]} pts)`); } }
+  return out.length?`<div style="font-size:11.5px;color:var(--strong);margin:2px 0">🚑 ${out.slice(0,3).join(" · ")}</div>`:"";
+}
+/* ---------- parlay checker ---------- */
+const PBOOST=0.20; // Coach's book adds ~20 cents per $1 to parlay winnings (his estimate)
+function saveParlay(){ try{localStorage.setItem("ss_parlay",JSON.stringify(PARLAY))}catch(e){} }
+function openParlay(){
+  const G=allGames(); const legs=PARLAY.map(l=>{ const g=G.find(x=>x.id===l.gid); const r=g&&g.state==="pre"?bcEval(g,l.mk,l.line,l.listed):null; return {l,g,r}; });
+  const ok=legs.filter(x=>x.r);
+  const P=ok.reduce((a,x)=>a*(x.r.pw/Math.max(1e-9,1-x.r.pp)),1), dec=ok.reduce((a,x)=>a*dec_(x.l.listed),1);
+  const win=(dec-1)+PBOOST, ev=P*win-(1-P);
+  const warn=[]; const byG={}; for(const x of legs){(byG[x.l.gid]=byG[x.l.gid]||[]).push(x)}
+  for(const id in byG){ const a=byG[id]; if(a.length<2) continue; const nm=a[0].g?`${a[0].g.away.short} @ ${a[0].g.home.short}`:"a game";
+    const opp=a.some(x=>a.some(y=>x!==y&&x.l.mk.slice(0,2)===y.l.mk.slice(0,2)&&x.l.mk!==y.l.mk));
+    warn.push(opp?`❌ ${nm}: you have both sides — these cancel out`:`⚠️ ${nm}: 2 legs from the same game move together (odds shown assume they don't)`); }
+  for(const x of legs) if(!x.r) warn.push(`⚠️ ${esc(x.l.label)}: game started or not found — left out of the math`);
+  const el=document.getElementById("sheetIn");
+  el.innerHTML=`<h3>🧮 Parlay checker</h3><div class="meta">Add legs with "＋ Parlay" in any game's "Check my book's line". Your book's +$0.20 per $1 boost is included (your estimate).</div>
+   ${legs.length?legs.map((x,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(x.l.label)}</b> <span class="mono">${am(x.l.listed)}</span><div class="meta" style="font-size:12px">${x.g?esc(x.g.away.short+" @ "+x.g.home.short):""}${x.r?` · hits ${(x.r.pw*100).toFixed(0)}% · ${x.r.fairTxt}`:""}</div></div><button class="btn ghost" data-prm="${i}" style="padding:4px 10px">✕</button></div>`).join(""):`<div class="empty" style="padding:20px"><b>➕</b>No legs yet.</div>`}
+   ${ok.length>=2?`<div class="vline" style="margin-top:12px">${ok.length} legs · true chance all hit <b>${(P*100).toFixed(1)}%</b><br>Pays ${(win>=1?"+"+Math.round(win*100):"-"+Math.round(100/win))} with boost ($10 wins $${(win*10).toFixed(2)})<br><b style="font-size:15px;color:${ev>=0.02?"var(--play)":ev>=0?"var(--strong)":"var(--nobet)"}">${ev>=0?"+":""}${(ev*100).toFixed(1)}% EV — ${ev>=0.02?"✓ worth it":ev>=0?"about break-even":"✗ pass"}</b></div>`:""}
+   ${warn.length?`<div style="margin-top:10px;font-size:12.5px">${warn.join("<br>")}</div>`:""}
+   <div class="row2" style="margin-top:12px"><button class="btn ghost" id="pclear">Clear all</button><button class="btn ghost" id="closeS">Close</button></div>`;
+  document.getElementById("sheet").classList.add("on");
+  document.getElementById("closeS").onclick=closeSheet;
+  document.getElementById("pclear").onclick=()=>{PARLAY=[];saveParlay();openParlay()};
+  el.querySelectorAll("[data-prm]").forEach(b=>b.onclick=()=>{PARLAY.splice(+b.dataset.prm,1);saveParlay();openParlay()});
+}
+function viewReport_unused(){}
 /* ---------- watch list (target numbers) ---------- */
 function watches(){ try{return JSON.parse(localStorage.getItem("ss_watch")||"[]")}catch(e){return []} }
 function setWatches(v){ try{localStorage.setItem("ss_watch",JSON.stringify(v))}catch(e){} }
@@ -975,7 +1074,7 @@ function viewBoard(){
   if(q){const s=q.toLowerCase(); gs=gs.filter(g=>[g.home.name,g.away.name,g.home.abbr,g.away.abbr].join(" ").toLowerCase().includes(s))}
   let h=`<div class="chips" style="margin:0 0 10px">${[["today","Today"],["tomorrow","Tomorrow"],["all","All upcoming"]].map(([k,t])=>`<button class="chip ${boardDay===k?"on":""}" data-bday="${k}">${t}</button>`).join("")}</div>
    <input class="search" id="q" placeholder="Search a team…" value="${esc(q)}">
-   <div class="tog"><span>Show plays only</span><div class="sw ${playsOnly?"on":""}" id="po"></div></div>`+moversSection(filtered());
+   <div class="tog"><span>Show plays only</span><div class="sw ${playsOnly?"on":""}" id="po"></div></div>`+moversSection(filtered())+middlesSection(filtered());
   if(!gs.length) return h+`<div class="empty"><b>📭</b>No games match.</div>`;
   const byDay={}; for(const g of gs){(byDay[dayKey(g.start)]=byDay[dayKey(g.start)]||[]).push(g)}
   for(const [d,list] of Object.entries(byDay)){
@@ -1145,7 +1244,7 @@ function liveLine(b){
 function betRow(b){
   return `<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}${b.auto?`<small style="display:block;font-size:8px;font-weight:600;opacity:.7">FINAL</small>`:""}</div>
     <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${b.listed!=null&&b.listed!==b.price?`<s>${am(b.listed)}</s> `:""}${am(b.price)}</span></b>
-    ${liveLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
+    ${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
     ${b.auto?`<div style="color:var(--mut);font-size:11px;font-weight:700;text-align:center">🔒<br>final</div>`:`<div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}<button data-del="${b.at}">✕</button></div>`}</div>`;
 }
 
@@ -1490,7 +1589,7 @@ function render(){
   document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
   const m=document.getElementById("main");
   if(!DATA){ m.innerHTML=`<div class="empty"><b>⏳</b>First data pull is running. Check back in a few minutes.</div>`; return; }
-  m.innerHTML = tab==="plays"?viewPlays():tab==="board"?viewBoard():viewBets();
+  m.innerHTML = tab==="plays"?viewPlays():tab==="board"?viewBoard():tab==="report"?viewReport():viewBets();
   if(false) m.innerHTML+=`<details style="margin:20px 0;color:var(--mut);font-size:11px"><summary>Last refresh log</summary><pre style="white-space:pre-wrap">${esc(DATA.log.join("\n"))}</pre></details>`;
   const qi=document.getElementById("q"); if(qi){ qi.oninput=e=>{q=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById("q");n.focus();n.setSelectionRange(pos,pos)} }
   const po=document.getElementById("po"); if(po) po.onclick=()=>{playsOnly=!playsOnly;render()};
@@ -1501,6 +1600,11 @@ document.addEventListener("click",e=>{
   const c=e.target.closest("[data-lg]"); if(c){lg=c.dataset.lg;render();return}
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
   const uw=e.target.closest("[data-unwatch]"); if(uw){ e.stopPropagation(); setWatches(watches().filter(w=>String(w.at)!==uw.dataset.unwatch)); render(); return; }
+  if(e.target.closest("#parlayBtn")){ openParlay(); return; }
+  if(e.target.closest("[data-mids]")){ showMids=!showMids; render(); return; }
+  const rp=e.target.closest("[data-rper]"); if(rp){ repPer=rp.dataset.rper; render(); return; }
+  const bpl=e.target.closest("[data-bcparlay]"); if(bpl){ e.stopPropagation(); const gid=bpl.dataset.bcparlay, r=BCR[gid], w=document.querySelector(`[data-bcwrap="${gid}"]`); if(!r||!w) return;
+    PARLAY.push({gid,mk:w.querySelector('[data-f="mk"]').value,line:r.lineVal,listed:r.listed,label:r.label}); saveParlay(); bpl.textContent=`✓ In parlay (${PARLAY.length})`; return; }
   if(e.target.closest("[data-movers]")){ showMovers=!showMovers; render(); return; }
   const bw=e.target.closest("[data-bcwatch]"); if(bw){ const gid=bw.dataset.bcwatch, w=document.querySelector(`[data-bcwrap="${gid}"]`), g=allGames().find(x=>x.id===gid);
     const mk=w.querySelector('[data-f="mk"]').value, line=parseFloat(w.querySelector('[data-f="line"]').value);
