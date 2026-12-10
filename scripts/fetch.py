@@ -1307,6 +1307,8 @@ def evaluate(key, L, g, rt, inj):
         return v[len(v) // 2] if v else None
     ref_sp = pin.get("sp") if pin and pin.get("sp") is not None else med([b.get("sp") for b in books])
     ref_tot = pin.get("tot") if pin and pin.get("tot") is not None else med([b.get("tot") for b in books])
+    _mlv = [devig(b["ml_h"], b["ml_a"]) for b in books if b.get("ml_h") and b.get("ml_a")]
+    ref_ml = devig(pin["ml_h"], pin["ml_a"]) if pin and pin.get("ml_h") and pin.get("ml_a") else med(_mlv)
     clean = []
     for b in books:
         b = dict(b)
@@ -1314,6 +1316,10 @@ def evaluate(key, L, g, rt, inj):
             log(f"    dropped {b.get('book')} spread {b['sp']} vs {ref_sp} ({aw['short']} @ {hm['short']})"); b["sp"] = None
         if ref_tot is not None and b.get("tot") is not None and abs(b["tot"] - ref_tot) > 7:
             log(f"    dropped {b.get('book')} total {b['tot']} vs {ref_tot} ({aw['short']} @ {hm['short']})"); b["tot"] = None
+        if ref_ml is not None and b.get("ml_h") and b.get("ml_a"):
+            pv = devig(b["ml_h"], b["ml_a"])
+            if pv is None or abs(pv - ref_ml) > 0.08:   # flipped / stale moneyline (e.g. sides swapped)
+                log(f"    dropped {b.get('book')} moneyline {b['ml_a']}/{b['ml_h']} ({aw['short']} @ {hm['short']})"); b["ml_h"] = b["ml_a"] = None
         clean.append(b)
     books = clean
     # fair price: Pinnacle first, else consensus of 2+ books
