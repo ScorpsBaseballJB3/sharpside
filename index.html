@@ -271,7 +271,7 @@ async function load(){
     if(DATA&&DATA.leagues){ const ORD=["nfl","nba","cbb","cfb"]; DATA.leagues.sort((x,y)=>ORD.indexOf(x.key)-ORD.indexOf(y.key)); }
   }catch(e){ DATA=null }
   autoGrade();
-  render();
+  if(!window._loaded){ window._loaded=true; render(); } else softRender();
   liveProps(); liveScores(); autoRefreshIfStale();
 }
 /* ---------- refresh lines from the page (GitHub Actions) ---------- */
@@ -363,10 +363,16 @@ async function liveScores(){
   }
   if(changed){ LIVE_AT=new Date(); autoGrade(); softRender(); }
 }
+/* never redraw under a finger: background refreshes wait until taps settle */
+let _touchAt=0,_fingerDown=false,_pendingSoft=null;
+["touchstart","pointerdown"].forEach(ev=>document.addEventListener(ev,()=>{_touchAt=Date.now();_fingerDown=true},{passive:true,capture:true}));
+["touchend","touchcancel","pointerup","pointercancel"].forEach(ev=>document.addEventListener(ev,()=>{_touchAt=Date.now();_fingerDown=false},{passive:true,capture:true}));
+window.addEventListener("scroll",()=>{_touchAt=Date.now()},{passive:true});
 function softRender(){
+  if(_fingerDown||Date.now()-_touchAt<2000){ clearTimeout(_pendingSoft); _pendingSoft=setTimeout(softRender,1200); return; }
   const ae=document.activeElement;
   if(document.getElementById("sheet").classList.contains("on")) return;
-  if(ae&&ae.id==="q") return;
+  if(ae&&(ae.id==="q"||ae.tagName==="INPUT"||ae.tagName==="TEXTAREA")) return;
   render();
 }
 
@@ -725,7 +731,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v39";
+const VERSION="v40";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
