@@ -47,6 +47,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Backtest results Dec 10: totals model miss improved NFL 11.34->11.16, NBA 16.0->15.26, CBB 14.27->13.19 (close 10.36/14.01/12.93). NFL spreads 9.64->9.46 with EPA (close 8.94).
 - CFB closing lines still not backfilling from Action Network (0 of 901) - not fixed; season nearly over.
 
+- Dec 10 (v39): Day ticket redrawn as a betslip (black header, a box per bet: pick+line, odds, game/time, "Line from <book>", WAGER and TO WIN boxes; footer Total Wager + Total Potential Winnings; -110 pays even money in to-win). "Check my book" has moneyline options (type the odds). Best-line finder ignores off-market lines (halves/quarters) and values a point at ~4%.
 - Dec 10: REAL LINES ONLY. Removed the synthetic "My Book" (median line at -110). Every play is judged at a real book's posted line; exact -110 at any book = +100 for him (he can get any book's number). Team totals use Pinnacle's real line and prices.
 - Dec 10 (v38): FanDuel player props (free event-page API, _ak key is FanDuel's public site key) for NFL+NBA games within 40h: shown next to Pinnacle ("FD line"), FD-only props added (marked FD), blended fair = 70% Pinnacle + 30% FanDuel when same line; prop sheet shows best Over/Under line between the two.
 
