@@ -1,6 +1,6 @@
 name: Refresh loop
 # GitHub often skips 15-minute cron runs. This starts a few times a day and then
-# refreshes every 15 minutes for ~5 hours, then starts the next run itself (non-stop chain;
+# refreshes every 5 minutes for ~5 hours, then starts the next run itself (non-stop chain;
 # crons are only a backup). Skips fetching 2-6 AM ET.
 on:
   schedule:
@@ -30,6 +30,7 @@ jobs:
           git config user.email "actions@users.noreply.github.com"
           end=$(( $(date +%s) + 315*60 ))
           while [ "$(date +%s)" -lt "$end" ]; do
+            t0=$(date +%s)
             h=$(TZ=America/New_York date +%H)
             if [ "$h" -ge 2 ] && [ "$h" -lt 6 ]; then echo "overnight, sleeping"; sleep 900; continue; fi
             git pull -q --rebase -X theirs origin main || git reset -q --hard origin/main
@@ -40,7 +41,8 @@ jobs:
               git pull -q --rebase -X ours origin main || true
               git push -q || echo "push failed, next round"
             fi
-            sleep 900
+            # every 5 minutes, start to start
+            left=$(( 300 - ($(date +%s) - t0) )); if [ "$left" -gt 0 ]; then sleep "$left"; fi
           done
       - name: Start the next loop (GitHub skips crons, so the loop restarts itself)
         if: always()

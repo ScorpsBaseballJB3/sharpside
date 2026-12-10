@@ -106,3 +106,8 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - 5: model unchanged (keeps re-earning trust daily).
 - DraftKings direct: 403 from GitHub on main lines too (same as props). Left in (fails quietly in <1s); DraftKings still comes via Action Network (via feed).
 - Direct books: Pinnacle, FanDuel, Bovada (flag direct=True). Via Action Network feed: DraftKings, BetMGM, Caesars (=RI), BetRivers, bet365, ESPN BET, Fanatics, Bally Bet.
+
+## v49 (Dec 10) — 5-minute lines
+- refresh-loop now runs fetch every 5 min (start to start). Page reloads data every 5 min and reads data/*.json from raw.githubusercontent.com (no Pages rebuild wait; falls back to the site copy).
+- Slip bets not yet sent still follow the best line; when it changes the row shows "↕ Line moved — was <old line/price/book>" for 3 hours.
+- Note: GitHub Pages has a soft limit of ~10 builds/hour; data commits every 5 min can exceed it. Data is read from raw so plays still update; only code updates may lag.

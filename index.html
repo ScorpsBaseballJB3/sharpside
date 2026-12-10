@@ -258,17 +258,20 @@ const nowMs = () => Date.now();
 /* his book: any price from -110 to -101 pays even money (+100) */
 const emv = p => (p!=null&&Math.round(p)>=-110&&Math.round(p)<=-101)?100:p;
 
+/* data comes straight from the repo (updates within ~5 min of each refresh, no Pages rebuild wait); falls back to the site copy */
+const RAW="https://raw.githubusercontent.com/ScorpsBaseballJB3/sharpside/main/";
+function dfetch(u){ return fetch(RAW+u,{cache:"no-store"}).then(r=>r.ok?r:fetch(u)).catch(()=>fetch(u)); }
 async function load(){
   try{
     const [g,c,pl] = await Promise.all([
-      fetch("data/games.json?t="+Date.now()).then(r=>r.ok?r.json():null),
-      fetch("data/closes.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({})),
-      fetch("data/plays.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({})),
-      fetch("data/tune.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(x=>{TUNEJ=x||{};for(const k in TUNEJ) if(TUNEJ[k].hfa!=null) LEAGUE_HFA[k]=TUNEJ[k].hfa;}).catch(()=>{}),
-      fetch("data/predlog.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(x=>{PREDL=x||{}}).catch(()=>{}),
-      fetch("data/props.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(x=>{PROPS=x||{}}).catch(()=>{}),
-      fetch("data/recap.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(x=>{RECAP=x}).catch(()=>{}),
-      fetch("data/mybets.json?t="+Date.now()).then(r=>r.ok?r.json():[]).then(importBets).catch(()=>{})
+      dfetch("data/games.json?t="+Date.now()).then(r=>r.ok?r.json():null),
+      dfetch("data/closes.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({})),
+      dfetch("data/plays.json?t="+Date.now()).then(r=>r.ok?r.json():{}).catch(()=>({})),
+      dfetch("data/tune.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(x=>{TUNEJ=x||{};for(const k in TUNEJ) if(TUNEJ[k].hfa!=null) LEAGUE_HFA[k]=TUNEJ[k].hfa;}).catch(()=>{}),
+      dfetch("data/predlog.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(x=>{PREDL=x||{}}).catch(()=>{}),
+      dfetch("data/props.json?t="+Date.now()).then(r=>r.ok?r.json():{}).then(x=>{PROPS=x||{}}).catch(()=>{}),
+      dfetch("data/recap.json?t="+Date.now()).then(r=>r.ok?r.json():null).then(x=>{RECAP=x}).catch(()=>{}),
+      dfetch("data/mybets.json?t="+Date.now()).then(r=>r.ok?r.json():[]).then(importBets).catch(()=>{})
     ]);
     DATA=g; CLOSES=c||{}; PLAYS=pl||{};
     /* his RI Sportsbook takes its prices from Caesars: label it so it's easy to spot */
@@ -302,7 +305,7 @@ async function triggerRefresh(mode,silent){
 async function pollRefresh(){
   if(!REFRESHING) return;
   if(Date.now()-REFRESHING.at>6*60e3){ REFRESHING=null; header(); return; }
-  try{ const g=await fetch("data/games.json?t="+Date.now()).then(r=>r.json());
+  try{ const g=await dfetch("data/games.json?t="+Date.now()).then(r=>r.json());
     if(g&&g.updated&&g.updated!==REFRESHING.since){ REFRESHING=null; await load(); return; } }catch(e){}
   setTimeout(pollRefresh,15000);
 }
@@ -755,7 +758,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v48";
+const VERSION="v49";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -963,7 +966,9 @@ function refreshPending(){
     const bl=bestLine(g,b.mk,b.side,b.team), bt=bl&&bestTxt(g,{mk:b.mk,side:b.side,team:b.team,label:b.label});
     if(!bl||!bt) continue;
     const eff=emv(bl.price);
-    if(b.line!==bl.line||b.listed!==bl.price||b.book!==bl.book){ Object.assign(b,{label:bt.txt,line:bl.line,listed:bl.price,price:eff,book:bl.book}); ch=true; }
+    if(b.line!==bl.line||b.listed!==bl.price||b.book!==bl.book){
+      const was=`${b.label} ${am(b.listed)} (${b.book||""})`;
+      Object.assign(b,{label:bt.txt,line:bl.line,listed:bl.price,price:eff,book:bl.book,moved:{was,at:Date.now()}}); ch=true; }
   }
   if(ch) store.set(bs);
 }
@@ -1450,7 +1455,7 @@ function liveLine(b){
 function betRow(b){
   return `<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}${b.auto?`<small style="display:block;font-size:8px;font-weight:600;opacity:.7">FINAL</small>`:""}</div>
     <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${b.listed!=null&&b.listed!==b.price?`<s>${am(b.listed)}</s> `:""}${am(b.price)}</span></b>
-    ${b.pending&&!b.res?`<div style="font-size:11.5px;color:var(--strong);margin:2px 0">⏳ Not sent yet — following the best line (${esc(b.book||"")}) · <button class="btn ghost" data-place="${b.at}" style="padding:1px 8px;font-size:11px">Mark placed</button></div>`:""}${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
+    ${b.pending&&!b.res&&b.moved&&Date.now()-b.moved.at<3*3600e3?`<div style="font-size:11.5px;color:var(--lean);margin:2px 0">↕ Line moved — was ${esc(b.moved.was)}</div>`:""}${b.pending&&!b.res?`<div style="font-size:11.5px;color:var(--strong);margin:2px 0">⏳ Not sent yet — following the best line (${esc(b.book||"")}) · <button class="btn ghost" data-place="${b.at}" style="padding:1px 8px;font-size:11px">Mark placed</button></div>`:""}${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
     ${b.auto?`<div style="color:var(--mut);font-size:11px;font-weight:700;text-align:center">🔒<br>final</div>`:`<div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}<button data-del="${b.at}">✕</button></div>`}</div>`;
 }
 
@@ -1857,7 +1862,7 @@ document.addEventListener("click",e=>{
 });
 function confirmDel(btn){ if(btn.dataset.armed){return true} btn.dataset.armed=1; btn.textContent="Sure?"; setTimeout(()=>{btn.textContent="✕";delete btn.dataset.armed},2500); return false; }
 load();
-setInterval(load, 10*60*1000);
+setInterval(load, 5*60*1000);  /* lines refresh every 5 min */
 setInterval(()=>{ if(!document.hidden){ liveProps(); liveScores(); } }, 90*1000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) load(); });
 </script>
