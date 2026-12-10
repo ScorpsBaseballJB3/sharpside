@@ -726,7 +726,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v29";
+const VERSION="v30";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -829,6 +829,7 @@ function bookCheck(g){
     <div class="row2"><div><label>Your line</label><input data-bc="${g.id}" data-f="line" inputmode="decimal" placeholder="e.g. -3.5 or 69.5"></div>
     <div><label>Odds</label><input data-bc="${g.id}" data-f="price" inputmode="numeric" value="-110"></div></div>
     <div data-bcres="${g.id}" class="meta" style="margin-top:8px">Type your book's line to check it.</div>
+    <button class="btn ghost" data-bcwatch="${g.id}" style="width:100%;margin-top:8px;padding:8px">☆ Watch for this number (or better)</button>
    </div>`;
 }
 function bcEval(g,mk,line,price){
@@ -876,7 +877,8 @@ document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-bclog]"
     line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:"My Book",fromPick:false});
   store.set(bs); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`;
 },true);
-function viewPlays(){
+function viewPlays(){ return watchRows()+viewPlays_(); }
+function viewPlays_(){
   rebalance();
   const gs=filtered();
   const all=gs.filter(g=>g.state==="pre"&&["PLAY","LEAN"].includes(g.edge?.verdict)&&g.edge.pick).sort((a,b)=>a.start.localeCompare(b.start)||(b.edge.pick?.ev||0)-(a.edge.pick?.ev||0));
@@ -909,6 +911,60 @@ function viewPlays(){
   const tp=ttPlays(gs); if(tp.length) h+=`<h2 class="sec"><span>Team totals</span><span>${tp.length} plays</span></h2><div class="meta" style="margin:0 2px 8px">Assumes your book hangs the fair number at -110. If your book's line is better than "fair", it's even stronger; worse, skip it.</div>`+tp.map(ttRow).join("");
   return h;
 }
+/* ---------- watch list (target numbers) ---------- */
+function watches(){ try{return JSON.parse(localStorage.getItem("ss_watch")||"[]")}catch(e){return []} }
+function setWatches(v){ try{localStorage.setItem("ss_watch",JSON.stringify(v))}catch(e){} }
+function curLine(g,mk){
+  const o=g.odds||{}, e=g.edge||{};
+  if(mk==="sp_h") return o.sp; if(mk==="sp_a") return o.sp!=null?-o.sp:null;
+  if(mk==="ov"||mk==="un") return o.tot;
+  const m=mk.match(/^tt_(home|away)_/); if(m){ const t=(e.tt||[]).find(x=>x.team===m[1]); return t?t.line:null; }
+  return null;
+}
+function watchHit(w,cur){
+  if(cur==null) return false;
+  if(w.mk==="sp_h"||w.mk==="sp_a") return cur>=w.line;       // more points for your side = better
+  if(w.mk==="ov"||/_o$/.test(w.mk)) return cur<=w.line;      // over: lower number = better
+  return cur>=w.line;                                         // under: higher number = better
+}
+function watchRows(){
+  const ws=watches(); if(!ws.length) return "";
+  const G=allGames(), rows=[];
+  for(const w of ws){ const g=G.find(x=>x.id===w.gid); if(!g||g.state==="post") continue; const cur=curLine(g,w.mk); rows.push({w,g,cur,hit:g.state==="pre"&&watchHit(w,cur)}); }
+  if(!rows.length) return "";
+  rows.sort((a,b)=>(b.hit-a.hit)||a.g.start.localeCompare(b.g.start));
+  const fmt=(mk,v)=>v==null?"–":(mk.startsWith("sp")?(v>0?"+":"")+v:v);
+  return `<h2 class="sec"><span>🎯 Watching</span><span>${rows.filter(r=>r.hit).length} hit</span></h2>`+rows.map(({w,g,cur,hit})=>`<div class="game" style="padding:10px 12px;margin-bottom:8px;${hit?"border-color:var(--play)":""}" data-sgo="${g.id}">
+   <div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><div><b>${hit?'<span style="color:var(--play)">🎯 Target hit · </span>':""}${esc(w.label)}</b>
+   <div class="meta" style="font-size:12px">${esc(g.away.short)} @ ${esc(g.home.short)} · ${g.state==="in"?"live":tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"})} · books now ${fmt(w.mk,cur)}</div></div>
+   <button class="addb sm" data-unwatch="${w.at}" aria-label="Stop watching" style="background:transparent;color:var(--mut)">✕</button></div></div>`).join("");
+}
+/* ---------- big movers + lagging books ---------- */
+function moveInfo(g){
+  const h=(g.hist||[]).filter(x=>x.t&&x.t!=="open"&&Date.now()-new Date(x.t).getTime()<=864e5);
+  if(h.length<2) return null;
+  const pick=(k)=>{const v=h.map(x=>x[k]).filter(v=>v!=null); return v.length>=2?[v[0],v[v.length-1]]:null};
+  const ps=pick("psp")||pick("bsp"), pt=pick("ptot")||pick("btot"), bs=pick("bsp");
+  const out={};
+  if(ps&&Math.abs(ps[1]-ps[0])>=1) out.sp=ps;
+  if(pt&&Math.abs(pt[1]-pt[0])>=2) out.tot=pt;
+  const last=h[h.length-1];
+  const pp=pick("psp"); // lagging = Pinnacle moved 1+ and books are still sitting on the old side of it
+  if(pp&&last.psp!=null&&last.bsp!=null&&Math.abs(pp[1]-pp[0])>=1&&Math.abs(last.bsp-last.psp)>=1&&(last.bsp-last.psp)*(pp[1]-pp[0])<0) out.lag={b:last.bsp,p:last.psp};
+  return Object.keys(out).length?out:null;
+}
+function moversSection(gs){
+  const H=g=>esc(g.home.short||g.home.abbr), A=g=>esc(g.away.short||g.away.abbr), sp=v=>(v>0?"+":"")+v;
+  const rows=gs.filter(g=>g.state==="pre").map(g=>({g,m:moveInfo(g)})).filter(x=>x.m).sort((a,b)=>(!!b.m.lag-!!a.m.lag)||a.g.start.localeCompare(b.g.start)).slice(0,20);
+  if(!rows.length) return "";
+  return `<div class="tog" data-movers style="cursor:pointer"><span>📈 Big movers · last 24h <span style="color:var(--mut)">(${rows.length})</span></span><span style="color:var(--mut)">${showMovers?"▲":"▼"}</span></div>`+(showMovers?rows.map(({g,m})=>{
+    const bits=[];
+    if(m.sp){ const toHome=m.sp[1]<m.sp[0]; bits.push(`Spread ${H(g)} ${sp(m.sp[0])} → ${sp(m.sp[1])} · money on <b>${toHome?H(g):A(g)}</b>`); }
+    if(m.tot){ bits.push(`Total ${m.tot[0]} → ${m.tot[1]} · money on <b>${m.tot[1]>m.tot[0]?"Over":"Under"}</b>`); }
+    if(m.lag){ const homeVal=m.lag.b>m.lag.p; bits.push(`<span style="color:var(--strong)">🐢 Books lagging: books ${H(g)} ${sp(m.lag.b)}, Pinnacle ${sp(m.lag.p)} → grab <b>${homeVal?H(g)+" "+sp(m.lag.b):A(g)+" "+sp(-m.lag.b)}</b></span>`); }
+    return `<div class="game" style="padding:10px 12px;margin-bottom:8px" data-sgo="${g.id}"><b>${ICON[g.lg]||""} ${A(g)} @ ${H(g)}</b> <span class="meta" style="font-size:12px">${tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"})}</span><div style="font-size:12px;margin-top:3px">${bits.join("<br>")}</div></div>`;}).join(""):"");
+}
+let showMovers=false;
 function viewBoard(){
   const today=dayKey(new Date().toISOString());
   let gs=filtered().sort((a,b)=>(a.state==="in")-(b.state==="in")||a.start.localeCompare(b.start));
@@ -919,7 +975,7 @@ function viewBoard(){
   if(q){const s=q.toLowerCase(); gs=gs.filter(g=>[g.home.name,g.away.name,g.home.abbr,g.away.abbr].join(" ").toLowerCase().includes(s))}
   let h=`<div class="chips" style="margin:0 0 10px">${[["today","Today"],["tomorrow","Tomorrow"],["all","All upcoming"]].map(([k,t])=>`<button class="chip ${boardDay===k?"on":""}" data-bday="${k}">${t}</button>`).join("")}</div>
    <input class="search" id="q" placeholder="Search a team…" value="${esc(q)}">
-   <div class="tog"><span>Show plays only</span><div class="sw ${playsOnly?"on":""}" id="po"></div></div>`;
+   <div class="tog"><span>Show plays only</span><div class="sw ${playsOnly?"on":""}" id="po"></div></div>`+moversSection(filtered());
   if(!gs.length) return h+`<div class="empty"><b>📭</b>No games match.</div>`;
   const byDay={}; for(const g of gs){(byDay[dayKey(g.start)]=byDay[dayKey(g.start)]||[]).push(g)}
   for(const [d,list] of Object.entries(byDay)){
@@ -1436,6 +1492,15 @@ document.addEventListener("click",e=>{
   const t=e.target.closest("[data-t]"); if(t){tab=t.dataset.t;openId=null;render();window.scrollTo({top:0});return}
   const c=e.target.closest("[data-lg]"); if(c){lg=c.dataset.lg;render();return}
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
+  const uw=e.target.closest("[data-unwatch]"); if(uw){ e.stopPropagation(); setWatches(watches().filter(w=>String(w.at)!==uw.dataset.unwatch)); render(); return; }
+  if(e.target.closest("[data-movers]")){ showMovers=!showMovers; render(); return; }
+  const bw=e.target.closest("[data-bcwatch]"); if(bw){ const gid=bw.dataset.bcwatch, w=document.querySelector(`[data-bcwrap="${gid}"]`), g=allGames().find(x=>x.id===gid);
+    const mk=w.querySelector('[data-f="mk"]').value, line=parseFloat(w.querySelector('[data-f="line"]').value);
+    if(isNaN(line)){ bw.textContent="Type the number you want first ↑"; return; }
+    const H=g.home.short||g.home.name, A=g.away.short||g.away.name, sgn=v=>(v>0?"+":"")+v;
+    const label=mk==="sp_h"?`${H} ${sgn(line)} or better`:mk==="sp_a"?`${A} ${sgn(line)} or better`:mk==="ov"?`Over ${line} or lower`:mk==="un"?`Under ${line} or higher`:(()=>{const [,t,ou]=mk.split("_");return `${t==="home"?H:A} team total ${ou==="o"?"Over "+line+" or lower":"Under "+line+" or higher"}`})();
+    const ws=watches().filter(x=>!(x.gid===gid&&x.mk===mk)); ws.push({at:Date.now(),gid,mk,line,label}); setWatches(ws);
+    bw.textContent="★ Watching — shows on Plays tab"; return; }
   const ua=e.target.closest("[data-unskipall]"); if(ua){ const d=ua.dataset.unskipall; setSkips(skips().filter(id=>{const g=allGames().find(x=>x.id===id); return !(g&&ETday(g.start)===d)})); render(); return; }
   const ttb=e.target.closest("[data-ttlog]"); if(ttb){ const [gid,lbl]=ttb.dataset.ttlog.split("|"); openSheet(allGames().find(g=>g.id===gid),lbl); return; }
   const lgb=e.target.closest("[data-log]"); if(lgb){openSheet(allGames().find(g=>g.id===lgb.dataset.log));return}
