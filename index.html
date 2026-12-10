@@ -428,34 +428,29 @@ function header(){
 
 /* ---------- sparkline ---------- */
 function spark(g){
-  const h=(g.hist||[]);
-  const ptsB=h.map(x=>x.bsp).filter(v=>v!=null), ptsP=h.map(x=>x.psp).filter(v=>v!=null);
-  const all=[...ptsB,...ptsP];
-  if(all.length<1) return `<div class="spark" style="color:var(--mut);font-size:12px">No line history yet — it builds with every refresh.</div>`;
-  const W=320,H=80,pad=8;
-  let mn=Math.min(...all),mx=Math.max(...all); if(mx-mn<1){mn-=.5;mx+=.5}
-  const n=Math.max(h.length,2);
-  const path=(key,col)=>{
-    const p=h.map((x,i)=>x[key]==null?null:[pad+i*(W-2*pad)/(n-1), pad+(x[key]-mn)/(mx-mn)*(H-2*pad)]).filter(Boolean);
-    if(!p.length) return "";
-    if(p.length===1) p.push([W-pad,p[0][1]]);
-    const d=p.map((q,i)=>(i?"L":"M")+q[0].toFixed(1)+" "+q[1].toFixed(1)).join(" ");
-    const last=p[p.length-1];
-    return `<path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="${col}"/>`;
-  };
-  const first=h.find(x=>x.bsp!=null), last=[...h].reverse().find(x=>x.bsp!=null);
-  const pf=h.find(x=>x.psp!=null), pl=[...h].reverse().find(x=>x.psp!=null);
+  // Pinnacle line only (Coach, Dec 10). Falls back to the book line, clearly labeled, when Pinnacle has none.
+  const h=(g.hist||[]).filter(x=>x.t!=="open");
+  const hasP=h.some(x=>x.psp!=null), key=hasP?"psp":"bsp", col=hasP?"#34e89e":"#ff9f43";
+  const pts=h.filter(x=>x[key]!=null);
+  if(!pts.length) return `<div class="spark" style="color:var(--mut);font-size:12px">No line history yet — it builds with every refresh.</div>`;
+  const W=320,H=80,pad=8, vals=pts.map(x=>x[key]);
+  let mn=Math.min(...vals),mx=Math.max(...vals); if(mx-mn<1){mn-=.5;mx+=.5}
+  const n=Math.max(pts.length,2);
+  const p=pts.map((x,i)=>[pad+i*(W-2*pad)/(n-1), pad+(x[key]-mn)/(mx-mn)*(H-2*pad)]);
+  if(p.length===1) p.push([W-pad,p[0][1]]);
+  const d=p.map((q,i)=>(i?"L":"M")+q[0].toFixed(1)+" "+q[1].toFixed(1)).join(" "), last=p[p.length-1];
   const home=g.home.short||g.home.name;
   return `<div class="spark">
-   <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span class="lbl" style="color:var(--mut)">${esc(home)} spread</span>
-   <span class="mono">${first?sp(first.bsp):"–"} → <b>${last?sp(last.bsp):"–"}</b>${pf?` &nbsp;<span style="color:var(--pin)">Pin ${sp(pf.psp)} → ${sp(pl.psp)}</span>`:""}</span></div>
+   <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px"><span class="lbl" style="color:var(--mut)">${esc(home)} spread · ${hasP?"Pinnacle":"books (no Pinnacle line yet)"}</span>
+   <span class="mono">${sp(pts[0][key])} → <b>${sp(pts[pts.length-1][key])}</b></span></div>
    <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" preserveAspectRatio="none">
      <line x1="0" x2="${W}" y1="${H/2}" y2="${H/2}" stroke="#263266" stroke-dasharray="3 4"/>
-     ${path("bsp","#ff9f43")}${path("psp","#34e89e")}
+     <path d="${d}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="${last[0]}" cy="${last[1]}" r="3.5" fill="${col}"/>
    </svg>
-   <div class="legend"><span><i style="background:#ff9f43"></i>${esc(g.odds?.book||"Book")}</span><span><i style="background:#34e89e"></i>Pinnacle</span><span style="margin-left:auto">${h.length} snapshot${h.length==1?"":"s"}</span></div>
+   <div class="legend"><span><i style="background:${col}"></i>${hasP?"Pinnacle":esc(g.odds?.book||"Books")}</span><span style="margin-left:auto">${pts.length} snapshot${pts.length==1?"":"s"}</span></div>
   </div>`;
 }
+
 
 /* ---------- front-of-card line movement ---------- */
 function moveTxt(g){
@@ -730,7 +725,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v33";
+const VERSION="v34";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
