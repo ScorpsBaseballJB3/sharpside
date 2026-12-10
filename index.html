@@ -725,7 +725,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v34";
+const VERSION="v35";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -787,7 +787,8 @@ function playRow(g){
   const star=e.tier==="STRONG"?` <span style="color:var(--strong)">★</span>`:"";
   return `<div class="prow v-${v} ${kb?"kept":""}" data-prow="${g.id}" onclick="tapRow(event,'${g.id}')">
     <div class="pl1"><b>${esc(pk.label)}</b> <span class="mono">${pk.listed!=null&&pk.listed!==pk.price?"+100":am(pk.price)}</span>${star}</div>
-    ${timing(g)?`<div style="grid-column:1">${timing(g)}</div>`:""}<div class="pl2">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{hour:"numeric",minute:"2-digit"})} · ${esc(pk.book||"")} · <span style="color:var(--play);font-weight:700">Why ▾</span></div>
+    ${timing(g)?`<div style="grid-column:1">${timing(g)}</div>`:""}<div class="pl2">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{hour:"numeric",minute:"2-digit"})} · <span style="color:var(--play);font-weight:700">Why ▾</span></div>
+    ${(()=>{const bt=bestTxt(g,pk); return bt?`<div class="pl2" style="grid-column:1">Best: <b style="color:var(--tx)">${esc(bt.txt)} ${am(bt.price)}</b> at ${esc(bt.book)}</div>`:""})()}
     <div class="pst">${kb?`<span style="color:var(--play)">$${kb.stake}</span>`:""}</div>
     ${sk?`<button class="addb" style="font-size:16px" data-unskip="${g.id}" aria-label="Bring back">↩︎</button>`:
       kb?`<button class="addb" style="background:#34e89e;color:#04231a" data-goslip="1" aria-label="On slip">✓</button>`:
@@ -909,6 +910,73 @@ function viewPlays_(){
   }
   const tp=ttPlays(gs); if(tp.length) h+=`<h2 class="sec"><span>Team totals</span><span>${tp.length} plays</span></h2><div class="meta" style="margin:0 2px 8px">Assumes your book hangs the fair number at -110. If your book's line is better than "fair", it's even stronger; worse, skip it.</div>`+tp.map(ttRow).join("");
   return h;
+}
+/* ---------- best available line (any book) + day ticket ---------- */
+function bestLine(g,mk,side,team){
+  // returns {line, price, book} — best number for this side across every book we track (incl. Pinnacle).
+  const bs=[...(g.books||[]).filter(b=>!/open|consensus/i.test(b.book||"")), ...(g.pin?[Object.assign({book:"Pinnacle"},g.pin)]:[])];
+  const eff=p=>p==null?null:(Math.round(p)===-110?100:p); // his book pays even money on exact -110
+  const dv=p=>dec_(eff(p));
+  let c=[];
+  for(const b of bs){
+    if(mk==="spread"&&b.sp!=null){ const pr=side==="home"?b.sp_h:b.sp_a; if(pr) c.push({line:side==="home"?b.sp:-b.sp,price:pr,book:b.book,score:(side==="home"?b.sp:-b.sp)}); }
+    else if(mk==="total"&&b.tot!=null){ const pr=side==="over"?b.o:b.u; if(pr) c.push({line:b.tot,price:pr,book:b.book,score:side==="over"?-b.tot:b.tot}); }
+    else if(mk==="ml"){ const pr=side==="home"?b.ml_h:b.ml_a; if(pr) c.push({line:null,price:pr,book:b.book,score:0}); }
+    else if(mk==="tt"&&b.book==="Pinnacle"){ const t=team==="home"?g.pin.tt_h:g.pin.tt_a; if(t&&t.line!=null) c.push({line:t.line,price:side==="over"?t.o:t.u,book:"Pinnacle",score:side==="over"?-t.line:t.line}); }
+  }
+  c=c.filter(x=>x.price);
+  if(!c.length) return null;
+  // half a point ≈ 2.5% in value; rank by points first, then price
+  c.sort((a,b)=>(b.score-a.score)*0.025*2 + (dv(b.price)-dv(a.price)) > 0 ? 1 : -1);
+  return c[0];
+}
+function bestTxt(g,pk){
+  if(!pk) return ""; const b=bestLine(g,pk.mk,pk.side,pk.team); if(!b) return "";
+  const nm=pk.mk==="total"?(pk.side==="over"?"Over":"Under"):pk.mk==="tt"?pk.label.replace(/ (Over|Under) [\d.]+$/,"")+" "+(pk.side==="over"?"Over":"Under"):(pk.side==="home"?(g.home.short||g.home.name):(g.away.short||g.away.name));
+  const ln=b.line==null?" ML":(pk.mk==="spread"?" "+(b.line>0?"+":"")+(b.line||"PK"):" "+b.line);
+  return {txt:`${nm}${ln}`, price:b.price, book:b.book};
+}
+function openTicket(){
+  const today=ETday(new Date().toISOString()), G=allGames();
+  const bets=store.get().filter(b=>!b.res&&betDay(b)===today);
+  const rows=bets.map(b=>{ const g=G.find(x=>x.id===b.gid); let pick=b.label, price=b.listed!=null?b.listed:b.price, book=b.book||"";
+    if(g&&g.state==="pre"&&["spread","total","ml","tt"].includes(b.mk)){ const bt=bestTxt(g,{mk:b.mk,side:b.side,team:b.team,label:b.label}); if(bt){pick=bt.txt;price=bt.price;book=bt.book;} }
+    return {game:g?`${g.away.short} @ ${g.home.short}`:(b.game||""), pick, price, book, stake:+b.stake||10, when:g?tET(g.start,{hour:"numeric",minute:"2-digit"}):""}; });
+  TICKET=rows;
+  const el=document.getElementById("sheetIn");
+  el.innerHTML=`<h3>📤 Day ticket — ${tET(new Date().toISOString(),{weekday:"short",month:"short",day:"numeric"})}</h3>
+   <div class="meta">Today's open bets, each at the best line any book has right now. Edit wagers, then share or save.</div>
+   ${rows.length?rows.map((r,i)=>`<div style="display:grid;grid-template-columns:1fr 70px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(r.pick)}</b> <span class="mono">${am(r.price)}</span><div class="meta" style="font-size:12px">${esc(r.game)} · ${esc(r.when)} · ${esc(r.book)}</div></div><input data-tk="${i}" inputmode="decimal" value="${r.stake}" style="text-align:right"></div>`).join(""):`<div class="empty" style="padding:20px"><b>🧾</b>No open bets today. Tap ＋ on plays to keep them.</div>`}
+   ${rows.length?`<div style="text-align:right;margin-top:8px;font-weight:800" id="tkTot">Total: $${rows.reduce((s,r)=>s+r.stake,0)}</div>
+   <div class="row2" style="margin-top:12px"><button class="btn go" id="tkShare">📤 Share / Save image</button><button class="btn ghost" id="closeS">Close</button></div>`:`<button class="btn ghost" style="width:100%;margin-top:10px" id="closeS">Close</button>`}`;
+  document.getElementById("sheet").classList.add("on");
+  document.getElementById("closeS").onclick=closeSheet;
+  el.querySelectorAll("[data-tk]").forEach(inp=>inp.oninput=()=>{ TICKET[+inp.dataset.tk].stake=+inp.value||0; document.getElementById("tkTot").textContent=`Total: $${TICKET.reduce((s,r)=>s+r.stake,0)}`; });
+  const sh=document.getElementById("tkShare"); if(sh) sh.onclick=shareTicket;
+}
+let TICKET=[];
+function ticketCanvas(){
+  const rows=TICKET, W=1080, rowH=150, top=200, H=top+rows.length*rowH+170;
+  const c=document.createElement("canvas"); c.width=W; c.height=H; const x=c.getContext("2d");
+  x.fillStyle="#ffffff"; x.fillRect(0,0,W,H); x.fillStyle="#111"; x.textBaseline="top";
+  x.font="800 56px -apple-system,Segoe UI,Roboto,sans-serif"; x.fillText("Bets — "+tET(new Date().toISOString(),{weekday:"short",month:"short",day:"numeric"}),60,60);
+  x.font="500 32px -apple-system,Segoe UI,Roboto,sans-serif"; x.fillStyle="#555"; x.fillText(`${rows.length} bet${rows.length==1?"":"s"} · best line available`,60,130);
+  rows.forEach((r,i)=>{ const y=top+i*rowH;
+    x.strokeStyle="#ccc"; x.lineWidth=2; x.beginPath(); x.moveTo(60,y); x.lineTo(W-60,y); x.stroke();
+    const pk=`${r.pick.replace(/Receiving Yards/,"rec yds").replace(/Rush(ing)? Attempts/,"rush att").replace(/Rushing Yards/,"rush yds").replace(/Receptions/,"catches").replace(/Passing Yards/,"pass yds")}  ${am(r.price)}`;
+    let fs=44; x.font=`800 ${fs}px -apple-system,Segoe UI,Roboto,sans-serif`; while(x.measureText(pk).width>W-60-60-220&&fs>26){fs-=2;x.font=`800 ${fs}px -apple-system,Segoe UI,Roboto,sans-serif`;}
+    x.fillStyle="#111"; x.fillText(pk,60,y+22+(44-fs)/2);
+    x.font="500 32px -apple-system,Segoe UI,Roboto,sans-serif"; x.fillStyle="#444"; x.fillText(`${r.game}${r.when?" · "+r.when:""} · line from ${r.book}`,60,y+84);
+    x.fillStyle="#111"; x.font="800 48px -apple-system,Segoe UI,Roboto,sans-serif"; const t="$"+r.stake; x.fillText(t,W-60-x.measureText(t).width,y+40); });
+  const y=top+rows.length*rowH; x.strokeStyle="#111"; x.lineWidth=4; x.beginPath(); x.moveTo(60,y); x.lineTo(W-60,y); x.stroke();
+  x.font="800 50px -apple-system,Segoe UI,Roboto,sans-serif"; x.fillStyle="#111"; const tt="Total: $"+rows.reduce((s,r)=>s+r.stake,0); x.fillText(tt,W-60-x.measureText(tt).width,y+40);
+  return c;
+}
+async function shareTicket(){
+  const c=ticketCanvas(); const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+  const file=new File([blob],"bets.png",{type:"image/png"});
+  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"Bets"}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="bets.png"; document.body.appendChild(a); a.click(); a.remove();
 }
 /* ---------- morning recap card ---------- */
 function recapCard(){
@@ -1595,7 +1663,7 @@ function slipBar(){
   const today=ETday(new Date().toISOString());
   const risk=store.get().filter(b=>betDay(b)===today).reduce((s,b)=>s+(+b.stake||0),0);
   el.innerHTML=`<div style="flex:1"><div style="display:flex;justify-content:space-between"><span>🧾 <b>Slip</b> · ${pend.length} bet${pend.length==1?"":"s"} · $${pend.reduce((s,b)=>s+(+b.stake||0),0).toFixed(0)} riding${live?` · <span style="color:var(--nobet)">● ${live} live</span>`:""}</span><span style="color:var(--mut)">View ›</span></div>
-    <div style="margin-top:4px;font-size:11px;color:var(--mut)">Today: $${risk.toFixed(0)} in</div></div>`;
+    <div style="margin-top:4px;font-size:11px;color:var(--mut);display:flex;justify-content:space-between;align-items:center"><span>Today: $${risk.toFixed(0)} in</span><button class="btn ghost" data-ticket="1" style="padding:3px 10px;font-size:12px">📤 Day ticket</button></div></div>`;
 }
 function render(){
   header(); slipBar();
@@ -1614,6 +1682,7 @@ document.addEventListener("click",e=>{
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
   const uw=e.target.closest("[data-unwatch]"); if(uw){ e.stopPropagation(); setWatches(watches().filter(w=>String(w.at)!==uw.dataset.unwatch)); render(); return; }
   if(e.target.closest("#parlayBtn")){ openParlay(); return; }
+  if(e.target.closest("[data-ticket]")){ e.stopPropagation(); openTicket(); return; }
   if(e.target.closest("[data-mids]")){ showMids=!showMids; render(); return; }
   const rp=e.target.closest("[data-rper]"); if(rp){ repPer=rp.dataset.rper; render(); return; }
   const bpl=e.target.closest("[data-bcparlay]"); if(bpl){ e.stopPropagation(); const gid=bpl.dataset.bcparlay, r=BCR[gid], w=document.querySelector(`[data-bcwrap="${gid}"]`); if(!r||!w) return;
@@ -1646,7 +1715,7 @@ document.addEventListener("click",e=>{
   const pd=e.target.closest("[data-pday]"); if(pd){const d=pd.dataset.pday;playDays.has(d)?playDays.delete(d):playDays.add(d);render();return}
   const ps_=e.target.closest("[data-pskip]"); if(ps_){const d=ps_.dataset.pskip;showSkipped.has(d)?showSkipped.delete(d):showSkipped.add(d);render();return}
   const bb=e.target.closest("#backupBtn"); if(bb){doBackup(bb);return}
-  if(e.target.closest("#slipbar")){tab="bets";openId=null;render();window.scrollTo({top:0});return}
+  if(e.target.closest("#slipbar")&&!e.target.closest("[data-ticket]")){tab="bets";openId=null;render();window.scrollTo({top:0});return}
   const dh=e.target.closest("[data-day]"); if(dh){const d=dh.dataset.day; openDays.has(d)?openDays.delete(d):openDays.add(d); render(); return}
 
 
