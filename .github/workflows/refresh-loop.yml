@@ -1,6 +1,7 @@
 name: Refresh loop
 # GitHub often skips 15-minute cron runs. This starts a few times a day and then
-# refreshes every 15 minutes on its own for ~5 hours, so lines stay fresh 6 AM - 2 AM ET.
+# refreshes every 15 minutes for ~5 hours, then starts the next run itself (non-stop chain;
+# crons are only a backup). Skips fetching 2-6 AM ET.
 on:
   schedule:
     - cron: "3 11 * * *"   # 6 AM ET
@@ -10,6 +11,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: write
 concurrency:
   group: refresh-loop
   cancel-in-progress: true
@@ -29,7 +31,7 @@ jobs:
           end=$(( $(date +%s) + 315*60 ))
           while [ "$(date +%s)" -lt "$end" ]; do
             h=$(TZ=America/New_York date +%H)
-            if [ "$h" -ge 2 ] && [ "$h" -lt 6 ]; then echo "overnight, stopping"; break; fi
+            if [ "$h" -ge 2 ] && [ "$h" -lt 6 ]; then echo "overnight, sleeping"; sleep 900; continue; fi
             git pull -q --rebase -X theirs origin main || git reset -q --hard origin/main
             python scripts/fetch.py auto || echo "fetch failed, will retry next round"
             git add data
@@ -40,3 +42,8 @@ jobs:
             fi
             sleep 900
           done
+      - name: Start the next loop (GitHub skips crons, so the loop restarts itself)
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run refresh-loop.yml --ref main -R ${{ github.repository }}

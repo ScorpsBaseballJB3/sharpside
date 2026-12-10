@@ -73,3 +73,6 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 ## v42 (Dec 10) — clean report
 - Report's page-play sections (records, by league/type, beat-the-close, calibration) count only plays that passed the real-lines rules (last seen >= 2026-12-10T15:50Z). 'Show old' chip toggles the pre-fix plays back in. Old plays can't be re-run: the history only stored one book line + Pinnacle, not every book. Your Bets section unchanged (real bets). Model-vs-close table already re-runs daily with the fixes.
+
+## Dec 10 — refresh chain
+- GitHub never fired the refresh-loop crons today (data sat at 10:52 AM). The loop now restarts itself at the end of each ~5h run (gh workflow run, actions: write), sleeping 2-6 AM ET instead of stopping. Crons stay as backup.
