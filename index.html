@@ -733,7 +733,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v42";
+const VERSION="v43";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -865,7 +865,10 @@ function bcEval(g,mk,line,price){
     fairTxt=`fair ${t.fair}`; label=`${tm==="home"?H:A} ${ov?"Over":"Under"} ${line}`; var diff=ov?t.fair-line:line-t.fair;
   }
   const ev=f[0]*(d-1)-(1-f[0]-f[1]), pm=m?m[0]/Math.max(1e-9,1-m[1]):null;
-  let tier="PASS"; if(ev>=0.02&&!(pm!=null&&pm<0.47)) tier=(ev>=0.04&&(pm==null||pm>=0.52))?"STRONG":"PLAY";
+  /* model only votes where the daily backtest says it has earned it (same rule as the plays) */
+  const tj=TUNEJ[g.lg]||{}, trusted=mkt==="spread"?!!tj.trust_sp:(mkt==="total"||mkt==="tt")?!!tj.trust_tot:false, vm=trusted?pm:null;
+  const need=mkt==="total"?0.03:0.02;
+  let tier="PASS"; if(ev>=need&&!(vm!=null&&vm<0.47)) tier=(ev>=0.04&&(vm==null||vm>=0.52))?"STRONG":"PLAY";
   return {ev,pm,tier,fairTxt,label,mkt,side,team,diff,price:pr,listed:price,pw:f[0],pp:f[1]};
 }
 const BCR={};

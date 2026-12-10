@@ -76,3 +76,6 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 ## Dec 10 — refresh chain
 - GitHub never fired the refresh-loop crons today (data sat at 10:52 AM). The loop now restarts itself at the end of each ~5h run (gh workflow run, actions: write), sleeping 2-6 AM ET instead of stopping. Crons stay as backup.
+
+## v43 (Dec 10)
+- Bug fix: 'Check my book's line' still let the untrusted model veto (mine<47% -> PASS). Now uses the same trust rule as the plays (model votes only where tune.json trust_sp/trust_tot is true; totals need +3%).
