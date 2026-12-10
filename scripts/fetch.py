@@ -941,7 +941,7 @@ def bovada(key):
             comp = {("home" if c.get("home") else "away"): c.get("name") for c in ev.get("competitors", [])}
             if "home" not in comp or "away" not in comp:
                 continue
-            b = dict(book="Bovada")
+            b = dict(book="Bovada", direct=True)
             for dg in ev.get("displayGroups", []):
                 for m in dg.get("markets", []):
                     per = ((m.get("period") or {}).get("description") or "").lower()
