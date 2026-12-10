@@ -113,3 +113,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Note: GitHub Pages has a soft limit of ~10 builds/hour; data commits every 5 min can exceed it. Data is read from raw so plays still update; only code updates may lag.
 - Dec 10 slip (RI, placed ~3:55 PM, $15 each, all pay even money): Fullerton/Idaho St O165.5 -110, Nicholls/Rice U148.5 -110, So Miss/McNeese O150 -110, Air Force/Austin Peay O168 -110, Heat -1.5 -109. Total $75. Added to data/mybets.json (imp).
 - Dec 10 4:03 PM: My Bets cleaned (mybets rev 6, full restore): phone list replaced by server list = past bets + tonight's 3 Vikings props + the 5 RI bets. Any unsent page ＋ picks removed. He likes the Heat -1.5 himself (not a page play).
+- v50: ± buttons next to line/odds inputs (line checker, prop sheet, manual bet) because the iPhone number pad has no minus key.
