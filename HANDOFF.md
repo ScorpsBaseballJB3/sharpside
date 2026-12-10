@@ -19,7 +19,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Dec 9 (v28): "Check my book's line" box inside each open game card (Board/Plays): pick spread/total/team total side, type his book's line (+ odds, default -110 = +100) -> PLAY/STRONG/PASS, EV, pts vs fair, model %; ＋ logs that exact bet.
 - Dec 9 (v29): one-time reset brought back all skipped plays (flag ss_skipclr1); "↩︎ Restore all" button on each day's Skipped row.
 - Dec 9 (v30): Watch list: in "Check my book's line" tap ☆ Watch to save a target number (stored on phone, ss_watch); "🎯 Watching" at top of Plays, "Target hit" when books reach it. Board has "📈 Big movers · last 24h" (spread move 1+, total 2+, which side the money is on) and "🐢 Books lagging" (Pinnacle moved 1+, books still on the old number -> grab it).
-- DK/FD prop lines: NOT built. Could not test a free no-key source from this session (a check was blocked); open item.
+- DK/FD prop lines: FanDuel DONE (v38), DK blocked. Could not test a free no-key source from this session (a check was blocked); open item.
 - Dec 9: he decided NOT to add ATS / similar-spread records (info or model). Skipped.
 - Totals (Up/Down, day net) shown rounded to the nearest $5.
 - Dec 8 (latest): NO bankroll and NO daily budget. Running total starts at $0 on Dec 7 (START_DAY in index.html); My Bets shows Today + Since Dec 7. Flat stakes: $10 a play, $15 STRONG. He started on credit and is fine with that.
@@ -47,8 +47,10 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Backtest results Dec 10: totals model miss improved NFL 11.34->11.16, NBA 16.0->15.26, CBB 14.27->13.19 (close 10.36/14.01/12.93). NFL spreads 9.64->9.46 with EPA (close 8.94).
 - CFB closing lines still not backfilling from Action Network (0 of 901) - not fixed; season nearly over.
 
+- Dec 10 (v38): FanDuel player props (free event-page API, _ak key is FanDuel's public site key) for NFL+NBA games within 40h: shown next to Pinnacle ("FD line"), FD-only props added (marked FD), blended fair = 70% Pinnacle + 30% FanDuel when same line; prop sheet shows best Over/Under line between the two.
+
 ## Open items
-- DK/FanDuel prop lines next to Pinnacle + blended prop % (he wants them even as a rough guide). Need a no-key source tested from GitHub Actions (Action Network props endpoint is the likely one).
+- DraftKings props: DK blocks GitHub servers (403). Action Network props endpoints untested (scoreboard URL 404s from the probe). Not built.
 - Confirm the parlay boost size (compare slip "to win" vs ticket after placing, or a past parlay ticket); his current assumption is +$0.20 per $1.
 - (none)
 

@@ -308,6 +308,91 @@ def name_match(pname, al):
             return True
     return False
 
+# ---------------------------------------------------------------- FanDuel player props (free, no key; DraftKings blocks GitHub)
+FD_AK = "FhMFpcPWXMeyZxOx"
+FD_TABS = {"nfl": ["passing-props", "receiving-props", "rushing-props"],
+           "nba": ["player-points", "player-rebounds", "player-assists", "player-threes", "player-combos"]}
+FD_STAT = {"receiving yds": "Receiving Yards", "total receptions": "Receptions", "receptions": "Receptions", "rushing yds": "Rushing Yards",
+           "passing yds": "Passing Yards", "passing tds": "Touchdown Passes", "rush attempts": "Rush Attempts", "rushing attempts": "Rush Attempts",
+           "pass completions": "Pass Completions", "pass attempts": "Pass Attempts", "passing attempts": "Pass Attempts",
+           "points": "Points", "rebounds": "Rebounds", "assists": "Assists", "made threes": "Threes Made", "threes": "Threes Made",
+           "3-pointers made": "Threes Made", "pts + reb + ast": "Pts & Rebs & Asts", "points + rebounds + assists": "Pts & Rebs & Asts",
+           "interceptions": "Interceptions", "rushing + receiving yds": "Rush + Rec Yards"}
+
+def pnorm(n):
+    n = re.sub(r"[^a-z ]", "", (n or "").lower().replace(".", ""))
+    return " ".join(w for w in n.split() if w not in ("jr", "sr", "ii", "iii", "iv"))
+
+def fanduel_props(key, now):
+    if key not in FD_TABS:
+        return []
+    sport = {"nfl": "nfl", "nba": "nba"}[key]
+    base = "https://sbapi.nj.sportsbook.fanduel.com/api"
+    hdr = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+    js = get_json(f"{base}/content-managed-page?page=CUSTOM&customPageId={sport}&_ak={FD_AK}&timezone=America%2FNew_York", hdr, tries=2)
+    att = js.get("attachments", {})
+    evs = att.get("events", {})
+    game_ids = {m.get("eventId") for m in att.get("markets", {}).values() if m.get("marketType") == "MATCH_HANDICAP_(2-WAY)"}
+    out = []
+    for eid in game_ids:
+        ev = evs.get(str(eid)) or {}
+        nm, st = ev.get("name") or "", ev.get("openDate")
+        if " @ " not in nm or not st:
+            continue
+        try:
+            hrs = (dt.datetime.fromisoformat(st.replace("Z", "+00:00")) - now).total_seconds() / 3600
+        except Exception:
+            continue
+        if hrs < -1 or hrs > 40:
+            continue
+        away, home = nm.split(" @ ", 1)
+        props = {}
+        for tab in FD_TABS[key]:
+            try:
+                j = get_json(f"{base}/event-page?_ak={FD_AK}&eventId={eid}&tab={tab}", hdr, tries=1)
+            except Exception:
+                continue
+            for m in (j.get("attachments", {}).get("markets", {}) or {}).values():
+                mn = m.get("marketName") or ""
+                if " - " not in mn or "alt " in mn.lower() or "1st" in mn.lower() or "qtr" in mn.lower() or "half" in mn.lower():
+                    continue
+                player, stat = mn.split(" - ", 1)
+                stat = FD_STAT.get(stat.strip().lower())
+                if not stat:
+                    continue
+                o = u = line = None
+                for r in m.get("runners", []):
+                    rn = (r.get("runnerName") or "").lower()
+                    try:
+                        price = r["winRunnerOdds"]["americanDisplayOdds"]["americanOdds"]
+                    except Exception:
+                        price = None
+                    if rn.endswith(" over"):
+                        o, line = price, r.get("handicap")
+                    elif rn.endswith(" under"):
+                        u = price
+                if o and u and line:
+                    props[(pnorm(player), stat)] = dict(p=player.strip(), s=stat, line=line, o=o, u=u)
+        if props:
+            out.append(dict(home=home, away=away, start=st, props=list(props.values())))
+    log(f"  fanduel props: {len(out)} games, {sum(len(x['props']) for x in out)} props")
+    return out
+
+def merge_fd_props(g, fd):
+    cur = g.get("props") or []
+    idx = {(pnorm(p["p"]), p["s"]): p for p in cur}
+    for f in fd:
+        fo = devig(f["o"], f["u"])
+        fdd = dict(line=f["line"], o=f["o"], u=f["u"], fo=round(fo, 3) if fo else None)
+        p = idx.get((pnorm(f["p"]), f["s"]))
+        if p:
+            p["fd"] = fdd
+            if p.get("fo") is not None and fo is not None and p["line"] == f["line"]:
+                p["fb"] = round(0.7 * p["fo"] + 0.3 * fo, 3)   # blended fair: Pinnacle weighted most
+        else:
+            cur.append(dict(p=f["p"], s=f["s"], line=f["line"], o=f["o"], u=f["u"], fo=fdd["fo"], src="FanDuel", fd=fdd))
+    g["props"] = sorted(cur, key=lambda x: (x["p"], x["s"]))
+
 def match_games(games, ext, label):
     """ext: list of dict(home, away, start, ...). Returns {espn_id: (ext_game, flipped)}."""
     out, used, miss = {}, set(), []
@@ -1763,6 +1848,16 @@ def gather_books(key, L, games, days):
     except Exception as ex:
         status["Pinnacle"] = None
         log(f"  pinnacle failed ({str(ex)[:100]})")
+    if key in FD_TABS:
+        try:
+            fdp = fanduel_props(key, dt.datetime.now(UTC))
+            mpf = match_games(games, fdp, "fanduel")
+            for g in games:
+                if g["id"] in mpf:
+                    merge_fd_props(g, mpf[g["id"]][0]["props"])
+            status["FanDuel props"] = len(mpf)
+        except Exception as ex:
+            log(f"  fanduel props failed ({str(ex)[:100]})")
     try:
         an = action_network(key, days)
         status["Action Network"] = add(an, "action")

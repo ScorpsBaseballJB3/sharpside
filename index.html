@@ -725,7 +725,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v37";
+const VERSION="v38";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1492,22 +1492,23 @@ function openBuy(id){
 /* ---------- player props (Pinnacle fair) ---------- */
 function propsList(g){
   const P=g.props||[]; if(!P.length||g.state!=="pre") return "";
-  const rows=P.slice(0,40).map((p,i)=>`<div class="prop" onclick="event.stopPropagation();openProp('${g.id}',${i})"><span><b>${esc(p.p)}</b> <span style="color:var(--mut)">${esc(p.s)}</span></span><span class="mono">${p.line} · O ${p.fo!=null?Math.round(p.fo*100)+"%":"–"}</span></div>`).join("");
-  return `<div class="subh">🎯 Player props — Pinnacle fair · tap to check your book</div><div class="props">${rows}</div>`;
+  const rows=P.slice(0,40).map((p,i)=>`<div class="prop" onclick="event.stopPropagation();openProp('${g.id}',${i})"><span><b>${esc(p.p)}</b> <span style="color:var(--mut)">${esc(p.s)}</span></span><span class="mono">${p.src==="FanDuel"?`<span style="color:var(--mut)">FD</span> `:""}${p.line}${p.fd&&p.src!=="FanDuel"&&p.fd.line!==p.line?` <span style="color:var(--mut)">(FD ${p.fd.line})</span>`:""} · O ${(p.fb??p.fo)!=null?Math.round((p.fb??p.fo)*100)+"%":"–"}</span></div>`).join("");
+  return `<div class="subh">🎯 Player props — Pinnacle + FanDuel fair · tap to check your book</div><div class="props">${rows}</div>`;
 }
 function openProp(id,i){
   const g=allGames().find(x=>x.id===id), p=g.props[i];
   const sd=Math.max(0.9,p.line*0.3);
   document.getElementById("sheetIn").innerHTML=`<h3>🎯 ${esc(p.p)} — ${esc(p.s)}</h3>
-   <div class="meta">Pinnacle: ${p.line} · Over ${am(p.o)} / Under ${am(p.u)} · fair Over ${p.fo!=null?(p.fo*100).toFixed(1)+"%":"–"}</div>
+   <div class="meta">${p.src==="FanDuel"?"No Pinnacle line":`Pinnacle: ${p.line} · Over ${am(p.o)} / Under ${am(p.u)}`}${p.fd?`<br>FanDuel: ${p.fd.line} · Over ${am(p.fd.o)} / Under ${am(p.fd.u)}`:""}<br>Fair Over ${(p.fb??p.fo)!=null?((p.fb??p.fo)*100).toFixed(1)+"%":"–"}${p.fb!=null?" (blend: 70% Pinnacle, 30% FanDuel)":p.src==="FanDuel"?" (FanDuel, juice removed — less sharp)":""}
+   ${p.fd&&p.src!=="FanDuel"?`<br>Best line: Over <b>${Math.min(p.line,p.fd.line)}</b> (${p.fd.line<p.line?"FanDuel "+am(p.fd.o):p.fd.line>p.line?"Pinnacle "+am(p.o):(p.fd.o>p.o?"FanDuel "+am(p.fd.o):"Pinnacle "+am(p.o))}) · Under <b>${Math.max(p.line,p.fd.line)}</b> (${p.fd.line>p.line?"FanDuel "+am(p.fd.u):p.fd.line<p.line?"Pinnacle "+am(p.u):(p.fd.u>p.u?"FanDuel "+am(p.fd.u):"Pinnacle "+am(p.u))})`:""}</div>
    <label>Your book's line</label><input id="pl" inputmode="decimal" value="${p.line}">
    <div class="row2"><div><label>Side</label><select id="ps"><option value="over">Over</option><option value="under">Under</option></select></div><div><label>Your price</label><input id="pp" inputmode="numeric" value="-110"></div></div>
    <div id="pres" class="vline" style="margin-top:12px"></div>
    <div class="row2" style="margin-top:8px"><div><label>Stake $</label><input id="pst" inputmode="decimal" value="10"></div><div style="display:flex;align-items:flex-end"><button class="btn go" id="plog" style="width:100%">＋ Log this bet</button></div></div>
    <button class="btn ghost" style="width:100%;margin-top:8px" id="closeS">Close</button>`;
   document.getElementById("sheet").classList.add("on");
-  const calc=()=>{ if(p.fo==null) return; const L=+document.getElementById("pl").value, side=document.getElementById("ps").value, pr=+document.getElementById("pp").value;
-    const mu=p.line+sd*ninv_(p.fo); const po=1-Ncdf((L-mu)/sd); const q=side==="over"?po:1-po; const ev=q*(dec_(pr)-1)-(1-q);
+  const calc=()=>{ if((p.fb??p.fo)==null) return; const L=+document.getElementById("pl").value, side=document.getElementById("ps").value, pr=+document.getElementById("pp").value;
+    const mu=p.line+sd*ninv_(p.fb??p.fo); const po=1-Ncdf((L-mu)/sd); const q=side==="over"?po:1-po; const ev=q*(dec_(pr)-1)-(1-q);
     document.getElementById("pres").innerHTML=`${side==="over"?"Over":"Under"} ${L} hits about <b>${(q*100).toFixed(1)}%</b> → <span style="font-weight:800;color:${ev>=0.02?"var(--play)":ev>0?"var(--strong)":"var(--nobet)"}">${(ev*100).toFixed(1)}% EV ${ev>=0.02?"✅ bet it":ev>0?"thin":"❌ pass"}</span>`;};
   ["pl","ps","pp"].forEach(i=>document.getElementById(i).oninput=calc); document.getElementById("ps").onchange=calc; calc();
   document.getElementById("closeS").onclick=closeSheet;
