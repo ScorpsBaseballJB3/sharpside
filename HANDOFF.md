@@ -104,3 +104,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - 2: Report has "Your bets by book" (My Book / Caesars / Caesars / RI / Sportsbook RI all count as "RI Sportsbook").
 - 4: each book line gets 'chg' (when its numbers last changed, kept across refreshes; stamp_line_age). Best line shows "· direct|via feed · set Xm ago".
 - 5: model unchanged (keeps re-earning trust daily).
+- DraftKings direct: 403 from GitHub on main lines too (same as props). Left in (fails quietly in <1s); DraftKings still comes via Action Network (via feed).
