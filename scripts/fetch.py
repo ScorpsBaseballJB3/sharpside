@@ -1422,12 +1422,7 @@ def evaluate(key, L, g, rt, inj):
             src = "cons"
         else:
             mu_f = tot_f = ml_f = None
-    # "My Book": Coach's own book. We can't see its board, so use the typical market line; every -110 there pays +100.
-    if EVEN_MONEY and books:
-        msp, mtot = med([b.get("sp") for b in books]), med([b.get("tot") for b in books])
-        if msp is not None or mtot is not None:
-            books = books + [dict(book="My Book", sp=msp, sp_h=-110 if msp is not None else None, sp_a=-110 if msp is not None else None,
-                                  tot=mtot, o=-110 if mtot is not None else None, u=-110 if mtot is not None else None)]
+    # Real lines only (Dec 10): Coach can get any book's posted number; an exact -110 pays him +100.
     e["src"] = src or ("book" if books else None)
     e["nbooks"] = len([b for b in books if b.get("book") != "My Book"])
     if mu_f is not None:
@@ -1442,7 +1437,7 @@ def evaluate(key, L, g, rt, inj):
         if price is None:
             return
         price = float(price)
-        rp = reprice(price) if book == "My Book" else price
+        rp = reprice(price) if (EVEN_MONEY and round(price) == -110) else price
         c = dict(mk=mk, side=side, label=label, line=line, price=rp, listed=price, book=book,
                  p_fair=None if pw_f is None else pw_f / max(1e-9, 1 - pp_f),
                  ev_fair=None if pw_f is None else ev_of(pw_f, pp_f, rp),
@@ -1623,20 +1618,20 @@ def evaluate(key, L, g, rt, inj):
                 mod = (tot_m + sgn * mu_m) / 2
             # Pinnacle's fair team score (where over/under is 50/50), then the -110 number a normal book would hang
             fair = tt["line"] + tts_sig * ninv(min(0.97, max(0.03, fo)))
-            bl = round(fair * 2) / 2 if EVEN_MONEY else tt["line"]
+            bl = tt["line"]   # real posted number only
             opts = []
             for side in ("over", "under"):
                 po_f = 1 - ncdf((bl - fair) / tts_sig)
                 pf = po_f if side == "over" else 1 - po_f
-                price_l = -110 if EVEN_MONEY else (tt["o"] if side == "over" else tt["u"])
-                price = reprice(price_l) if EVEN_MONEY else price_l
+                price_l = tt["o"] if side == "over" else tt["u"]
+                price = reprice(price_l) if (EVEN_MONEY and round(price_l) == -110) else price_l
                 ev = ev_of(pf, 0.0, price)
                 pm = None
                 if mod is not None:
                     po = 1 - ncdf((bl - mod) / tts_sig)
                     pm = po if side == "over" else 1 - po
                 opts.append(dict(team=team, side=side, label=f"{nm} {'Over' if side == 'over' else 'Under'} {bl:g}", line=bl,
-                                 price=price, listed=price_l, book="My Book" if EVEN_MONEY else "Pinnacle", p_fair=r3(pf), p_mod=r3(pm),
+                                 price=price, listed=price_l, book="Pinnacle", p_fair=r3(pf), p_mod=r3(pm),
                                  ev=round(ev * 100, 1), pin_line=tt["line"], pin_o=tt["o"], pin_u=tt["u"], fair=round(fair, 1),
                                  model=None if mod is None else round(mod, 1)))
             best_o = max(opts, key=lambda x: x["ev"])
