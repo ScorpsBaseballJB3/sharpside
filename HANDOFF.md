@@ -37,6 +37,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Phone alerts via ntfy: topic "sharpside-jb3-q7m4x2" (fetch.py alerts_and_recap, state in data/alerts.json). Sends new STRONG plays/team totals, books lagging, key injuries (2.5+ pts, or 1.5+ on games he has bets on), watch targets from data/watch.json (server watch list; the phone ☆ list is local only), and a 7 AM morning recap (data/recap.json, also shown as a card on Plays). Max 8 alerts per refresh, 6 AM-2 AM ET. First run only records, doesn't send.
 - data/watch.json: Patriots +5 or better (TNF).
 
+- Dec 10 (v37): bets added with ＋ are "⏳ not sent" (pending:true) and keep following the best line/book until the Day ticket is shared/saved (locks them at the ticket numbers + wagers) or he taps "Mark placed".
 - Dec 10 (v36): ＋ on a play opens an inline betslip box (wager prefilled $10/$15 STRONG, to-win, best line+book); Add/Done logs it to My Bets at the best number now (fromPick, book = where the line is). Stays on Plays.
 - Dec 10 (v35): each play shows "Best: <line> <price> at <book>" (best across all tracked books incl. Pinnacle; exact -110 counted as +100 for him, half point ≈ 2.5%). "📤 Day ticket" button in the slip bar: today's open bets at the best line now, editable wagers, share/save as a black-on-white PNG (game, pick+line+odds, where the line is from, wager, total).
 - Dec 10: books whose moneyline no-vig % is 8+ pts off Pinnacle (or median) are dropped (BetMGM had Iowa St/Iowa sides swapped -> fake STRONG Iowa St ML +105).

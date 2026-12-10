@@ -725,7 +725,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v36";
+const VERSION="v37";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -912,6 +912,22 @@ function viewPlays_(){
   const tp=ttPlays(gs); if(tp.length) h+=`<h2 class="sec"><span>Team totals</span><span>${tp.length} plays</span></h2><div class="meta" style="margin:0 2px 8px">Assumes your book hangs the fair number at -110. If your book's line is better than "fair", it's even stronger; worse, skip it.</div>`+tp.map(ttRow).join("");
   return h;
 }
+/* ---------- pending bets follow the best line until sent ---------- */
+function refreshPending(){
+  const bs=store.get(); let ch=false; const G=allGames();
+  for(const b of bs){
+    if(!b.pending||b.res) continue;
+    const g=G.find(x=>x.id===b.gid); if(!g||g.state!=="pre") continue;
+    const bl=bestLine(g,b.mk,b.side,b.team), bt=bl&&bestTxt(g,{mk:b.mk,side:b.side,team:b.team,label:b.label});
+    if(!bl||!bt) continue;
+    const eff=Math.round(bl.price)===-110?100:bl.price;
+    if(b.line!==bl.line||b.listed!==bl.price||b.book!==bl.book){ Object.assign(b,{label:bt.txt,line:bl.line,listed:bl.price,price:eff,book:bl.book}); ch=true; }
+  }
+  if(ch) store.set(bs);
+}
+function lockBets(ats){
+  const bs=store.get(); for(const b of bs) if(ats.includes(b.at)) b.pending=false; store.set(bs);
+}
 /* ---------- one-tap betslip on play rows ---------- */
 let QUICK=null;
 function quickPick(g){
@@ -936,7 +952,7 @@ function quickAdd(gid){
   const inp=document.getElementById("qs-"+gid), stake=Math.max(0,parseFloat(inp&&inp.value)||0); if(!stake) return;
   const q=quickPick(g), pk=g.edge.pick, bs=store.get();
   bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:q.label,mk:pk.mk,side:pk.side,team:pk.team,line:q.line,
-    listed:q.listed,price:q.price,stake,res:null,book:q.book,fromPick:true,tier:g.edge.tier});
+    listed:q.listed,price:q.price,stake,res:null,book:q.book,fromPick:true,tier:g.edge.tier,pending:true});
   store.set(bs); QUICK=null; render();
   const t=document.createElement("div"); t.textContent=`✓ Added ${q.label} · $${stake}`; t.style.cssText="position:fixed;left:50%;top:80px;transform:translateX(-50%);background:#34e89e;color:#04231a;font-weight:800;padding:10px 16px;border-radius:999px;z-index:99;font-size:14px";
   document.body.appendChild(t); setTimeout(()=>t.remove(),1400);
@@ -973,11 +989,12 @@ function openTicket(){
   const bets=store.get().filter(b=>!b.res&&betDay(b)===today);
   const rows=bets.map(b=>{ const g=G.find(x=>x.id===b.gid); let pick=b.label, price=b.listed!=null?b.listed:b.price, book=b.book||"";
     if(g&&g.state==="pre"&&["spread","total","ml","tt"].includes(b.mk)){ const bt=bestTxt(g,{mk:b.mk,side:b.side,team:b.team,label:b.label}); if(bt){pick=bt.txt;price=bt.price;book=bt.book;} }
-    return {game:g?`${g.away.short} @ ${g.home.short}`:(b.game||""), pick, price, book, stake:+b.stake||10, when:g?tET(g.start,{hour:"numeric",minute:"2-digit"}):""}; });
+    if(!b.pending){ pick=b.label; price=b.listed!=null?b.listed:b.price; book=b.book||book; }   // sent bets keep their number
+    return {at:b.at,pending:!!b.pending,game:g?`${g.away.short} @ ${g.home.short}`:(b.game||""), pick, price, book, stake:+b.stake||10, when:g?tET(g.start,{hour:"numeric",minute:"2-digit"}):""}; });
   TICKET=rows;
   const el=document.getElementById("sheetIn");
   el.innerHTML=`<h3>📤 Day ticket — ${tET(new Date().toISOString(),{weekday:"short",month:"short",day:"numeric"})}</h3>
-   <div class="meta">Today's open bets, each at the best line any book has right now. Edit wagers, then share or save.</div>
+   <div class="meta">Today's open bets. ⏳ ones are at the best line any book has right now; sharing locks them in My Bets at these numbers and wagers.</div>
    ${rows.length?rows.map((r,i)=>`<div style="display:grid;grid-template-columns:1fr 70px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(r.pick)}</b> <span class="mono">${am(r.price)}</span><div class="meta" style="font-size:12px">${esc(r.game)} · ${esc(r.when)} · ${esc(r.book)}</div></div><input data-tk="${i}" inputmode="decimal" value="${r.stake}" style="text-align:right"></div>`).join(""):`<div class="empty" style="padding:20px"><b>🧾</b>No open bets today. Tap ＋ on plays to keep them.</div>`}
    ${rows.length?`<div style="text-align:right;margin-top:8px;font-weight:800" id="tkTot">Total: $${rows.reduce((s,r)=>s+r.stake,0)}</div>
    <div class="row2" style="margin-top:12px"><button class="btn go" id="tkShare">📤 Share / Save image</button><button class="btn ghost" id="closeS">Close</button></div>`:`<button class="btn ghost" style="width:100%;margin-top:10px" id="closeS">Close</button>`}`;
@@ -1007,8 +1024,10 @@ function ticketCanvas(){
 async function shareTicket(){
   const c=ticketCanvas(); const blob=await new Promise(r=>c.toBlob(r,"image/png"));
   const file=new File([blob],"bets.png",{type:"image/png"});
-  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"Bets"}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
-  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="bets.png"; document.body.appendChild(a); a.click(); a.remove();
+  const done=()=>{ // lock what was on the ticket, with the wagers as sent
+    const bs=store.get(); for(const r of TICKET){ const b=bs.find(x=>x.at===r.at); if(b){ b.stake=r.stake; b.pending=false; } } store.set(bs); closeSheet(); render(); };
+  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"Bets"}); done(); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="bets.png"; document.body.appendChild(a); a.click(); a.remove(); done();
 }
 /* ---------- morning recap card ---------- */
 function recapCard(){
@@ -1357,7 +1376,7 @@ function liveLine(b){
 function betRow(b){
   return `<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}${b.auto?`<small style="display:block;font-size:8px;font-weight:600;opacity:.7">FINAL</small>`:""}</div>
     <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${b.listed!=null&&b.listed!==b.price?`<s>${am(b.listed)}</s> `:""}${am(b.price)}</span></b>
-    ${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
+    ${b.pending&&!b.res?`<div style="font-size:11.5px;color:var(--strong);margin:2px 0">⏳ Not sent yet — following the best line (${esc(b.book||"")}) · <button class="btn ghost" data-place="${b.at}" style="padding:1px 8px;font-size:11px">Mark placed</button></div>`:""}${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
     ${b.auto?`<div style="color:var(--mut);font-size:11px;font-weight:700;text-align:center">🔒<br>final</div>`:`<div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}<button data-del="${b.at}">✕</button></div>`}</div>`;
 }
 
@@ -1698,6 +1717,7 @@ function slipBar(){
     <div style="margin-top:4px;font-size:11px;color:var(--mut);display:flex;justify-content:space-between;align-items:center"><span>Today: $${risk.toFixed(0)} in</span><button class="btn ghost" data-ticket="1" style="padding:3px 10px;font-size:12px">📤 Day ticket</button></div></div>`;
 }
 function render(){
+  try{ refreshPending(); }catch(e){}
   header(); slipBar();
   document.querySelectorAll("nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.t===tab));
   const m=document.getElementById("main");
@@ -1714,6 +1734,7 @@ document.addEventListener("click",e=>{
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
   const uw=e.target.closest("[data-unwatch]"); if(uw){ e.stopPropagation(); setWatches(watches().filter(w=>String(w.at)!==uw.dataset.unwatch)); render(); return; }
   if(e.target.closest("#parlayBtn")){ openParlay(); return; }
+  const plc=e.target.closest("[data-place]"); if(plc){ e.stopPropagation(); lockBets([+plc.dataset.place]); render(); return; }
   if(e.target.closest("[data-ticket]")){ e.stopPropagation(); openTicket(); return; }
   if(e.target.closest("[data-mids]")){ showMids=!showMids; render(); return; }
   const rp=e.target.closest("[data-rper]"); if(rp){ repPer=rp.dataset.rper; render(); return; }
