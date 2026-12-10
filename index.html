@@ -277,6 +277,7 @@ async function load(){
     if(DATA&&DATA.leagues){ const ORD=["nfl","nba","cbb","cfb"]; DATA.leagues.sort((x,y)=>ORD.indexOf(x.key)-ORD.indexOf(y.key)); }
   }catch(e){ DATA=null }
   autoGrade();
+  checkVersion();
   if(!window._loaded){ window._loaded=true; render(); } else softRender();
   liveProps(); liveScores(); autoRefreshIfStale();
 }
@@ -368,6 +369,20 @@ async function liveScores(){
     }catch(e){}
   }
   if(changed){ LIVE_AT=new Date(); autoGrade(); softRender(); }
+}
+/* self-update: if GitHub has a newer page than this one, reload into it (skips the 10-min phone cache) */
+async function checkVersion(){
+  try{
+    const t=await fetch("index.html?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.text():"");
+    const m=t.match(/const VERSION="(v\d+)"/); if(!m||m[1]===VERSION) return;
+    const key="ss_upd_"+m[1]; let tries=0; try{tries=+sessionStorage.getItem(key)||0}catch(e){}
+    if(tries>=2) return; /* don't loop if the cache still hands back the old page */
+    const go=()=>{ const ae=document.activeElement;
+      if(_fingerDown||Date.now()-_touchAt<2000||(ae&&(ae.tagName==="INPUT"||ae.tagName==="TEXTAREA"))||document.getElementById("sheet").classList.contains("on")){ setTimeout(go,3000); return; }
+      try{sessionStorage.setItem(key,tries+1)}catch(e){}
+      const u=new URL(location.href); u.searchParams.set("v",m[1].slice(1)); location.replace(u.toString()); };
+    go();
+  }catch(e){}
 }
 /* never redraw under a finger: background refreshes wait until taps settle */
 let _touchAt=0,_fingerDown=false,_pendingSoft=null;
@@ -737,7 +752,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v44";
+const VERSION="v45";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
