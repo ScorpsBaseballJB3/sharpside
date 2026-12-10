@@ -1318,7 +1318,9 @@ def evaluate(key, L, g, rt, inj):
             log(f"    dropped {b.get('book')} total {b['tot']} vs {ref_tot} ({aw['short']} @ {hm['short']})"); b["tot"] = None
         if ref_ml is not None and b.get("ml_h") and b.get("ml_a"):
             pv = devig(b["ml_h"], b["ml_a"])
-            if pv is None or abs(pv - ref_ml) > 0.08:   # flipped / stale moneyline (e.g. sides swapped)
+            spb = b.get("sp") if b.get("sp") is not None else ref_sp
+            backwards = spb is not None and abs(spb) >= 1 and ((spb > 0) == (b["ml_h"] < b["ml_a"]))  # favorite on ML is the dog on the spread
+            if pv is None or abs(pv - ref_ml) > 0.05 or backwards:   # flipped / stale moneyline (e.g. sides swapped)
                 log(f"    dropped {b.get('book')} moneyline {b['ml_a']}/{b['ml_h']} ({aw['short']} @ {hm['short']})"); b["ml_h"] = b["ml_a"] = None
         clean.append(b)
     books = clean
