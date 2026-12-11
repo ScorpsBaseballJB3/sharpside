@@ -118,3 +118,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 ## Dec 11 — where he can bet (NEWEST)
 - He's in RI: FanDuel Sportsbook (and other big books) not available; FanDuel redirects him to Predicts. He does NOT want prediction markets (Predicts/Kalshi). He bets only at RI Sportsbook (= Caesars prices on the page).
 - Open idea (not built, needs GO): 'RI only' setting so plays/best line only use Caesars / RI (other books still shown for comparison).
+- Dec 11 slip (RI, ~5:47 PM, $85): Celtics ML +110 $20, Wyoming -1 -110 $15, Wyoming/CSU O149.5 -110 $15, Purdue +3.5 -110 (bought +0.5) $15, Memphis -2 -110 $20. Added to mybets (imp).
