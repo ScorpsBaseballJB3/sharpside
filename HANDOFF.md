@@ -151,3 +151,11 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 
 ## Dec 12 8 AM — on the list, waiting on GO
 - [ ] Nightly RI alert ~11 PM ET (ntfy): tomorrow's STRONG plays at RI (label, line, edge, time), so he can bet before bed. Reason: last week the best RI numbers were gone by morning.
+
+## Dec 12 8:08 AM — voted 1-6, waiting on GO
+- [ ] 1 Target range per game ("What to look for at RI"): spread/total/ML numbers that make PLAY and STRONG at RI (-110 = even money), plus today's RI line vs it
+- [ ] 2 Nightly RI alert ~11 PM ET (ntfy) with tomorrow's STRONG RI plays
+- [ ] 3 Report: RI beat-the-close (his RI number vs Pinnacle close)
+- [ ] 4 Daily play cap warning ("you've placed N bets today"; he sets N)
+- [ ] 5 NFL weather for totals (wind/rain)
+- [ ] 6 Line-move alerts on placed bets (for/against, so he learns which he got early)
