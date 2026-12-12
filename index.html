@@ -760,7 +760,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v50";
+const VERSION="v51";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1120,6 +1120,79 @@ function recapCard(){
    ${(R.best||[]).length?`<div style="font-size:13px;margin-top:6px">Today's best: ${R.best.map(b=>`<b>${esc(b.label)}</b> <span class="meta">(${esc(b.game)}, +${b.ev}%)</span>`).join(" · ")}</div>`:""}</div>`;
 }
 /* ---------- report card ---------- */
+/* ---------- weekly report PDF: week = Saturday through Friday night (ET) ---------- */
+let HL_WEEK=false;
+try{ if(new URLSearchParams(location.search).get("report")==="week"){ tab="report"; HL_WEEK=true; } }catch(e){}
+function weekRange(which){
+  const t=ETday(new Date().toISOString()), dow=new Date(t+"T12:00:00Z").getUTCDay(); // 0 Sun..6 Sat
+  const sat=new Date(t+"T12:00:00Z"); sat.setUTCDate(sat.getUTCDate()-((dow+1)%7)-(which==="last"?7:0));
+  const days=[...Array(7)].map((_,i)=>{const d=new Date(sat);d.setUTCDate(d.getUTCDate()+i);return d.toISOString().slice(0,10);});
+  return days;
+}
+function weekData(which){
+  const days=weekRange(which), set=new Set(days);
+  const bets=store.get().filter(b=>set.has(betDay(b))).sort((a,b)=>betDay(a).localeCompare(betDay(b))||a.at-b.at);
+  const row=list=>{ const g=list.filter(b=>b.res&&b.res!=="V");
+    const w=g.filter(b=>b.res==="W").length, l=g.filter(b=>b.res==="L").length, pu=g.filter(b=>b.res==="P").length;
+    const inn=g.reduce((s,b)=>s+b.stake,0), out=g.reduce((s,b)=>s+back_(b),0);
+    const pend=list.filter(b=>!b.res); return {n:list.length,w,l,pu,inn,out,net:out-inn,pend:pend.length,pendAmt:pend.reduce((s,b)=>s+b.stake,0)}; };
+  return {days, bets, tot:row(bets), byDay:days.map(d=>({d,...row(bets.filter(b=>betDay(b)===d))}))};
+}
+const $$=v=>(v<0?"-":"")+"$"+Math.abs(v).toFixed(2), sg$=v=>(v>0?"+":v<0?"-":"")+"$"+Math.abs(v).toFixed(2);
+const dLbl=d=>new Date(d+"T12:00:00Z").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric",timeZone:"UTC"});
+function loadJsPDF(){ return window.jspdf?Promise.resolve():new Promise((ok,no)=>{const sc=document.createElement("script");
+  sc.src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js";sc.onload=ok;sc.onerror=no;document.head.appendChild(sc);}); }
+async function makeWeekly(which){
+  const W=weekData(which);
+  try{ await loadJsPDF(); }catch(e){ alertBox("Couldn't load the PDF maker — check your connection and try again."); return; }
+  const {jsPDF}=window.jspdf, doc=new jsPDF({unit:"pt",format:"letter"}), PW=612, M=40;
+  const ink=[20,24,40], mut=[110,116,135], grn=[22,140,80], red=[200,50,60];
+  let y=M;
+  doc.setFillColor(...ink); doc.rect(0,0,PW,78,"F");
+  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(22); doc.text("Weekly Betting Report",M,42);
+  doc.setFont("helvetica","normal"); doc.setFontSize(11); doc.text(`${dLbl(W.days[0])} – ${dLbl(W.days[6])}, ${W.days[6].slice(0,4)}`,M,62);
+  y=110; const T=W.tot;
+  const boxes=[["RECORD",`${T.w}-${T.l}${T.pu?"-"+T.pu:""}`,ink],["MONEY IN",$$(T.inn),ink],["MONEY OUT",$$(T.out),ink],[T.net>=0?"UP":"DOWN",sg$(T.net),T.net>=0?grn:red]];
+  const bw=(PW-2*M-3*10)/4;
+  boxes.forEach(([k,v,c],i)=>{ const x=M+i*(bw+10); doc.setDrawColor(200,204,215); doc.setLineWidth(1); doc.roundedRect(x,y,bw,62,6,6,"S");
+    doc.setFontSize(9); doc.setTextColor(...mut); doc.setFont("helvetica","bold"); doc.text(k,x+10,y+18);
+    doc.setFontSize(19); doc.setTextColor(...c); doc.text(v,x+10,y+46); });
+  y+=82;
+  if(T.pend){ doc.setFontSize(10); doc.setTextColor(...mut); doc.setFont("helvetica","italic"); doc.text(`Not graded yet: ${T.pend} bet${T.pend>1?"s":""}, ${$$(T.pendAmt)} riding (not counted above).`,M,y); y+=18; }
+  // by day
+  doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(...ink); doc.text("By day",M,y); y+=8;
+  const cols=[M,M+120,M+180,M+260,M+360,M+460];
+  const head=(labels)=>{ y+=14; doc.setFontSize(9); doc.setTextColor(...mut); labels.forEach((t,i)=>doc.text(t,cols[i],y)); y+=5; doc.setDrawColor(210,214,224); doc.line(M,y,PW-M,y); };
+  head(["DAY","BETS","W-L","IN","OUT","UP/DOWN"]);
+  doc.setFont("helvetica","normal"); doc.setFontSize(10.5);
+  for(const r of W.byDay){ y+=17; doc.setTextColor(...ink);
+    const vals=[dLbl(r.d), r.n?String(r.n):"–", r.n?`${r.w}-${r.l}${r.pu?"-"+r.pu:""}`:"–", r.inn?$$(r.inn):"–", r.inn?$$(r.out):"–"];
+    vals.forEach((t,i)=>doc.text(t,cols[i],y));
+    if(r.inn){ doc.setTextColor(...(r.net>=0?grn:red)); doc.setFont("helvetica","bold"); doc.text(sg$(r.net),cols[5],y); doc.setFont("helvetica","normal"); }
+    else { doc.setTextColor(...mut); doc.text(r.pend?"pending":"–",cols[5],y); } }
+  y+=8; doc.setDrawColor(210,214,224); doc.line(M,y,PW-M,y);
+  // bets
+  y+=26; doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(...ink); doc.text("Every bet",M,y); y+=4;
+  const bc=[M,M+70,M+360,M+420,M+470];
+  const bhead=()=>{ y+=14; doc.setFontSize(9); doc.setTextColor(...mut); ["DAY","BET","WAGER","RESULT","+/-"].forEach((t,i)=>doc.text(t,bc[i],y)); y+=5; doc.line(M,y,PW-M,y); };
+  bhead(); doc.setFont("helvetica","normal"); doc.setFontSize(9.5);
+  for(const b of W.bets){
+    if(y>740){ doc.addPage(); y=M; bhead(); doc.setFont("helvetica","normal"); doc.setFontSize(9.5); }
+    y+=15; doc.setTextColor(...ink);
+    const lbl=`${b.label||""}${b.listed!=null&&b.mk!=="prop"?" ("+(b.listed>0?"+":"")+b.listed+")":""}`, gm=(b.game||"").replace(" @ "," at ");
+    doc.text(dLbl(betDay(b)).replace(/,.*$/,""),bc[0],y);
+    doc.text(doc.splitTextToSize(`${lbl}${gm?" — "+gm:""}`,280)[0],bc[1],y);
+    doc.text($$(b.stake),bc[2],y);
+    const res=b.res==="W"?"Won":b.res==="L"?"Lost":b.res==="P"?"Push":"Pending";
+    doc.text(res,bc[3],y);
+    if(b.res){ const n=back_(b)-b.stake; doc.setTextColor(...(n>=0?grn:red)); doc.text(sg$(n),bc[4],y); }
+  }
+  if(!W.bets.length){ y+=18; doc.setTextColor(...mut); doc.text("No bets this week.",M,y); }
+  doc.setFontSize(8); doc.setTextColor(...mut); doc.text("Week runs Saturday through Friday night (ET). -110 to -101 odds pay even money (my book's deal). Money out = what was paid back on wins and pushes.",M,770,{maxWidth:PW-2*M});
+  const name=`Weekly report ${W.days[0]} to ${W.days[6]}.pdf`, blob=doc.output("blob"), file=new File([blob],name,{type:"application/pdf"});
+  try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"Weekly betting report"}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
+  const u=URL.createObjectURL(blob), a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000);
+}
 function viewReport(){
   const days=repPer==="all"?1e9:+repPer, since=Date.now()-days*864e5;
   const inPer=s=>{const t=new Date(s).getTime(); return !isNaN(t)&&t>=since};
@@ -1132,7 +1205,10 @@ function viewReport(){
   const tbl=(title,rows)=>`<h2 class="sec"><span>${title}</span><span></span></h2><div class="game" style="padding:8px;overflow-x:auto"><table style="width:100%;font-size:12.5px;border-collapse:collapse"><tr style="color:var(--mut);text-align:left"><th></th><th>Record</th><th>Profit</th><th>ROI</th><th>CLV</th><th>Beat close</th></tr>${rows.join("")}</table></div>`;
   const pp=x=>x.profit||0, pc=x=>x.clv;
   const isTT=x=>/team total/i.test(x.label||"")||x.mk==="tt";
-  let h=`<div class="chips" style="margin:0 0 10px">${[["7","Last 7 days"],["30","Last 30 days"],["all","All time"]].map(([k,t])=>`<button class="chip ${repPer===k?"on":""}" data-rper="${k}">${t}</button>`).join("")}</div>`;
+  let h=`<div class="card" style="padding:12px 14px;margin:0 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;${HL_WEEK?"box-shadow:0 0 0 2px var(--strong)":""}">
+    <b style="flex:1;min-width:150px">📄 Weekly report <span style="color:var(--mut);font-weight:500;font-size:12px">(Sat–Fri, PDF)</span></b>
+    <button class="chip on" data-wk="this">This week</button><button class="chip" data-wk="last">Last week</button></div>`;
+  h+=`<div class="chips" style="margin:0 0 10px">${[["7","Last 7 days"],["30","Last 30 days"],["all","All time"]].map(([k,t])=>`<button class="chip ${repPer===k?"on":""}" data-rper="${k}">${t}</button>`).join("")}</div>`;
   h+=`<div class="meta" style="margin:0 2px 10px">${repOld?"Showing old plays too (graded before the Dec 10 real-lines fix).":"Clean plays only: graded at real posted lines (Dec 10 fix on)."} <button class="chip" data-rold="1" style="padding:2px 8px">${repOld?"Clean only":"Show old"}</button></div>`;
   if(!P.length) h+=`<div class="empty"><b>📊</b>No clean graded page plays yet. They start counting with tonight's games.</div>`;
   else {
@@ -1826,6 +1902,7 @@ document.addEventListener("click",e=>{
   const plc=e.target.closest("[data-place]"); if(plc){ e.stopPropagation(); lockBets([+plc.dataset.place]); render(); return; }
   if(e.target.closest("[data-ticket]")){ e.stopPropagation(); openTicket(); return; }
   if(e.target.closest("[data-mids]")){ showMids=!showMids; render(); return; }
+  const wkb=e.target.closest("[data-wk]"); if(wkb){ HL_WEEK=false; makeWeekly(wkb.dataset.wk); return; }
   const rp=e.target.closest("[data-rper]"); if(rp){ repPer=rp.dataset.rper; render(); return; }
   const bpl=e.target.closest("[data-bcparlay]"); if(bpl){ e.stopPropagation(); const gid=bpl.dataset.bcparlay, r=BCR[gid], w=document.querySelector(`[data-bcwrap="${gid}"]`); if(!r||!w) return;
     PARLAY.push({gid,mk:w.querySelector('[data-f="mk"]').value,line:r.lineVal,listed:r.listed,label:r.label}); saveParlay(); bpl.textContent=`✓ In parlay (${PARLAY.length})`; return; }

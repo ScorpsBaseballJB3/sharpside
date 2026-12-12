@@ -124,3 +124,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - For someone else; PDF; contents: W-L, money in (wagered), money out (returned), up/down for the week, plus a day-by-day breakdown. NO ROI, no CLV.
 - Delivery: both a 'Weekly report' button on the Report tab (makes the PDF on the phone) and a Friday ntfy alert with the link.
 - Week = Saturday through Friday night (his call: Friday night ends it). Alert goes out Saturday ~9 AM once late Friday games are graded; button works anytime.
+- v51 built: Report tab 'Weekly report' card (This week / Last week) makes a PDF on the phone with jsPDF (cdnjs, loaded on tap) and opens the share sheet. fetch.py sends ntfy Saturday 9 AM+ ET (st.weekly_day) linking ?report=week, which opens Report with the card highlighted.

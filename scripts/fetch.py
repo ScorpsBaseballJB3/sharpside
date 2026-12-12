@@ -2148,12 +2148,11 @@ def refresh_league(key, L, now, full, hist, closes, plays):
 # ---------------------------------------------------------------- phone alerts (ntfy) + morning recap
 NTFY_TOPIC = "sharpside-jb3-q7m4x2"   # Coach subscribes to this in the free ntfy app
 
-def ntfy(title, msg, tags="", prio="default"):
+def ntfy(title, msg, tags="", prio="default", click="https://scorpsbaseballjb3.github.io/sharpside/"):
     try:
         req = urllib.request.Request(f"https://ntfy.sh/{NTFY_TOPIC}", data=msg.encode("utf-8"), method="POST",
                                      headers={"Title": title.encode("ascii", "ignore").decode() or "Sharp Side",
-                                              "Tags": tags, "Priority": prio,
-                                              "Click": "https://scorpsbaseballjb3.github.io/sharpside/"})
+                                              "Tags": tags, "Priority": prio, "Click": click})
         urllib.request.urlopen(req, timeout=15).read()
         return True
     except Exception as e:
@@ -2310,6 +2309,11 @@ def alerts_and_recap(board, plays, closes, now, et):
                + ("\nToday: " + "; ".join(f"{b['label']} (+{b['ev']}%)" for b in rc["best"]) if rc["best"] else ""))
         ntfy("Sharp Side morning recap", msg, "sunrise")
         st["recap_day"] = today
+    # 6) weekly report alert: week runs Sat-Fri night; ping Saturday 9 AM ET+
+    if et.weekday() == 5 and et.hour >= 9 and st.get("weekly_day") != today:
+        ntfy("Sharp Side weekly report", "Your week (Sat-Fri) is ready. Tap to open the Report tab, then 'Weekly report' to make the PDF.",
+             "page_facing_up", click="https://scorpsbaseballjb3.github.io/sharpside/?report=week")
+        st["weekly_day"] = today
     cut = (now - dt.timedelta(days=4)).strftime("%Y-%m-%d")
     st["sent"] = {k: v for k, v in sent.items() if v[:10] >= cut}
     save("alerts.json", st)
