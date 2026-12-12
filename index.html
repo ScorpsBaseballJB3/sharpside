@@ -760,7 +760,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v52";
+const VERSION="v53";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1182,12 +1182,7 @@ async function makeWeekly(which){
       doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(...c); doc.text(sg$(r.net).replace(/\.00$/,""),PW-M,ry,{align:"right"}); }
     else if(r.pend){ doc.setTextColor(...mut); doc.text("pending",PW-M,ry,{align:"right"}); } });
   y+=7*30+30;
-  // best / worst day
-  const done=W.byDay.filter(r=>r.inn); 
-  if(done.length){ const best=done.reduce((a,b)=>b.net>a.net?b:a), worst=done.reduce((a,b)=>b.net<a.net?b:a);
-    doc.setFont("helvetica","normal"); doc.setFontSize(10.5); doc.setTextColor(...mut);
-    doc.text(`Best day: ${dLbl(best.d)} (${sg$(best.net).replace(/\.00$/,"")})     Worst day: ${dLbl(worst.d)} (${sg$(worst.net).replace(/\.00$/,"")})`,PW/2,y,{align:"center"}); }
-  if(T.pend){ y+=18; doc.setFontSize(9); doc.setTextColor(...mut); doc.text(`${T.pend} bet${T.pend>1?"s":""} still pending (${$$(T.pendAmt)}), not counted.`,PW/2,y,{align:"center"}); }
+  if(T.pend){ y-=6; doc.setFontSize(9); doc.setTextColor(...mut); doc.text(`${T.pend} bet${T.pend>1?"s":""} still pending (${$$(T.pendAmt)}), not counted.`,PW/2,y,{align:"center"}); }
   doc.setFontSize(8); doc.setTextColor(170,174,188); doc.text("Week runs Saturday through Friday night (ET).",PW/2,PH-28,{align:"center"});
   const name=`Weekly report ${W.days[0]} to ${W.days[6]}.pdf`, blob=doc.output("blob"), file=new File([blob],name,{type:"application/pdf"});
   try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"Weekly betting report"}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
