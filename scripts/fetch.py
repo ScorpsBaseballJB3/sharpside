@@ -64,6 +64,17 @@ def get_json(url, headers=None, tries=3):
         time.sleep(1.5 * (i + 1))
     raise RuntimeError(f"{url} -> {err}")
 
+def http_get(url, headers=None, tries=2):
+    h = {"User-Agent": UA}; h.update(headers or {})
+    err = None
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=25) as r:
+                return r.read()
+        except Exception as e:  # noqa
+            err = e; time.sleep(1.5 * (i + 1))
+    raise RuntimeError(f"{url} -> {err}")
+
 def load(name, default):
     p = os.path.join(DATA, name)
     if os.path.exists(p):
@@ -1309,6 +1320,73 @@ def reprice(p):
     return p
 
 # ---------------------------------------------------------------- backtest + tuning
+# ---------------------------------------------------------------- college hoops tempo-free ratings (Bart Torvik T-Rank)
+BT = {}
+def _btn(x):
+    x = (x or "").lower().replace(".", "").replace("&", "and").replace("'", "")
+    for a, b in (("saint ", "st "), ("state", "st"), (" university", ""), ("-", " ")):
+        x = x.replace(a, b)
+    return " ".join(x.split())
+
+def load_torvik(today):
+    """adjusted offense/defense per 100 possessions + tempo for every D-I team (season named by its ending year)."""
+    yr = today.year + 1 if today.month >= 8 else today.year
+    import csv, io
+    raw = http_get(f"https://barttorvik.com/{yr}_team_results.csv", {"User-Agent": "Mozilla/5.0"}, tries=2)
+    if isinstance(raw, bytes): raw = raw.decode("utf-8", "ignore")
+    rows = list(csv.DictReader(io.StringIO(raw)))
+    out = {}
+    for r in rows:
+        try:
+            out[_btn(r.get("team"))] = dict(o=float(r["adjoe"]), d=float(r["adjde"]), t=float(r.get("adjt") or r.get("adj tempo") or 68))
+        except Exception:
+            continue
+    return out
+
+def torvik_sp(g):
+    """T-Rank home spread (negative = home favored), or None."""
+    if not BT:
+        return None
+    def find(t):
+        for k in (t.get("loc"), t.get("short"), t.get("name")):
+            v = BT.get(_btn(k))
+            if v: return v
+        return None
+    h, a = find(g["home"]), find(g["away"])
+    if not h or not a:
+        return None
+    avg_t = sum(v["t"] for v in BT.values()) / len(BT)
+    poss = h["t"] * a["t"] / avg_t
+    margin = ((h["o"] - h["d"]) - (a["o"] - a["d"])) * poss / 200 + (0 if g.get("neutral") else 3.0)
+    return round(-margin, 1)
+
+def team_rest_index(train):
+    """last game date and game dates per team, from already-played games."""
+    idx = {}
+    for g in train:
+        for t in (g["h"], g["a"]):
+            idx.setdefault(t, []).append(g["d"])
+    return idx
+
+def rest_only(key, d, h, a, idx):
+    """home-margin rest adjustment for a game on day d (same rules as rest_travel, minus travel)."""
+    day = dt.date.fromisoformat(d); adj = 0.0
+    for t, sgn in ((h, 1), (a, -1)):
+        ds = [x for x in idx.get(t, []) if x < d]
+        if not ds:
+            continue
+        r = (day - dt.date.fromisoformat(max(ds))).days - 1
+        if key == "nba":
+            if r <= 0: adj -= sgn * 1.5
+            if sum(1 for x in ds if (day - dt.date.fromisoformat(x)).days <= 7) >= 4: adj -= sgn * 0.7
+        elif key == "nfl":
+            if r >= 12: adj += sgn * 1.0
+            elif r <= 4: adj -= sgn * 0.5
+        elif key in ("cbb", "cfb") and r <= 0:
+            adj -= sgn * 1.0
+    return adj
+
+
 def tune_league(key, L, res, today):
     """Walk-forward test on the last ~2 weeks: fit on earlier games, predict later ones, keep the best settings.
     Also sets the spread/total spread-of-outcomes (sigma) from how far results land from closing lines."""
@@ -1322,7 +1400,9 @@ def tune_league(key, L, res, today):
     base = L["hfa"]
     grid_h = sorted({round(base - 1, 1), base, round(base + 1, 1)})
     grid_w = [0.5, 0.7, 0.85, 1.0]
-    grid_l = [L["half"]] if key in ("nfl", "cfb") else [20, 35, 60]
+    grid_l = [35, 70, 120] if key in ("nfl", "cfb") else [10, 20, 35, 60, 90]   # recent form: how fast old games fade
+    grid_r = [0.0, 0.5, 1.0, 1.5]                                                  # rest/back-to-back weight
+    ridx = team_rest_index(games)
     best = None
     cday = dt.date.fromisoformat(test[0]["d"])
     for hf in grid_h:
@@ -1331,17 +1411,18 @@ def tune_league(key, L, res, today):
                 fit = fit_ratings(key, L, res, cday, games=train, params=dict(hfa=hf, wmk=wm, half=hl), store=False)
                 if not fit:
                     continue
-                err = []; errL = []
+                base_ = []
                 for g in test:
                     if g["h"] not in fit["R"] or g["a"] not in fit["R"]:
                         continue
                     pred = fit["R"][g["h"]] - fit["R"][g["a"]] + (0 if g["n"] else hf)
-                    err.append(abs((g["hs"] - g["as_"]) - pred))
-                if len(err) < 10:
+                    base_.append((pred, rest_only(key, g["d"], g["h"], g["a"], ridx), g["hs"] - g["as_"]))
+                if len(base_) < 10:
                     continue
-                mae = sum(err) / len(err)
-                if best is None or mae < best["mae"]:
-                    best = dict(hfa=hf, wmk=wm, half=hl, mae=round(mae, 2), n=len(err))
+                for wr in grid_r:
+                    mae = sum(abs(m - (p + wr * r)) for p, r, m in base_) / len(base_)
+                    if best is None or mae < best["mae"]:
+                        best = dict(hfa=hf, wmk=wm, half=hl, wrest=wr, mae=round(mae, 2), n=len(base_))
     if not best:
         return None
     closeerr = [abs((g["hs"] - g["as_"]) + g["sp"]) for g in test if g.get("sp") is not None]
@@ -1355,7 +1436,7 @@ def tune_league(key, L, res, today):
     if s2:
         best["tsigma"] = round(min(L["tsigma"] * 1.25, max(L["tsigma"] * 0.8, s2)), 2)
     best["date"] = today.isoformat()
-    log(f"  tuned: home {best['hfa']}, market weight {best['wmk']}, half-life {best['half']}d, "
+    log(f"  tuned: home {best['hfa']}, market weight {best['wmk']}, half-life {best['half']}d, rest x{best.get('wrest')}, "
         f"model miss {best['mae']} vs closing line {best['mae_close']}, sigma {best.get('sigma')}/{best.get('tsigma')}")
     return best
 
@@ -1415,6 +1496,7 @@ def backtest_league(key, L, res, today):
     start = (dt.date.fromisoformat(days[-1]) - dt.timedelta(days=28 if key == "nfl" else 21)).isoformat()
     sp_rows, tot_rows = [], []
     erows = nfl_epa_rows() if key == "nfl" else None
+    ridx = team_rest_index(games); wr = P.get("wrest", 1.0)
     for d in [x for x in days if x >= start]:
         train = [g for g in games if g["d"] < d]
         test = [g for g in games if g["d"] == d]
@@ -1429,7 +1511,7 @@ def backtest_league(key, L, res, today):
                 continue
             if g.get("sp") is not None:
                 hf = 0 if g["n"] else fit["HCA"].get(h, fit["hfa"])
-                pred = fit["R"][h] - fit["R"][a] + hf
+                pred = fit["R"][h] - fit["R"][a] + hf + wr * rest_only(key, d, h, a, ridx)
                 ep = None
                 if erows:
                     E = nfl_epa_ratings(erows, (dt.date.fromisoformat(d) - WEEK1["nfl"]).days // 7 + 1) or {}
@@ -1468,6 +1550,19 @@ def backtest_league(key, L, res, today):
         bt["tot"] = dict(n=len(tot_rows), old=scores[0.0], model=scores[wbest], close=mae(tot_rows, lambda r: r[2]), w=wbest, dis_n=n2, dis_right=r2)
         out["wtot"] = wbest
         out["trust_tot"] = bool(n2 >= 40 and r2 is not None and r2 >= 52)
+    # forward test of the LIVE model (injuries, rest, travel included): when it disagreed with the line
+    # by 1.5+ when first seen, did the closing line move toward it?
+    fwd = {}
+    for mk, m0, n0, c in (("sp", "msp0", "nsp0", "csp"), ("tot", "mtot0", "ntot0", "ctot"), ("trank", "tk0", "tkn0", "csp")):
+        tw = aw = 0
+        for v in PREDLOG.values():
+            if v.get("lg") != key or v.get(m0) is None or v.get(c) is None or abs(v[m0] - v[n0]) < 1.5 or v[c] == v[n0]:
+                continue
+            if (v[c] - v[n0] > 0) == (v[m0] - v[n0] > 0): tw += 1
+            else: aw += 1
+        if tw + aw:
+            fwd[mk] = dict(n=tw + aw, toward=round(100 * tw / (tw + aw)))
+    bt["fwd"] = fwd
     out["bt"] = bt
     log(f"  backtest {key}: spreads model {bt['sp']['model']} vs close {bt['sp']['close']} (right {r1}% of {n1} disagreements)"
         + (f"; totals {bt['tot']['old']}→{bt['tot']['model']} vs close {bt['tot']['close']} (right {bt['tot']['dis_right']}%)" if "tot" in bt else ""))
@@ -1511,7 +1606,8 @@ def evaluate(key, L, g, rt, inj):
     adjs = []
     if mu_m is not None:
         a, notes = rest_travel(key, g, th, ta)
-        mu_m += a; adjs += notes
+        wr = TUNE.get(key, {}).get("wrest", 1.0)
+        mu_m += wr * a; adjs += notes if wr else []
         ih, wh = injury_impact(key, (inj.get(hm["id"]) or inj.get(hm["name"]) or []), PV.get(key, {}), (th or {}).get("gp", 0))
         ia, wa = injury_impact(key, (inj.get(aw["id"]) or inj.get(aw["name"]) or []), PV.get(key, {}), (ta or {}).get("gp", 0))
         if ih or ia:
@@ -1547,6 +1643,8 @@ def evaluate(key, L, g, rt, inj):
             adjs.append(f"Reverse line move toward {(hm if rlm['side']=='home' else aw)['short']} +0.5")
     e["adj"] = adjs
     e["model_sp"] = round(-mu_m, 1) if mu_m is not None else None
+    if key == "cbb":
+        e["trank_sp"] = torvik_sp(g)
     e["model_tot"] = round(tot_m, 1) if tot_m is not None else None
     def med(v):
         v = sorted(x for x in v if x is not None)
@@ -1892,13 +1990,23 @@ def update_props():
         log("  props: " + ", ".join(f"{v['player']} {v['value']:g}" for v in props.values()))
 
 # ---------------------------------------------------------------- play tracking
-def log_pred(g, predlog, closes):
+def log_pred(g, predlog, closes, key=None):
     e = g.get("edge") or {}
     if g["state"] == "pre" and (e.get("pred_sp") is not None or e.get("pred_tot") is not None):
         o = g.get("odds") or {}; p = g.get("pin") or {}
-        predlog[g["id"]] = dict(start=g["start"], psp=e.get("pred_sp"), ptot=e.get("pred_tot"),
-                                nsp=p.get("sp") if p.get("sp") is not None else o.get("sp"),
-                                ntot=p.get("tot") if p.get("tot") is not None else o.get("tot"))
+        prev = predlog.get(g["id"]) or {}
+        nsp = p.get("sp") if p.get("sp") is not None else o.get("sp")
+        ntot = p.get("tot") if p.get("tot") is not None else o.get("tot")
+        predlog[g["id"]] = dict(start=g["start"], psp=e.get("pred_sp"), ptot=e.get("pred_tot"), nsp=nsp, ntot=ntot, lg=key or prev.get("lg"))
+        for k_ in ("msp0", "nsp0", "mtot0", "ntot0"):
+            if k_ in prev: predlog[g["id"]][k_] = prev[k_]
+        if "msp0" not in prev and e.get("model_sp") is not None and nsp is not None and e.get("model_ok"):
+            predlog[g["id"]].update(msp0=e["model_sp"], nsp0=nsp)
+        if "tk0" in prev: predlog[g["id"]]["tk0"] = prev["tk0"]; predlog[g["id"]]["tkn0"] = prev.get("tkn0")
+        elif e.get("trank_sp") is not None and nsp is not None:
+            predlog[g["id"]].update(tk0=e["trank_sp"], tkn0=nsp)
+        if "mtot0" not in prev and e.get("model_tot") is not None and ntot is not None and e.get("model_ok"):
+            predlog[g["id"]].update(mtot0=e["model_tot"], ntot0=ntot)
     c = closes.get(g["id"])
     if c and g["id"] in predlog and "csp" not in predlog[g["id"]]:
         csp = c.get("psp") if c.get("psp") is not None else c.get("bsp")
@@ -2073,6 +2181,11 @@ def refresh_league(key, L, now, full, hist, closes, plays):
         NFL_E.clear()
         if rows_:
             NFL_E.update(nfl_epa_ratings(rows_, (today - WEEK1["nfl"]).days // 7 + 2) or {})
+    if key == "cbb" and (full or not BT):
+        try:
+            BT.clear(); BT.update(load_torvik(today)); log(f"  torvik ratings: {len(BT)} teams")
+        except Exception as ex:
+            log(f"  torvik failed ({str(ex)[-100:]})")
     if full:
         res = update_results(key, L, today)
         if (TUNE.get(key) or {}).get("date") != today.isoformat():
@@ -2134,7 +2247,7 @@ def refresh_league(key, L, now, full, hist, closes, plays):
         g["hist"] = hist.get(g["id"], [])
         evaluate(key, L, g, rt, inj)
         track_plays(g, key, plays, ts)
-        log_pred(g, PREDLOG, closes)
+        log_pred(g, PREDLOG, closes, key)
         if g["state"] in ("in", "post"):
             c = closes.setdefault(g["id"], dict(lg=key, start=g["start"], home=g["home"]["short"], away=g["away"]["short"]))
             if "bsp" not in c and g["hist"]:

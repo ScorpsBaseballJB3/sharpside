@@ -760,7 +760,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v54";
+const VERSION="v55";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -954,7 +954,7 @@ function riSection(){
   const L=riPlays(); let h=`<div class="card" style="padding:12px 14px;margin:0 0 12px">
    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
      <div><b style="font-size:15px">🎯 Plays at RI</b><div class="meta">Judged at RI Sportsbook's own number vs Pinnacle fair</div></div>
-     <button class="chip on" data-rimode="0" style="white-space:nowrap">RI only ✓</button></div></div>`;
+     </div></div>`;
   if(!L.length) return h+`<div class="empty"><b>🎯</b>No edges at RI right now. RI is usually right on the market — check back closer to game time or after news.</div>`;
   let last="";
   for(const x of L){ const d=ETday(x.g.start);
@@ -977,9 +977,12 @@ function riSection(){
   }
   return h;
 }
+function modeSwitch(){ return `<div style="display:flex;background:var(--card2,#1a2140);border-radius:12px;padding:4px;margin:0 0 12px;gap:4px">
+  <button data-rimode="1" style="flex:1;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:14px;touch-action:manipulation;${RIONLY?"background:var(--strong);color:#111":"background:transparent;color:var(--mut)"}">🎯 RI only</button>
+  <button data-rimode="0" style="flex:1;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:14px;touch-action:manipulation;${!RIONLY?"background:var(--strong);color:#111":"background:transparent;color:var(--mut)"}">All books</button></div>`; }
 function viewPlays(){
-  if(!RIONLY) return recapCard()+watchRows()+`<div style="margin:0 0 10px"><button class="chip" data-rimode="1">Switch to RI only</button></div>`+viewPlays_();
-  return recapCard()+watchRows()+riSection()+`<div style="margin:16px 0 10px;text-align:center"><button class="chip" data-showother="1">${showOther?"Hide":"Show"} plays at other books</button></div>`+(showOther?`<div style="opacity:.75">${viewPlays_()}</div>`:"");
+  if(!RIONLY) return modeSwitch()+recapCard()+watchRows()+viewPlays_();
+  return modeSwitch()+recapCard()+watchRows()+riSection()+`<div style="margin:16px 0 10px;text-align:center"><button class="chip" data-showother="1">${showOther?"Hide":"Show"} plays at other books</button></div>`+(showOther?`<div style="opacity:.75">${viewPlays_()}</div>`:"");
 }
 function viewPlays_(){
   rebalance();
@@ -1292,6 +1295,11 @@ function viewReport(){
      bt.flatMap(([k,v])=>[["Spreads",v.bt.sp,v.trust_sp],["Totals",v.bt.tot,v.trust_tot]].filter(x=>x[1]).map(([m,b,t])=>`<tr><td>${LG[k]||k} ${m}</td><td class="mono">${b.n}</td><td class="mono">${b.old!=null&&b.old!==b.model?`<s style="opacity:.6">${b.old}</s> `:""}${b.model}</td><td class="mono">${b.close}</td><td class="mono" style="color:${(b.dis_right||0)>=52?"var(--play)":"var(--nobet)"}">${b.dis_right==null?"–":b.dis_right+"% of "+b.dis_n}</td><td>${t?"✓ yes":"info only"}</td></tr>`)).join("")+
      `</table><div class="meta" style="font-size:11.5px;margin-top:6px">Miss = average points off the final score (lower is better). Crossed-out = before this week's upgrades. The model gets a vote (veto + STRONG check) only in markets where it's been right 52%+ of the time when it disagreed with the close; it re-earns it automatically. Re-tested every morning.</div></div>`;
   }
+  // forward test: the live model (injuries, rest, travel) and T-Rank, graded on where the line went
+  const fw=Object.entries(TUNEJ||{}).flatMap(([k,v])=>Object.entries((v&&v.bt&&v.bt.fwd)||{}).map(([m,x])=>[k,m,x]));
+  h+=`<h2 class="sec"><span>Live model, forward test</span><span>did the line move its way?</span></h2><div class="game" style="padding:10px 12px">`+
+    (fw.length?`<table style="width:100%;font-size:12.5px"><tr style="color:var(--mut);text-align:left"><th></th><th>Disagreed</th><th>Line moved its way</th></tr>${fw.map(([k,m,x])=>`<tr><td>${LG[k]||k} ${m==="sp"?"spreads":m==="tot"?"totals":"T-Rank spreads"}</td><td class="mono">${x.n}</td><td class="mono" style="color:${x.toward>=55&&x.n>=40?"var(--play)":"var(--mut)"}">${x.toward}%</td></tr>`).join("")}</table>`
+      :`<div class="meta">Started Dec 12. Each game, the model's first number (with injuries, rest and travel) and T-Rank's college number are saved; when the line moves, we see who called it. 55%+ over 40+ games = it's finding something.</div>`)+`</div>`;
   h+=`<div class="meta" style="margin:10px 2px">CLV = points better (+) or worse (−) than the closing line. Beating the close most of the time is the best sign the edge is real; records need ~100 bets to mean much.</div>`;
   return h;
 }
