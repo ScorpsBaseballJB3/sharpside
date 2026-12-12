@@ -760,7 +760,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v51";
+const VERSION="v52";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1145,50 +1145,50 @@ function loadJsPDF(){ return window.jspdf?Promise.resolve():new Promise((ok,no)=
 async function makeWeekly(which){
   const W=weekData(which);
   try{ await loadJsPDF(); }catch(e){ alertBox("Couldn't load the PDF maker — check your connection and try again."); return; }
-  const {jsPDF}=window.jspdf, doc=new jsPDF({unit:"pt",format:"letter"}), PW=612, M=40;
-  const ink=[20,24,40], mut=[110,116,135], grn=[22,140,80], red=[200,50,60];
-  let y=M;
-  doc.setFillColor(...ink); doc.rect(0,0,PW,78,"F");
-  doc.setTextColor(255,255,255); doc.setFont("helvetica","bold"); doc.setFontSize(22); doc.text("Weekly Betting Report",M,42);
-  doc.setFont("helvetica","normal"); doc.setFontSize(11); doc.text(`${dLbl(W.days[0])} – ${dLbl(W.days[6])}, ${W.days[6].slice(0,4)}`,M,62);
-  y=110; const T=W.tot;
-  const boxes=[["RECORD",`${T.w}-${T.l}${T.pu?"-"+T.pu:""}`,ink],["MONEY IN",$$(T.inn),ink],["MONEY OUT",$$(T.out),ink],[T.net>=0?"UP":"DOWN",sg$(T.net),T.net>=0?grn:red]];
-  const bw=(PW-2*M-3*10)/4;
-  boxes.forEach(([k,v,c],i)=>{ const x=M+i*(bw+10); doc.setDrawColor(200,204,215); doc.setLineWidth(1); doc.roundedRect(x,y,bw,62,6,6,"S");
-    doc.setFontSize(9); doc.setTextColor(...mut); doc.setFont("helvetica","bold"); doc.text(k,x+10,y+18);
-    doc.setFontSize(19); doc.setTextColor(...c); doc.text(v,x+10,y+46); });
-  y+=82;
-  if(T.pend){ doc.setFontSize(10); doc.setTextColor(...mut); doc.setFont("helvetica","italic"); doc.text(`Not graded yet: ${T.pend} bet${T.pend>1?"s":""}, ${$$(T.pendAmt)} riding (not counted above).`,M,y); y+=18; }
-  // by day
-  doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(...ink); doc.text("By day",M,y); y+=8;
-  const cols=[M,M+120,M+180,M+260,M+360,M+460];
-  const head=(labels)=>{ y+=14; doc.setFontSize(9); doc.setTextColor(...mut); labels.forEach((t,i)=>doc.text(t,cols[i],y)); y+=5; doc.setDrawColor(210,214,224); doc.line(M,y,PW-M,y); };
-  head(["DAY","BETS","W-L","IN","OUT","UP/DOWN"]);
-  doc.setFont("helvetica","normal"); doc.setFontSize(10.5);
-  for(const r of W.byDay){ y+=17; doc.setTextColor(...ink);
-    const vals=[dLbl(r.d), r.n?String(r.n):"–", r.n?`${r.w}-${r.l}${r.pu?"-"+r.pu:""}`:"–", r.inn?$$(r.inn):"–", r.inn?$$(r.out):"–"];
-    vals.forEach((t,i)=>doc.text(t,cols[i],y));
-    if(r.inn){ doc.setTextColor(...(r.net>=0?grn:red)); doc.setFont("helvetica","bold"); doc.text(sg$(r.net),cols[5],y); doc.setFont("helvetica","normal"); }
-    else { doc.setTextColor(...mut); doc.text(r.pend?"pending":"–",cols[5],y); } }
-  y+=8; doc.setDrawColor(210,214,224); doc.line(M,y,PW-M,y);
-  // bets
-  y+=26; doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(...ink); doc.text("Every bet",M,y); y+=4;
-  const bc=[M,M+70,M+360,M+420,M+470];
-  const bhead=()=>{ y+=14; doc.setFontSize(9); doc.setTextColor(...mut); ["DAY","BET","WAGER","RESULT","+/-"].forEach((t,i)=>doc.text(t,bc[i],y)); y+=5; doc.line(M,y,PW-M,y); };
-  bhead(); doc.setFont("helvetica","normal"); doc.setFontSize(9.5);
-  for(const b of W.bets){
-    if(y>740){ doc.addPage(); y=M; bhead(); doc.setFont("helvetica","normal"); doc.setFontSize(9.5); }
-    y+=15; doc.setTextColor(...ink);
-    const lbl=`${b.label||""}${b.listed!=null&&b.mk!=="prop"?" ("+(b.listed>0?"+":"")+b.listed+")":""}`, gm=(b.game||"").replace(" @ "," at ");
-    doc.text(dLbl(betDay(b)).replace(/,.*$/,""),bc[0],y);
-    doc.text(doc.splitTextToSize(`${lbl}${gm?" — "+gm:""}`,280)[0],bc[1],y);
-    doc.text($$(b.stake),bc[2],y);
-    const res=b.res==="W"?"Won":b.res==="L"?"Lost":b.res==="P"?"Push":"Pending";
-    doc.text(res,bc[3],y);
-    if(b.res){ const n=back_(b)-b.stake; doc.setTextColor(...(n>=0?grn:red)); doc.text(sg$(n),bc[4],y); }
-  }
-  if(!W.bets.length){ y+=18; doc.setTextColor(...mut); doc.text("No bets this week.",M,y); }
-  doc.setFontSize(8); doc.setTextColor(...mut); doc.text("Week runs Saturday through Friday night (ET). -110 to -101 odds pay even money (my book's deal). Money out = what was paid back on wins and pushes.",M,770,{maxWidth:PW-2*M});
+  const {jsPDF}=window.jspdf, doc=new jsPDF({unit:"pt",format:"letter"}), PW=612, PH=792, M=44;
+  const ink=[16,20,36], mut=[120,126,145], grn=[24,170,95], red=[225,70,80], soft=[244,246,250];
+  const T=W.tot, up=T.net>=0, accent=up?grn:red;
+  // dark hero
+  doc.setFillColor(...ink); doc.rect(0,0,PW,300,"F");
+  doc.setFillColor(...accent); doc.rect(0,0,PW,8,"F");
+  doc.setTextColor(170,176,196); doc.setFont("helvetica","bold"); doc.setFontSize(11);
+  doc.text("WEEKLY BETTING REPORT",M,50);
+  doc.setFont("helvetica","normal"); doc.text(`${dLbl(W.days[0])} – ${dLbl(W.days[6])}, ${W.days[6].slice(0,4)}`,PW-M,50,{align:"right"});
+  doc.setFontSize(14); doc.setTextColor(200,205,220); doc.text(up?"UP FOR THE WEEK":"DOWN FOR THE WEEK",PW/2,118,{align:"center"});
+  doc.setFont("helvetica","bold"); doc.setFontSize(78); doc.setTextColor(...accent);
+  doc.text(sg$(T.net).replace(/\.00$/,""),PW/2,195,{align:"center"});
+  doc.setFontSize(20); doc.setTextColor(255,255,255);
+  doc.text(`${T.w}-${T.l}${T.pu?"-"+T.pu:""}`,PW/2,245,{align:"center"});
+  doc.setFont("helvetica","normal"); doc.setFontSize(10); doc.setTextColor(170,176,196);
+  doc.text("RECORD (W-L"+(T.pu?"-P":"")+")",PW/2,262,{align:"center"});
+  // money in / out tiles
+  let y=330; const tw=(PW-2*M-16)/2;
+  [["MONEY IN",$$(T.inn),"total wagered"],["MONEY OUT",$$(T.out),"paid back on wins & pushes"]].forEach(([k,v,sub],i)=>{
+    const x=M+i*(tw+16); doc.setFillColor(...soft); doc.roundedRect(x,y,tw,84,10,10,"F");
+    doc.setFont("helvetica","bold"); doc.setFontSize(10); doc.setTextColor(...mut); doc.text(k,x+18,y+24);
+    doc.setFontSize(28); doc.setTextColor(...ink); doc.text(v,x+18,y+58);
+    doc.setFont("helvetica","normal"); doc.setFontSize(9); doc.setTextColor(...mut); doc.text(sub,x+18,y+74); });
+  y+=120;
+  // day by day bars
+  doc.setFont("helvetica","bold"); doc.setFontSize(13); doc.setTextColor(...ink); doc.text("Day by day",M,y);
+  const mx=Math.max(1,...W.byDay.map(r=>Math.abs(r.net))); const cx=M+150, half=(PW-M-cx-70)/2, mid=cx+half;
+  y+=14; doc.setDrawColor(215,219,228); doc.setLineWidth(1); doc.line(mid,y,mid,y+7*30);
+  W.byDay.forEach((r,i)=>{ const ry=y+i*30+20;
+    doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(...ink); doc.text(dLbl(r.d).replace(/,/,""),M,ry);
+    doc.setFont("helvetica","normal"); doc.setFontSize(9.5); doc.setTextColor(...mut);
+    doc.text(r.n?`${r.w}-${r.l}${r.pu?"-"+r.pu:""}`:"no bets",M+92,ry);
+    if(r.inn){ const w=Math.max(3,half*Math.abs(r.net)/mx), c=r.net>=0?grn:red; doc.setFillColor(...c);
+      if(r.net>=0) doc.roundedRect(mid,ry-11,w,14,3,3,"F"); else doc.roundedRect(mid-w,ry-11,w,14,3,3,"F");
+      doc.setFont("helvetica","bold"); doc.setFontSize(11); doc.setTextColor(...c); doc.text(sg$(r.net).replace(/\.00$/,""),PW-M,ry,{align:"right"}); }
+    else if(r.pend){ doc.setTextColor(...mut); doc.text("pending",PW-M,ry,{align:"right"}); } });
+  y+=7*30+30;
+  // best / worst day
+  const done=W.byDay.filter(r=>r.inn); 
+  if(done.length){ const best=done.reduce((a,b)=>b.net>a.net?b:a), worst=done.reduce((a,b)=>b.net<a.net?b:a);
+    doc.setFont("helvetica","normal"); doc.setFontSize(10.5); doc.setTextColor(...mut);
+    doc.text(`Best day: ${dLbl(best.d)} (${sg$(best.net).replace(/\.00$/,"")})     Worst day: ${dLbl(worst.d)} (${sg$(worst.net).replace(/\.00$/,"")})`,PW/2,y,{align:"center"}); }
+  if(T.pend){ y+=18; doc.setFontSize(9); doc.setTextColor(...mut); doc.text(`${T.pend} bet${T.pend>1?"s":""} still pending (${$$(T.pendAmt)}), not counted.`,PW/2,y,{align:"center"}); }
+  doc.setFontSize(8); doc.setTextColor(170,174,188); doc.text("Week runs Saturday through Friday night (ET).",PW/2,PH-28,{align:"center"});
   const name=`Weekly report ${W.days[0]} to ${W.days[6]}.pdf`, blob=doc.output("blob"), file=new File([blob],name,{type:"application/pdf"});
   try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file],title:"Weekly betting report"}); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
   const u=URL.createObjectURL(blob), a=document.createElement("a"); a.href=u; a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(u),60000);
