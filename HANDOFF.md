@@ -119,3 +119,8 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - He's in RI: FanDuel Sportsbook (and other big books) not available; FanDuel redirects him to Predicts. He does NOT want prediction markets (Predicts/Kalshi). He bets only at RI Sportsbook (= Caesars prices on the page).
 - Open idea (not built, needs GO): 'RI only' setting so plays/best line only use Caesars / RI (other books still shown for comparison).
 - Dec 11 slip (RI, ~5:47 PM, $85): Celtics ML +110 $20, Wyoming -1 -110 $15, Wyoming/CSU O149.5 -110 $15, Purdue +3.5 -110 (bought +0.5) $15, Memphis -2 -110 $20. Added to mybets (imp).
+
+## Dec 11 — weekly report (voted, waiting on GO)
+- For someone else; PDF; contents: W-L, money in (wagered), money out (returned), up/down for the week, plus a day-by-day breakdown. NO ROI, no CLV.
+- Delivery: both a 'Weekly report' button on the Report tab (makes the PDF on the phone) and a Friday ntfy alert with the link.
+- Week = previous Fri-Thu (assumed; confirm).
