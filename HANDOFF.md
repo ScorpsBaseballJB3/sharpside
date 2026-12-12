@@ -161,3 +161,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - [ ] 6 Line-move alerts on placed bets (for/against, so he learns which he got early)
 - Dec 12: daily play cap for item 4 = 8 bets/day (his call).
 - Dec 12 slip (RI, ~12:11 PM, $15 each, $90, all even money): Magic +2.5 -104, Toledo/WMU O150, Colgate/Iona U132, Texas PK (vs Miami), Knicks/Heat U222.5 -105, UAPB/E Illinois U141.5. Added to mybets (imp). All +EV vs Pinnacle at 1:14 PM (+0.5% to +4.6%).
+- v57 (Dec 12 1:28 PM): mybets rev 7 with pendOthers:true. On load the phone marks every ungraded bet that isn't one of his real server bets as pending ("Not sent yet"); real bets untouched.

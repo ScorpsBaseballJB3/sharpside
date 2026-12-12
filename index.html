@@ -761,7 +761,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v56";
+const VERSION="v57";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1458,6 +1458,14 @@ function importBets(data){
   else data={};
   if(!Array.isArray(list)) return;
   let myRev=0; try{myRev=+(localStorage.getItem("ss_rev")||0)}catch(e){}
+  if(rev>myRev && data.pendOthers){
+    // Coach: anything on the phone that isn't one of his real (server) bets and isn't graded = not sent yet
+    const ids=new Set(list.map(b=>b.at)), cur=store.get();
+    for(const b of cur) if(!ids.has(b.at)&&!b.res){ b.pending=true; delete b.locked; }
+    store.set(cur);
+    try{localStorage.setItem("ss_rev",String(rev))}catch(e){}
+    myRev=rev;
+  }
   if(rev>myRev && data.full){
     // full restore from a backup Coach pasted to Claude
     store.set(list.map(b=>Object.assign({},b)));
