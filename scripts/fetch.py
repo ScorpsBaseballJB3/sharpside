@@ -2317,6 +2317,28 @@ def _profit(res, stake, price):
         return stake * (price / 100 if price > 0 else 100 / abs(price))
     return -stake if res == "L" else 0.0
 
+def ri_plays(key, g):
+    """plays at RI Sportsbook (Caesars prices) vs the page's fair line; -110..-101 pays even money."""
+    e = g.get("edge") or {}
+    b = next((x for x in g.get("books") or [] if (x.get("book") or "").lower().startswith("caesars")), None)
+    if not b or e.get("fair_sp") is None:
+        return []
+    T = TUNE.get(key, {}); L = LEAGUES[key]
+    sg, ts = T.get("sigma") or L["sigma"], T.get("tsigma") or L["tsigma"]
+    dec_ = lambda a: 1 + a / 100 if a > 0 else 1 + 100 / abs(a)
+    em_ = lambda a: 100 if -110 <= round(a) <= -101 else a
+    H, A = g["home"].get("short") or g["home"]["name"], g["away"].get("short") or g["away"]["name"]
+    mu = -e["fair_sp"]; out = []
+    if b.get("sp") is not None and b.get("sp_h") and b.get("sp_a"):
+        x = b["sp"]
+        for lab, p_, pr in ((f"{H} {_sp(x)}", 1 - ncdf((-x - mu) / sg), b["sp_h"]), (f"{A} {_sp(-x)}", ncdf((-x - mu) / sg), b["sp_a"])):
+            out.append((p_ * dec_(em_(pr)) - 1, lab, pr))
+    if e.get("fair_tot") is not None and b.get("tot") is not None and b.get("o") and b.get("u"):
+        po = 1 - ncdf((b["tot"] - e["fair_tot"]) / ts)
+        out.append((po * dec_(em_(b["o"])) - 1, f"Over {b['tot']:g}", b["o"]))
+        out.append(((1 - po) * dec_(em_(b["u"])) - 1, f"Under {b['tot']:g}", b["u"]))
+    return [(round(ev * 100, 1), lab, pr) for ev, lab, pr in out if 0.02 <= ev <= 0.15]
+
 def alerts_and_recap(board, plays, closes, now, et):
     st = load("alerts.json", None)
     first = st is None
@@ -2378,6 +2400,26 @@ def alerts_and_recap(board, plays, closes, now, et):
                     if k not in sent:
                         mine = " · YOU HAVE A BET ON THIS GAME" if g["id"] in open_gids else ""
                         out.append((k, "Key injury", f"{m.group(1)} {m.group(2)} (worth ~{m.group(3)} pts) · {nm} · {when}{mine}", "ambulance"))
+        # 3b) his placed bets: tell him when the sharp line moves 1.5+ for or against his number
+        pin_ = g.get("pin") or {}
+        for b in mybets:
+            if b.get("gid") != g["id"] or b.get("res") or b.get("line") is None or b.get("mk") not in ("spread", "total"):
+                continue
+            if b["mk"] == "spread" and pin_.get("sp") is not None:
+                now_l = pin_["sp"] if b.get("side") == "home" else -pin_["sp"]
+                diff = b["line"] - now_l          # + = he has more points than the market now
+            elif b["mk"] == "total" and pin_.get("tot") is not None:
+                now_l = pin_["tot"]
+                diff = (now_l - b["line"]) if b.get("side") == "over" else (b["line"] - now_l)
+            else:
+                continue
+            if abs(diff) >= 1.5:
+                k = f"mv|{b.get('at')}|{'up' if diff > 0 else 'dn'}"
+                if k not in sent:
+                    good = diff > 0
+                    out.append((k, "Your bet: line moved" if good else "Your bet: line moved against you",
+                                f"{b.get('label')} · sharp line now {now_l:+g} · you're {abs(diff):g} pts {'better' if good else 'worse'} than the market · {nm}",
+                                "chart_with_upwards_trend" if good else "chart_with_downwards_trend"))
         # 4) watch targets Coach asked Claude to track (data/watch.json)
         o = g.get("odds") or {}
         for w in watch:
@@ -2442,6 +2484,27 @@ def alerts_and_recap(board, plays, closes, now, et):
                + ("\nToday: " + "; ".join(f"{b['label']} (+{b['ev']}%)" for b in rc["best"]) if rc["best"] else ""))
         ntfy("Sharp Side morning recap", msg, "sunrise")
         st["recap_day"] = today
+    # 5b) nightly RI list: tomorrow's STRONG plays at RI, so he can bet before the numbers move by morning
+    if et.hour >= 23 and st.get("ri_night") != today:
+        tom = (et.date() + dt.timedelta(days=1)).isoformat()
+        picks = []
+        for key, g in games:
+            if g.get("state") != "pre":
+                continue
+            try:
+                gd = dt.datetime.fromisoformat(g["start"].replace("Z", "+00:00")).astimezone(ET)
+            except Exception:
+                continue
+            if gd.date().isoformat() != tom:
+                continue
+            for ev, lab, pr in ri_plays(key, g):
+                if ev >= 4.0:
+                    picks.append((ev, f"{lab} ({pr:+g}) {gd.strftime('%-I:%M%p').lower()} +{ev}%"))
+        picks.sort(reverse=True)
+        if picks:
+            ntfy(f"{len(picks)} STRONG at RI for tomorrow", "Bet tonight, before morning moves:\n" + "\n".join(x for _, x in picks[:8]), "dart", "high",
+                 click="https://scorpsbaseballjb3.github.io/sharpside/")
+        st["ri_night"] = today
     # 6) weekly report alert: week runs Sat-Fri night; ping Saturday 9 AM ET+
     if et.weekday() == 5 and et.hour >= 9 and st.get("weekly_day") != today:
         ntfy("Sharp Side weekly report", "Your week (Sat-Fri) is ready. Tap to open the Report tab, then 'Weekly report' to make the PDF.",

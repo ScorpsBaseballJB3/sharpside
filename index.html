@@ -761,7 +761,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v57";
+const VERSION="v58";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -850,6 +850,74 @@ function ttRow(x){
    <div class="meta" style="font-size:12px">${esc(g.away.short)} @ ${esc(g.home.short)} · ${tET(g.start,{weekday:"short",hour:"numeric",minute:"2-digit"})} · ${pk.ev>0?"+":""}${pk.ev}% · Pinnacle ${pk.pin_line} ${am(pk.pin_o)}/${am(pk.pin_u)} · fair ${pk.fair}${pk.model!=null?` · mine ${pk.model}`:""}</div></div>
    <div style="text-align:right"><div class="mono" style="font-weight:800;color:${st?"var(--strong)":"var(--play)"}">$${st?15:10}</div><button class="addb sm" data-ttlog="${g.id}|${esc(pk.label)}" aria-label="Log">＋</button></div></div></div>`;
 }
+/* ---------- 🎯 target range at RI: the numbers that make PLAY / STRONG (-110 = even money) ---------- */
+function tierAt(g,mk,line,price){ try{ const r=bcEval(g,mk,line,price); return r&&r.tier!=="PASS"&&r.ev<=0.15?r.tier:null; }catch(e){ return null; } }
+function lineTarget(g,mk,center,better){ // better=+1: higher line is better for the bettor; -1: lower is better
+  let play=null,strong=null;
+  const c0=Math.round(center*2)/2;   // real lines sit on half points
+  for(let k=0;k<=48;k++){ const L=c0-better*12+better*k*0.5; const t=tierAt(g,mk,L,-110);
+    if(t&&play==null) play=L; if(t==="STRONG"&&strong==null) strong=L; if(play!=null&&strong!=null) break; }
+  return {play,strong};
+}
+function priceTarget(g,mk){
+  const odds=[]; for(let a=-400;a<=-100;a+=5) odds.push(a); for(let a=100;a<=500;a+=5) odds.push(a);
+  let play=null,strong=null; for(const a of odds){ const t=tierAt(g,mk,0,a); if(t&&play==null) play=a; if(t==="STRONG"&&strong==null) strong=a; }
+  return {play,strong};
+}
+function targetRange(g){
+  const e=g.edge||{}; if(e.fair_sp==null||g.state!=="pre") return "";
+  const H=esc(g.home.short||g.home.name), A=esc(g.away.short||g.away.name), f=v=>(v>0?"+":"")+(+v.toFixed(1)), o=v=>v>0?"+"+v:String(v);
+  const rb=riBook(g), rows=[];
+  const now=(mk,line,price)=>{ if(line==null||price==null) return ""; const t=tierAt(g,mk,line,price);
+    return t?`<span style="color:${t==="STRONG"?"var(--strong)":"var(--play)"};font-weight:800"> ✓ RI ${t==="STRONG"?"★":""}now</span>`:""; };
+  const row=(lab,tg,fmt,nowTxt)=>{ if(tg.play==null) return; rows.push(`<tr><td>${lab}</td><td class="mono"><b>${fmt(tg.play)}</b> or better</td><td class="mono" style="color:var(--strong)">${tg.strong!=null?"★ "+fmt(tg.strong):"—"}</td><td style="font-size:11px">${nowTxt}</td></tr>`); };
+  row(`${H}`,lineTarget(g,"sp_h",-e.fair_sp*-1,1),f,rb&&rb.sp!=null?`RI ${f(rb.sp)}${now("sp_h",rb.sp,rb.sp_h)}`:"");
+  row(`${A}`,lineTarget(g,"sp_a",-e.fair_sp,1),f,rb&&rb.sp!=null?`RI ${f(-rb.sp)}${now("sp_a",-rb.sp,rb.sp_a)}`:"");
+  if(e.fair_tot!=null){
+    const ov=lineTarget(g,"ov",e.fair_tot,-1), un=lineTarget(g,"un",e.fair_tot,1), tl=v=>String(+v.toFixed(1));
+    if(ov.play!=null) rows.push(`<tr><td>Over</td><td class="mono"><b>${tl(ov.play)}</b> or lower</td><td class="mono" style="color:var(--strong)">${ov.strong!=null?"★ "+tl(ov.strong):"—"}</td><td style="font-size:11px">${rb&&rb.tot!=null?`RI ${rb.tot}${now("ov",rb.tot,rb.o)}`:""}</td></tr>`);
+    if(un.play!=null) rows.push(`<tr><td>Under</td><td class="mono"><b>${tl(un.play)}</b> or higher</td><td class="mono" style="color:var(--strong)">${un.strong!=null?"★ "+tl(un.strong):"—"}</td><td style="font-size:11px">${rb&&rb.tot!=null?`RI ${rb.tot}${now("un",rb.tot,rb.u)}`:""}</td></tr>`);
+  }
+  if(e.fair_ml_h!=null){
+    row(`${H} ML`,priceTarget(g,"ml_h"),o,rb&&rb.ml_h?`RI ${o(rb.ml_h)}${now("ml_h",0,rb.ml_h)}`:"");
+    row(`${A} ML`,priceTarget(g,"ml_a"),o,rb&&rb.ml_a?`RI ${o(rb.ml_a)}${now("ml_a",0,rb.ml_a)}`:"");
+  }
+  if(!rows.length) return "";
+  const wx=g.wx&&(g.wx.wind>=12||g.wx.rain>=2)?`<div class="meta" style="margin-top:6px">🌬️ ${g.wx.wind} mph wind${g.wx.rain>=2?" · rain":""}: the fair total already counts it.</div>`:"";
+  return `<div class="subh">🎯 What to look for at RI</div><div style="border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:12px;overflow-x:auto">
+   <table style="width:100%;font-size:12.5px;border-collapse:collapse"><tr style="color:var(--mut);text-align:left"><th></th><th>PLAY at</th><th>STRONG</th><th></th></tr>${rows.join("")}</table>
+   <div class="meta" style="margin-top:6px">Spreads/totals at -110 (even money for you). Off Pinnacle's fair line, updates every refresh.</div>${wx}</div>`;
+}
+/* ---------- daily cap ---------- */
+const DAILY_CAP=8;
+function todayCount(){ const t=ETday(new Date().toISOString()); return store.get().filter(b=>!b.pending&&betDay(b)===t).length; }
+function capBanner(){ const n=todayCount(); if(n<DAILY_CAP-1) return "";
+  return `<div class="warn" style="margin:0 0 12px">${n>=DAILY_CAP?`🛑 <b>${n} bets today</b> — that's your cap of ${DAILY_CAP}. Done for today.`:`⚠️ <b>${n} bets today</b> — one left before your cap of ${DAILY_CAP}.`}</div>`; }
+function capToast(){ const n=todayCount()+store.get().filter(b=>b.pending).length; if(n<DAILY_CAP) return;
+  const t=document.createElement("div"); t.textContent=`⚠️ ${n} bets today — your cap is ${DAILY_CAP}`; t.style.cssText="position:fixed;left:50%;top:124px;transform:translateX(-50%);background:#ffb020;color:#111;padding:8px 14px;border-radius:10px;font-weight:800;z-index:99";
+  document.body.appendChild(t); setTimeout(()=>t.remove(),2200); }
+/* ---------- where the sharp line is now vs a placed bet ---------- */
+function lineNow(b){
+  if(b.res||b.pending||b.line==null||!b.gid||(b.mk!=="spread"&&b.mk!=="total")) return "";
+  const g=allGames().find(x=>x.id===b.gid); if(!g||g.state!=="pre"||!g.pin) return "";
+  let now,diff;
+  if(b.mk==="spread"){ if(g.pin.sp==null) return ""; now=b.side==="home"?g.pin.sp:-g.pin.sp; diff=b.line-now; }
+  else { if(g.pin.tot==null) return ""; now=g.pin.tot; diff=b.side==="over"?now-b.line:b.line-now; }
+  if(Math.abs(diff)<0.5) return `<div style="font-size:11.5px;color:var(--mut);margin:2px 0">Sharp line now ${b.mk==="spread"&&now>0?"+":""}${now} · same as yours</div>`;
+  return `<div style="font-size:11.5px;margin:2px 0;color:${diff>0?"var(--play)":"var(--nobet)"}">${diff>0?"📈":"📉"} Sharp line now ${b.mk==="spread"&&now>0?"+":""}${now} · you're ${Math.abs(diff)} pts ${diff>0?"better":"worse"}</div>`;
+}
+/* ---------- RI bets vs Pinnacle's close ---------- */
+function riCloseRows(){
+  const isRI=b=>/^(my book|caesars( \/ ri)?|sportsbook ri|ri)$/i.test((b.book||"").trim());
+  const xs=[];
+  for(const b of store.get()){ if(b.pending||!isRI(b)||!b.gid||b.line==null) continue; const c=CLOSES[b.gid]; if(!c) continue;
+    let d=null; if(b.mk==="spread"&&c.psp!=null){ const cl=b.side==="home"?c.psp:-c.psp; d=b.line-cl; }
+    else if(b.mk==="total"&&c.ptot!=null){ d=b.side==="over"?c.ptot-b.line:b.line-c.ptot; }
+    if(d!=null) xs.push(d); }
+  if(!xs.length) return `<div class="meta">No closed RI bets yet. Fills in as your games start.</div>`;
+  const beat=xs.filter(d=>d>0).length, avg=xs.reduce((s,d)=>s+d,0)/xs.length;
+  return `<div style="display:flex;gap:16px;align-items:baseline"><b style="font-size:26px;color:${beat/xs.length>=0.55?"var(--play)":"var(--lean)"}">${Math.round(100*beat/xs.length)}%</b><span class="meta">of ${xs.length} RI bets beat Pinnacle's closing line · avg ${avg>=0?"+":""}${avg.toFixed(1)} pts</span></div>`;
+}
 /* ---------- "my book's line" checker ---------- */
 function bcMarkets(g){
   const e=g.edge||{}, H=esc(g.home.short||g.home.name), A=esc(g.away.short||g.away.name), out=[];
@@ -861,7 +929,7 @@ function bcMarkets(g){
 }
 function bookCheck(g){
   const ms=bcMarkets(g); if(!ms.length) return "";
-  return `<div class="subh">Check my book's line</div>
+  return targetRange(g)+`<div class="subh">Check my book's line</div>
    <div style="border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:12px" data-bcwrap="${g.id}">
     <select data-bc="${g.id}" data-f="mk" style="width:100%;margin-bottom:8px">${ms.map(([k,t])=>`<option value="${k}">${t}</option>`).join("")}</select>
     <div class="row2"><div><label>Your line</label><span class="pmw"><input data-bc="${g.id}" data-f="line" inputmode="decimal" placeholder="e.g. -3.5 or 69.5"><button type="button" class="pm" data-pm>±</button></span></div>
@@ -927,7 +995,7 @@ document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-bclog]"
   const key=b.dataset.bclog, gid=key.split("|")[0], g=allGames().find(x=>x.id===gid), r=BCR[key]; if(!g||!r) return;
   const bs=store.get(); bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:r.label,mk:r.mkt,side:r.side,team:r.team||undefined,
     line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:"My Book",fromPick:false});
-  store.set(bs); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`;
+  store.set(bs); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`; capToast();
 },true);
 /* ---------- RI-only mode: plays judged at RI Sportsbook's own number (Caesars feed) ---------- */
 let RIONLY=(()=>{ try{ return localStorage.getItem("ss_rionly")!=="0"; }catch(e){ return true; } })(), showOther=false;
@@ -984,7 +1052,7 @@ function modeSwitch(){ return `<div style="display:flex;background:var(--card2,#
   <button data-rimode="0" style="flex:1;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:14px;touch-action:manipulation;${!RIONLY?"background:var(--strong);color:#111":"background:transparent;color:var(--mut)"}">All books</button></div>`; }
 function viewPlays(){
   if(!RIONLY) return modeSwitch()+recapCard()+watchRows()+viewPlays_();
-  return modeSwitch()+recapCard()+watchRows()+riSection()+`<div style="margin:16px 0 10px;text-align:center"><button class="chip" data-showother="1">${showOther?"Hide":"Show"} plays at other books</button></div>`+(showOther?`<div style="opacity:.75">${viewPlays_()}</div>`:"");
+  return modeSwitch()+capBanner()+recapCard()+watchRows()+riSection()+`<div style="margin:16px 0 10px;text-align:center"><button class="chip" data-showother="1">${showOther?"Hide":"Show"} plays at other books</button></div>`+(showOther?`<div style="opacity:.75">${viewPlays_()}</div>`:"");
 }
 function viewPlays_(){
   rebalance();
@@ -1065,7 +1133,7 @@ function quickAdd(gid){
   const q=quickPick(g), pk=g.edge.pick, bs=store.get();
   bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:q.label,mk:pk.mk,side:pk.side,team:pk.team,line:q.line,
     listed:q.listed,price:q.price,stake,res:null,book:q.book,fromPick:true,tier:g.edge.tier,pending:true});
-  store.set(bs); QUICK=null; render();
+  store.set(bs); QUICK=null; render(); capToast();
   const t=document.createElement("div"); t.textContent=`✓ Added ${q.label} · $${stake}`; t.style.cssText="position:fixed;left:50%;top:80px;transform:translateX(-50%);background:#34e89e;color:#04231a;font-weight:800;padding:10px 16px;border-radius:999px;z-index:99;font-size:14px";
   document.body.appendChild(t); setTimeout(()=>t.remove(),1400);
 }
@@ -1297,6 +1365,7 @@ function viewReport(){
      bt.flatMap(([k,v])=>[["Spreads",v.bt.sp,v.trust_sp],["Totals",v.bt.tot,v.trust_tot]].filter(x=>x[1]).map(([m,b,t])=>`<tr><td>${LG[k]||k} ${m}</td><td class="mono">${b.n}</td><td class="mono">${b.old!=null&&b.old!==b.model?`<s style="opacity:.6">${b.old}</s> `:""}${b.model}</td><td class="mono">${b.close}</td><td class="mono" style="color:${(b.dis_right||0)>=52?"var(--play)":"var(--nobet)"}">${b.dis_right==null?"–":b.dis_right+"% of "+b.dis_n}</td><td>${t?"✓ yes":"info only"}</td></tr>`)).join("")+
      `</table><div class="meta" style="font-size:11.5px;margin-top:6px">Miss = average points off the final score (lower is better). Crossed-out = before this week's upgrades. The model gets a vote (veto + STRONG check) only in markets where it's been right 52%+ of the time when it disagreed with the close; it re-earns it automatically. Re-tested every morning.</div></div>`;
   }
+  h+=`<h2 class="sec"><span>Your RI bets vs the close</span><span>Pinnacle closing line</span></h2><div class="game" style="padding:12px">${riCloseRows()}<div class="meta" style="margin-top:6px">The truest test of the RI edge: did your number beat where the sharp line closed? 55%+ = it's working.</div></div>`;
   // forward test: the live model (injuries, rest, travel) and T-Rank, graded on where the line went
   const fw=Object.entries(TUNEJ||{}).flatMap(([k,v])=>Object.entries((v&&v.bt&&v.bt.fwd)||{}).map(([m,x])=>[k,m,x]));
   h+=`<h2 class="sec"><span>Live model, forward test</span><span>did the line move its way?</span></h2><div class="game" style="padding:10px 12px">`+
@@ -1604,7 +1673,7 @@ function liveLine(b){
 function betRow(b){
   return `<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}${b.auto?`<small style="display:block;font-size:8px;font-weight:600;opacity:.7">FINAL</small>`:""}</div>
     <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${b.listed!=null&&b.listed!==b.price?`<s>${am(b.listed)}</s> `:""}${am(b.price)}</span></b>
-    ${b.pending&&!b.res&&b.moved&&Date.now()-b.moved.at<3*3600e3?`<div style="font-size:11.5px;color:var(--lean);margin:2px 0">↕ Line moved — was ${esc(b.moved.was)}</div>`:""}${b.pending&&!b.res?`<div style="font-size:11.5px;color:var(--strong);margin:2px 0">⏳ Not sent yet — following the best line (${esc(b.book||"")}) · <button class="btn ghost" data-place="${b.at}" style="padding:1px 8px;font-size:11px">Mark placed</button></div>`:""}${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
+    ${lineNow(b)}${b.pending&&!b.res&&b.moved&&Date.now()-b.moved.at<3*3600e3?`<div style="font-size:11.5px;color:var(--lean);margin:2px 0">↕ Line moved — was ${esc(b.moved.was)}</div>`:""}${b.pending&&!b.res?`<div style="font-size:11.5px;color:var(--strong);margin:2px 0">⏳ Not sent yet — following the best line (${esc(b.book||"")}) · <button class="btn ghost" data-place="${b.at}" style="padding:1px 8px;font-size:11px">Mark placed</button></div>`:""}${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
     ${b.auto?`<div style="color:var(--mut);font-size:11px;font-weight:700;text-align:center">🔒<br>final</div>`:`<div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}<button data-del="${b.at}">✕</button></div>`}</div>`;
 }
 
@@ -1633,7 +1702,8 @@ function reportCard(bs){
 }
 
 const r5=x=>Math.round(x/5)*5||0; // totals shown to the nearest $5
-function viewBets(){
+function viewBets(){ return capBanner()+viewBets_(); }
+function viewBets_(){
   const bs=store.get().sort((a,b)=>b.at-a.at);
   const today=ETday(new Date().toISOString());
   const days={}; for(const b of bs){const d=betDay(b);(days[d]=days[d]||[]).push(b)}

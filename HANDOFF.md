@@ -162,3 +162,11 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Dec 12: daily play cap for item 4 = 8 bets/day (his call).
 - Dec 12 slip (RI, ~12:11 PM, $15 each, $90, all even money): Magic +2.5 -104, Toledo/WMU O150, Colgate/Iona U132, Texas PK (vs Miami), Knicks/Heat U222.5 -105, UAPB/E Illinois U141.5. Added to mybets (imp). All +EV vs Pinnacle at 1:14 PM (+0.5% to +4.6%).
 - v57 (Dec 12 1:28 PM): mybets rev 7 with pendOthers:true. On load the phone marks every ungraded bet that isn't one of his real server bets as pending ("Not sent yet"); real bets untouched.
+
+## v58 (Dec 12 2 PM) — built 1-6
+- 1 targetRange(g): "🎯 What to look for at RI" on every game detail (above the line checker). Half-point grid around Pinnacle fair, -110 even money: spread per side, Over/Under, ML price; PLAY and ★STRONG numbers + RI's current line with ✓ when RI is in range.
+- 2 fetch ri_plays(key,g) + nightly ntfy at 11 PM ET+ (st.ri_night): tomorrow's RI plays with +4%..+15% EV, top 8.
+- 3 Report: "Your RI bets vs the close" (RI bets' line vs Pinnacle close in closes.json). First reading: 38% of 24 beat it (avg +0.1). Watch this.
+- 4 Daily cap 8: capBanner on Plays/My Bets at 7+, toast after ＋/log at 8+ (counts placed bets today; toast also counts pending).
+- 5 NFL/CFB weather was already in (open-meteo wind/rain cuts the fair total); target box shows wind note.
+- 6 Placed-bet line moves: My Bets rows show "Sharp line now X · you're N pts better/worse"; fetch ntfy when Pinnacle moves 1.5+ vs a placed bet (mv|at|up/dn, once each way).
