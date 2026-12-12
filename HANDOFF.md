@@ -127,3 +127,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - v51 built: Report tab 'Weekly report' card (This week / Last week) makes a PDF on the phone with jsPDF (cdnjs, loaded on tap) and opens the share sheet. fetch.py sends ntfy Saturday 9 AM+ ET (st.weekly_day) linking ?report=week, which opens Report with the card highlighted.
 - v52: weekly PDF redesigned per his ask: one page, no bet list. Big up/down hero, record, money in/out tiles, day-by-day bars, (best/worst day removed in v53).
 - v53: removed best/worst day line from weekly PDF (his call).
+
+## v54 (Dec 11) — RI-only mode (default ON)
+- Plays tab leads with '🎯 Plays at RI': every pregame game's Caesars (=RI) spread/total/ML run through bcEval vs Pinnacle fair, with the even-money rule. Shows STRONG/PLAY only, by day, best first, ＋ logs at RI (book My Book). Chip toggles mode (ss_rionly); 'Show plays at other books' reveals the old list.
+- First run Fri night: ~41 RI plays for Sat, mostly totals/spreads where RI sits 1-1.5 pts off Pinnacle at flat -110. Edge depends entirely on the even-money deal applying to every -110 bet; he should confirm RI's terms (any cap/limit).

@@ -760,7 +760,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v53";
+const VERSION="v54";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -923,12 +923,64 @@ document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-pm]"); 
 document.addEventListener("input",ev=>{ const x=ev.target.closest("[data-bc]"); if(x) bcRun(x.dataset.bc); });
 document.addEventListener("change",ev=>{ const x=ev.target.closest("[data-bc]"); if(x) bcRun(x.dataset.bc); });
 document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-bclog]"); if(!b) return; ev.stopPropagation();
-  const gid=b.dataset.bclog, g=allGames().find(x=>x.id===gid), r=BCR[gid]; if(!g||!r) return;
+  const key=b.dataset.bclog, gid=key.split("|")[0], g=allGames().find(x=>x.id===gid), r=BCR[key]; if(!g||!r) return;
   const bs=store.get(); bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:r.label,mk:r.mkt,side:r.side,team:r.team||undefined,
     line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:"My Book",fromPick:false});
   store.set(bs); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`;
 },true);
-function viewPlays(){ return recapCard()+watchRows()+viewPlays_(); }
+/* ---------- RI-only mode: plays judged at RI Sportsbook's own number (Caesars feed) ---------- */
+let RIONLY=(()=>{ try{ return localStorage.getItem("ss_rionly")!=="0"; }catch(e){ return true; } })(), showOther=false;
+function riBook(g){ return (g.books||[]).find(b=>/^caesars/i.test(b.book||"")); }
+function riPlays(){
+  const out=[];
+  for(const g of allGames()){
+    if(g.state!=="pre"||!g.edge||g.edge.fair_sp==null) continue;
+    const b=riBook(g); if(!b) continue;
+    const tries=[];
+    if(b.sp!=null&&b.sp_h&&b.sp_a){ tries.push(["sp_h",b.sp,b.sp_h],["sp_a",-b.sp,b.sp_a]); }
+    if(b.tot!=null&&b.o&&b.u&&g.edge.fair_tot!=null){ tries.push(["ov",b.tot,b.o],["un",b.tot,b.u]); }
+    if(b.ml_h&&b.ml_a&&g.edge.fair_ml_h!=null){ tries.push(["ml_h",0,b.ml_h],["ml_a",0,b.ml_a]); }
+    for(const [mk,line,price] of tries){
+      let r=null; try{ r=bcEval(g,mk,line,price); }catch(e){}
+      if(!r||r.tier==="PASS") continue;
+      r.lineVal=line; const key=g.id+"|"+mk; BCR[key]=r;
+      out.push({g,mk,key,r,chg:b.chg});
+    }
+  }
+  const TR={STRONG:0,PLAY:1};
+  return out.sort((a,b)=>ETday(a.g.start).localeCompare(ETday(b.g.start))||(TR[a.r.tier]-TR[b.r.tier])||(b.r.ev-a.r.ev));
+}
+function riSection(){
+  const L=riPlays(); let h=`<div class="card" style="padding:12px 14px;margin:0 0 12px">
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
+     <div><b style="font-size:15px">🎯 Plays at RI</b><div class="meta">Judged at RI Sportsbook's own number vs Pinnacle fair</div></div>
+     <button class="chip on" data-rimode="0" style="white-space:nowrap">RI only ✓</button></div></div>`;
+  if(!L.length) return h+`<div class="empty"><b>🎯</b>No edges at RI right now. RI is usually right on the market — check back closer to game time or after news.</div>`;
+  let last="";
+  for(const x of L){ const d=ETday(x.g.start);
+    if(d!==last){ h+=`<div class="sect" style="margin:14px 2px 6px;font-weight:800;color:var(--mut);font-size:12px;letter-spacing:.06em">${esc(dLbl(d).toUpperCase())}</div>`; last=d; }
+    const r=x.r, col=r.tier==="STRONG"?"var(--strong)":"var(--play)";
+    const t=new Date(x.g.start).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"});
+    const pr=r.listed>0?"+"+r.listed:r.listed, even=emv(r.listed)!==r.listed?` <span style="color:var(--play);font-size:11px">(even $)</span>`:"";
+    h+=`<div class="card" style="padding:12px 14px;margin:0 0 8px;border-left:4px solid ${col}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div style="min-width:0" data-open-near="${x.g.id}">
+          <div style="font-weight:800;font-size:15.5px">${esc(r.label)} <span class="mono" style="font-weight:600">${pr}</span>${even}</div>
+          <div class="meta">${esc(x.g.away.short)} @ ${esc(x.g.home.short)} · ${t} · ${x.g.lg.toUpperCase()} · ${esc(r.fairTxt)}</div>
+        </div>
+        <div style="text-align:right;flex:0 0 auto">
+          <div style="color:${col};font-weight:800">${r.tier==="STRONG"?"★ STRONG":"✓ PLAY"}</div>
+          <div class="mono" style="font-size:12.5px">+${(r.ev*100).toFixed(1)}%</div>
+        </div>
+        <button class="addb sm" data-bclog="${x.key}" aria-label="Log">＋</button>
+      </div></div>`;
+  }
+  return h;
+}
+function viewPlays(){
+  if(!RIONLY) return recapCard()+watchRows()+`<div style="margin:0 0 10px"><button class="chip" data-rimode="1">Switch to RI only</button></div>`+viewPlays_();
+  return recapCard()+watchRows()+riSection()+`<div style="margin:16px 0 10px;text-align:center"><button class="chip" data-showother="1">${showOther?"Hide":"Show"} plays at other books</button></div>`+(showOther?`<div style="opacity:.75">${viewPlays_()}</div>`:"");
+}
 function viewPlays_(){
   rebalance();
   const gs=filtered();
@@ -1897,6 +1949,8 @@ document.addEventListener("click",e=>{
   const plc=e.target.closest("[data-place]"); if(plc){ e.stopPropagation(); lockBets([+plc.dataset.place]); render(); return; }
   if(e.target.closest("[data-ticket]")){ e.stopPropagation(); openTicket(); return; }
   if(e.target.closest("[data-mids]")){ showMids=!showMids; render(); return; }
+  const rm=e.target.closest("[data-rimode]"); if(rm){ RIONLY=rm.dataset.rimode==="1"; try{localStorage.setItem("ss_rionly",RIONLY?"1":"0")}catch(_){} render(); return; }
+  if(e.target.closest("[data-showother]")){ showOther=!showOther; render(); return; }
   const wkb=e.target.closest("[data-wk]"); if(wkb){ HL_WEEK=false; makeWeekly(wkb.dataset.wk); return; }
   const rp=e.target.closest("[data-rper]"); if(rp){ repPer=rp.dataset.rper; render(); return; }
   const bpl=e.target.closest("[data-bcparlay]"); if(bpl){ e.stopPropagation(); const gid=bpl.dataset.bcparlay, r=BCR[gid], w=document.querySelector(`[data-bcwrap="${gid}"]`); if(!r||!w) return;
