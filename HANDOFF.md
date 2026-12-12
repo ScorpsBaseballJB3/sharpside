@@ -170,3 +170,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - 4 Daily cap 8: capBanner on Plays/My Bets at 7+, toast after ＋/log at 8+ (counts placed bets today; toast also counts pending).
 - 5 NFL/CFB weather was already in (open-meteo wind/rain cuts the fair total); target box shows wind note.
 - 6 Placed-bet line moves: My Bets rows show "Sharp line now X · you're N pts better/worse"; fetch ntfy when Pinnacle moves 1.5+ vs a placed bet (mv|at|up/dn, once each way).
+- Dec 12 ~2 PM: also placed at RI $15 each: Toledo +3 -110 (vs W Michigan, ~fair) and St John's -3 -110 (+3%). 8 bets today = at his cap.
