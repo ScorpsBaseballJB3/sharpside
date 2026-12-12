@@ -761,7 +761,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v58";
+const VERSION="v59";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1527,6 +1527,13 @@ function importBets(data){
   else data={};
   if(!Array.isArray(list)) return;
   let myRev=0; try{myRev=+(localStorage.getItem("ss_rev")||0)}catch(e){}
+  if(rev>myRev && data.dropOthers){
+    // Coach: keep only what he actually sent in (the server list); drop unsent picks, keep his phone's grades
+    const ids=new Set(list.map(b=>b.at));
+    store.set(store.get().filter(b=>ids.has(b.at)||(b.res&&!b.pending)));
+    try{localStorage.setItem("ss_rev",String(rev))}catch(e){}
+    myRev=rev;
+  }
   if(rev>myRev && data.pendOthers){
     // Coach: anything on the phone that isn't one of his real (server) bets and isn't graded = not sent yet
     const ids=new Set(list.map(b=>b.at)), cur=store.get();

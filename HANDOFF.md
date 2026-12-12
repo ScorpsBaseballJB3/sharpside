@@ -171,3 +171,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - 5 NFL/CFB weather was already in (open-meteo wind/rain cuts the fair total); target box shows wind note.
 - 6 Placed-bet line moves: My Bets rows show "Sharp line now X · you're N pts better/worse"; fetch ntfy when Pinnacle moves 1.5+ vs a placed bet (mv|at|up/dn, once each way).
 - Dec 12 ~2 PM: also placed at RI $15 each: Toledo +3 -110 (vs W Michigan, ~fair) and St John's -3 -110 (+3%). 8 bets today = at his cap.
+- v59 (Dec 12 2 PM): mybets rev 8 dropOthers:true. Phone drops every bet that isn't in the server list (his real sent bets) unless it's already graded; keeps phone grades. Replaces rev 7 pendOthers.
