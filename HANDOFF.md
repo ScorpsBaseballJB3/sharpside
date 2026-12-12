@@ -131,3 +131,10 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 ## v54 (Dec 11) — RI-only mode (default ON)
 - Plays tab leads with '🎯 Plays at RI': every pregame game's Caesars (=RI) spread/total/ML run through bcEval vs Pinnacle fair, with the even-money rule. Shows STRONG/PLAY only, by day, best first, ＋ logs at RI (book My Book). Chip toggles mode (ss_rionly); 'Show plays at other books' reveals the old list.
 - First run Fri night: ~41 RI plays for Sat, mostly totals/spreads where RI sits 1-1.5 pts off Pinnacle at flat -110. Edge depends entirely on the even-money deal applying to every -110 bet; he should confirm RI's terms (any cap/limit).
+
+## Dec 11 11:21 PM — voted, waiting on GO
+- [ ] Clear RI / All books switch at the top of Plays (works both ways; chip exists but is easy to miss)
+- [ ] 1 Injuries/lineups (ESPN injury reports; NBA stars out adjust ratings) — forward-only, can't be backtested
+- [ ] 2 NBA rest/travel (back-to-backs, 3-in-4, road trips) — backtestable
+- [ ] 3 Better CBB ratings (tempo/efficiency; try barttorvik from GitHub, fall back to own adj. efficiency)
+- [ ] 4 Recent form: tune the recency half-life per league in the daily backtest
