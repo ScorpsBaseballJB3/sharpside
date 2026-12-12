@@ -529,6 +529,7 @@ function timing(g){
   const e=g.edge||{}, pk=e.pick; if(!pk||g.state!=="pre"||!["PLAY","LEAN"].includes(e.verdict)) return "";
   const tag=(cls,label,why)=>`<span class="tbadge ${cls}" onclick="event.stopPropagation();const n=this.nextElementSibling;n.style.display=n.style.display==='block'?'none':'block'">${label} <span style="opacity:.7">ⓘ</span></span><div class="twhy">${why}</div>`;
   const ab=esc(g.home.abbr||"");
+  if(e.lone&&e.lone.bad){ return tag("chk","⚠️ Too big to be real — check the app","An edge this size almost never exists. It's usually a feed mix-up (flipped teams or an old number). Only bet it if the app shows the same line.",); }
   if(e.lone){ return tag("chk",`⚠️ Only ${esc(e.lone.book)} — check the app`,
      `Every other book is <b>${e.lone.gap}+ pts</b> worse than ${esc(e.lone.book)}'s <b>${esc(pk.label)}</b>. That usually means the odds feed is behind the real app. Open ${esc(e.lone.book)} and make sure the number is really there before you bet. Dropped from ★ STRONG to PLAY until it checks out.`); }
   if(e.stale){ const st=e.stale; return tag("now","⚡ Stale line — bet now",
@@ -760,7 +761,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v55";
+const VERSION="v56";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -943,11 +944,12 @@ function riPlays(){
     for(const [mk,line,price] of tries){
       let r=null; try{ r=bcEval(g,mk,line,price); }catch(e){}
       if(!r||r.tier==="PASS") continue;
+      if(r.ev>0.15) r.tier="CHECK";   /* too big to be real: bad data until the app says otherwise */
       r.lineVal=line; const key=g.id+"|"+mk; BCR[key]=r;
       out.push({g,mk,key,r,chg:b.chg});
     }
   }
-  const TR={STRONG:0,PLAY:1};
+  const TR={STRONG:0,PLAY:1,CHECK:2};
   return out.sort((a,b)=>ETday(a.g.start).localeCompare(ETday(b.g.start))||(TR[a.r.tier]-TR[b.r.tier])||(b.r.ev-a.r.ev));
 }
 function riSection(){
@@ -959,7 +961,7 @@ function riSection(){
   let last="";
   for(const x of L){ const d=ETday(x.g.start);
     if(d!==last){ h+=`<div class="sect" style="margin:14px 2px 6px;font-weight:800;color:var(--mut);font-size:12px;letter-spacing:.06em">${esc(dLbl(d).toUpperCase())}</div>`; last=d; }
-    const r=x.r, col=r.tier==="STRONG"?"var(--strong)":"var(--play)";
+    const r=x.r, col=r.tier==="STRONG"?"var(--strong)":r.tier==="CHECK"?"#ff8a8a":"var(--play)";
     const t=new Date(x.g.start).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"});
     const pr=r.listed>0?"+"+r.listed:r.listed, even=emv(r.listed)!==r.listed?` <span style="color:var(--play);font-size:11px">(even $)</span>`:"";
     h+=`<div class="card" style="padding:12px 14px;margin:0 0 8px;border-left:4px solid ${col}">
@@ -969,7 +971,7 @@ function riSection(){
           <div class="meta">${esc(x.g.away.short)} @ ${esc(x.g.home.short)} · ${t} · ${x.g.lg.toUpperCase()} · ${esc(r.fairTxt)}</div>
         </div>
         <div style="text-align:right;flex:0 0 auto">
-          <div style="color:${col};font-weight:800">${r.tier==="STRONG"?"★ STRONG":"✓ PLAY"}</div>
+          <div style="color:${col};font-weight:800">${r.tier==="STRONG"?"★ STRONG":r.tier==="CHECK"?"⚠️ CHECK APP":"✓ PLAY"}</div>
           <div class="mono" style="font-size:12.5px">+${(r.ev*100).toFixed(1)}%</div>
         </div>
         <button class="addb sm" data-bclog="${x.key}" aria-label="Log">＋</button>

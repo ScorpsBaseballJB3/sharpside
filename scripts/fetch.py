@@ -1581,6 +1581,21 @@ def evaluate(key, L, g, rt, inj):
     sig, tsig = L["sigma"], L["tsigma"]
     books = g.get("books") or []
     pin = g.get("pin")
+    # Dec 12: some feeds hand us a book's spread with home/away flipped (Caesars Miami +7 vs -7 everywhere).
+    # Line each book up with Pinnacle (or the median); flip clear mirror images, drop ambiguous near-pick'em ones.
+    ref = pin.get("sp") if pin and pin.get("sp") is not None else None
+    if ref is None:
+        vals = sorted(b["sp"] for b in books if b.get("sp") is not None)
+        ref = vals[len(vals) // 2] if len(vals) >= 3 else None
+    if ref is not None:
+        for b in books:
+            sp = b.get("sp")
+            if sp is None or b.get("book") == "Pinnacle" or sp == 0 or ref == 0 or (sp > 0) == (ref > 0):
+                continue
+            if abs(-sp - ref) + 1.0 < abs(sp - ref) and abs(ref) >= 2.5:
+                b["sp"], b["sp_h"], b["sp_a"] = -sp, b.get("sp_a"), b.get("sp_h"); b["flipfix"] = True
+            elif abs(sp - ref) >= 1.5:
+                b["sp"] = b["sp_h"] = b["sp_a"] = None   # near pick'em and disagrees on who's favored: can't trust it
     e = dict()
     # model
     th = (rt or {}).get("teams", {}).get(hm["id"]); ta = (rt or {}).get("teams", {}).get(aw["id"])
@@ -1857,6 +1872,11 @@ def evaluate(key, L, g, rt, inj):
                     tier, stake = "PLAY", 10
                     e.update(tier=tier, stake=stake)
                 why.append(f"⚠️ Only {pick['book']} shows this number — every other book is {gap:g}+ pts worse. Often a stale feed: check the app before betting.")
+    if pick and (pick.get("ev") or 0) > 0.15 and not e.get("lone"):   # nothing real is this big: almost always bad data
+        e["lone"] = dict(book=pick["book"], gap=0, bad=True)
+        if tier == "STRONG":
+            tier, stake = "PLAY", 10; e.update(tier=tier, stake=stake)
+        why.append(f"⚠️ +{pick['ev']*100:.0f}% is too big to be real. Usually bad data — check {pick['book']}'s app before betting.")
     r3 = lambda v: None if v is None else round(v, 3)
     if pick and pin and verdict in ("PLAY", "LEAN") and not e.get("lone"):
         h = g.get("hist") or []
