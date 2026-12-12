@@ -123,4 +123,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 ## Dec 11 — weekly report (voted, waiting on GO)
 - For someone else; PDF; contents: W-L, money in (wagered), money out (returned), up/down for the week, plus a day-by-day breakdown. NO ROI, no CLV.
 - Delivery: both a 'Weekly report' button on the Report tab (makes the PDF on the phone) and a Friday ntfy alert with the link.
-- Week = previous Fri-Thu (assumed; confirm).
+- Week = Saturday through Friday night (his call: Friday night ends it). Alert goes out Saturday ~9 AM once late Friday games are graded; button works anytime.
