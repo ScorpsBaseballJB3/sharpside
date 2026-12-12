@@ -138,3 +138,10 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - [ ] 2 NBA rest/travel (back-to-backs, 3-in-4, road trips) — backtestable
 - [ ] 3 Better CBB ratings (tempo/efficiency; try barttorvik from GitHub, fall back to own adj. efficiency)
 - [ ] 4 Recent form: tune the recency half-life per league in the daily backtest
+
+## v55 (Dec 11 night) — model upgrades 1-4 + switch
+- Plays tab top: big '🎯 RI only | All books' switch (ss_rionly).
+- 4 Recent form: tune_league grid half-life nba/cbb 10/20/35/60/90 d, nfl/cfb 35/70/120. Picked: NBA 10d, CBB 90d, NFL 120d.
+- 2 Rest: rest_only() used in tune/backtest, grid weight 0/0.5/1/1.5 (tune key wrest) scales live rest_travel. Picked NBA 1.0, CBB 1.5, NFL 0. Backtest right-when-disagree: NBA sp 44->45, tot 43->45; NFL sp 46->47; CBB unchanged 50/51.
+- 1 Injuries were already in the live model (ESPN injuries + player values) but can't be backtested; new forward test in predlog: first model number (msp0/mtot0) vs line then (nsp0/ntot0) vs close:  0.000000e+00 line moved toward the model, shown on Report ('Live model, forward test'). 550ver 40+ = finding something.
+- 3 CBB T-Rank: load_torvik() pulls barttorvik.com/{yr}_team_results.csv on cbb runs; torvik_sp() -> e.trank_sp; logged as tk0 for the forward test. Not blended into the model until it forward-tests well. Check log line 'torvik ratings: N teams' (may be blocked).
