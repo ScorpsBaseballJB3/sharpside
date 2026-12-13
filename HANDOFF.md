@@ -227,3 +227,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Tie-break: when RI and a contact book are about even, send it to RI (even-money deal).
 - Build spec (waiting on GO): plays pick the best of RI vs contact books (contact book must be ≥ half point better, or a better price than RI's even money); Day ticket / slip to send in lists Game · Line · Risk · Odds · Book for each bet; Report tracks "via contact" bets separately from RI.
 - Pinnacle stays the fair-line source for everything (not a book to bet). Unchanged.
+- Ticket look (he chose): a PNG picture styled like a sportsbook app bet slip (navy header with count + date, each bet: selection + odds, market type, game + time, book tag (RI green / contact blue), RISK and TO WIN boxes; footer total risk + pays). Share button opens the phone share sheet to text it. RI to-win uses even money at -110..-101.
