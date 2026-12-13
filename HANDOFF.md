@@ -207,3 +207,9 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 ## v64 (Dec 12 11:10 PM) — rolled back v62's tap tricks
 - After v62/v63 he said buttons wouldn't open on his phone (My Bets / Sunday). Couldn't reproduce in a phone emulator, but v62's innerHTML override + lost-tap re-fire are the newest touch code, so they're removed. Kept: v61 tab-bar snap (focusout only after typing), button touch-action, v63 logged guard.
 - If taps still fail on v64: ask which button and screen; check for an invisible overlay (sheet/toast) first.
+
+## v65 (Dec 12 11:15 PM) — "From page plays" counted right
+- Before: only bets added with the Plays-tab quick ＋ (fromPick) or an exact label match counted, so his RI bets at a different number (e.g. NT +3.5 vs page NT +3) fell into "own picks". Report showed 2-0.
+- Now a bet counts as a page play if fromPick, OR plays.json has the same game + market + side (any line), OR the old label rule. RI/Simple ＋ sets fromPick:true; line checker stays "own pick".
+- mybets rev 11: fromPick:true on Dec 13 RM +1.5, NT +3.5, Under 149.5; import copies fromPick onto bets already on the phone.
+- Limit: past RI-only plays (never in plays.json) can't be recovered, so older ones may still sit under "own picks".

@@ -770,7 +770,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v64";
+const VERSION="v65";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1007,7 +1007,7 @@ document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-bclog]"
   const key=b.dataset.bclog, gid=key.split("|")[0], g=allGames().find(x=>x.id===gid), r=BCR[key]; if(!g||!r) return;
   if(isLogged(gid,r.mkt,r.side)){ b.outerHTML=LOGGED; return; }
   const bs=store.get(); bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:r.label,mk:r.mkt,side:r.side,team:r.team||undefined,
-    line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:"My Book",fromPick:false});
+    line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:"My Book",fromPick:key.includes("|")});  /* RI/Simple list = page play; line checker = his own */
   store.set(bs); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`; capToast();
 },true);
 /* ---------- RI-only mode: plays judged at RI Sportsbook's own number (Caesars feed) ---------- */
@@ -1404,7 +1404,7 @@ function viewReport(){
   }
   const B=store.get().filter(b=>b.res&&b.gid&&inPer(new Date(betDay(b)+"T12:00:00").toISOString()));
   const pageKey=new Set(Object.values(PLAYS).map(p=>p.game+"|"+p.label));
-  const isPage=b=>{ const g=allGames().find(x=>x.id===b.gid), c=CLOSES[b.gid]; return Object.values(PLAYS).some(p=>p.label===b.label&&p.start&&((g&&p.start===g.start)||(c&&p.start===c.start))); };
+  const isPage=b=>{ if(b.fromPick) return true; const pp=PLAYS[b.gid]; if(pp&&pp.mk===b.mk&&pp.side===b.side) return true; const g=allGames().find(x=>x.id===b.gid), c=CLOSES[b.gid]; return Object.values(PLAYS).some(p=>p.label===b.label&&p.start&&((g&&p.start===g.start)||(c&&p.start===c.start))); };
   if(B.length){
     const bp=x=>profit(x), bc=x=>x.clv;
     h+=tbl("Your bets",[row("All your bets",stat(B,bp,bc)),row("From page plays",stat(B.filter(isPage),bp,bc)),row("Your own picks",stat(B.filter(b=>!isPage(b)),bp,bc))]);
@@ -1600,6 +1600,7 @@ function importBets(data){
     try{localStorage.setItem("ss_rev",String(rev))}catch(e){}
     myRev=rev;
   }
+  { const srv=new Map(list.map(b=>[b.at,b])); let ch=false; const cur=store.get().map(b=>{ const x=srv.get(b.at); if(x&&x.fromPick&&!b.fromPick){ ch=true; return {...b,fromPick:true}; } return b; }); if(ch) store.set(cur); }
   if(rev>myRev && data.pendOthers){
     // Coach: anything on the phone that isn't one of his real (server) bets and isn't graded = not sent yet
     const ids=new Set(list.map(b=>b.at)), cur=store.get();

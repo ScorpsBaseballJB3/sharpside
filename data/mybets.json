@@ -1,5 +1,5 @@
 {
- "rev": 10,
+ "rev": 11,
  "full": false,
  "bets": [
   {
@@ -1005,7 +1005,8 @@
    "res": null,
    "book": "My Book",
    "manual": false,
-   "close": null
+   "close": null,
+   "fromPick": true
   },
   {
    "at": 1797206400002,
@@ -1023,7 +1024,8 @@
    "res": null,
    "book": "My Book",
    "manual": false,
-   "close": null
+   "close": null,
+   "fromPick": true
   },
   {
    "at": 1797206400003,
@@ -1059,7 +1061,8 @@
    "res": null,
    "book": "My Book",
    "manual": false,
-   "close": null
+   "close": null,
+   "fromPick": true
   }
  ],
  "dropOthers": true
