@@ -218,3 +218,8 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Order now: 1) Beat the closing line bar (page plays), 2) period chips (7/30/all), 3) Your RI bets vs the close, 4) Your bets (all / page / own), 5) Page plays (All/STRONG/PLAY), 6) By league, 7) By bet type, 8) Weekly report PDF card (jumps to top when opened from the Saturday alert), 9) one-line CLV note.
 - Removed: Your bets by book (all RI anyway), Calibration, My model vs the closing line, Live model forward test, clean/old toggle (clean plays only, always).
 - Dec 12 11:16 PM: he finds bets by sending RI app screenshots to Claude (doesn't use RI mode). Rule from now on: when logging a screenshot bet that Claude called PLAY/STRONG, set fromPick:true in mybets.json so the Report counts it as a page play.
+
+## Dec 12 11:19 PM — he can bet any reputable book through a contact
+- New fact: he has someone who places bets for him at any line, any reputable book. RI is still his main book (even-money -110..-101 deal).
+- Rule given: check RI first; another book wins only when it's at least half a point better (or same line at a better price than RI's even money).
+- On the list, waiting on GO: show "RI or via contact" on plays (best other book vs RI side by side) and track contact bets separately on the Report.
