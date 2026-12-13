@@ -1,0 +1,31 @@
+name: Ledger
+on:
+  workflow_dispatch:
+    inputs:
+      bets:
+        description: "JSON list of bets to add (append-only)"
+        required: true
+permissions:
+  contents: write
+concurrency:
+  group: ledger
+  cancel-in-progress: false
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Add bets
+        id: add
+        env:
+          BETS: ${{ github.event.inputs.bets }}
+        run: python scripts/ledger.py "$BETS"
+      - name: Save
+        if: steps.add.outputs.added != '0'
+        run: |
+          git config user.name "sharpside-ledger"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/ledger.json
+          git commit -m "Ledger: +${{ steps.add.outputs.added }} bet(s)"
+          for i in 1 2 3 4 5; do git pull --rebase origin main && git push && break; sleep 5; done

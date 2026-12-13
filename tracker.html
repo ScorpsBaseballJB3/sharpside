@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bet tracker</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bet Tracker">
+<meta name="theme-color" content="#1b2a52">
+<link rel="apple-touch-icon" href="tracker-180.png?v=1">
+<link rel="icon" type="image/png" sizes="512x512" href="tracker-512.png?v=1">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:#eef1f7;color:#1f2a44;font-family:-apple-system,Segoe UI,Roboto,Helvetica,sans-serif;font-size:15px}
+.wrap{max-width:560px;margin:0 auto;background:#fff;min-height:100vh}
+header{background:#1b2a52;color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;font-weight:700}
+.sub{font-size:11px;opacity:.8}
+.tot{text-align:right}.tot b{display:block;font-size:22px}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 16px 6px;background:#eef1f7}
+select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size:14px;color:#1f2a44;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231f2a44' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;border:1px solid #b8c0cf;border-radius:9px;padding:8px 28px 8px 10px}
+.wk{display:flex;justify-content:space-between;padding:4px 16px 10px;font-size:12.5px;color:#4b5563;background:#eef1f7}
+.dh{display:flex;justify-content:space-between;padding:8px 16px;background:#f7f8fb;border-top:1px solid #d9dee8;font-size:13px;font-weight:600}
+.row{padding:9px 16px;border-top:1px solid #eef1f7}
+.l1{display:flex;align-items:center;gap:6px}
+.pk{flex:1;min-width:0;font-weight:700;font-size:14.5px}
+.pk span{font-weight:400;color:#4b5563}
+.tag{font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:5px;white-space:nowrap}
+.ri{background:#e1f5ee;color:#085041}.ob{background:#e6f1fb;color:#0c447c}
+.pill{font-size:11px;font-weight:600;padding:2px 7px;border-radius:5px;white-space:nowrap}
+.p-open{background:#efefef;color:#444}.p-live{background:#faeeda;color:#633806}.p-W{background:#eaf3de;color:#27500a}.p-L{background:#fcebeb;color:#791f1f}.p-P{background:#efefef;color:#444}.p-void{background:#efefef;color:#888}
+.l2{font-size:11.5px;color:#6b7280;margin-top:2px}
+.l2 .pt{color:#185fa5}
+.void .pk,.void .l2{text-decoration:line-through;opacity:.6}
+.empty{padding:40px 16px;text-align:center;color:#6b7280}
+.ver{display:flex;justify-content:center;padding:12px;border-top:1px solid #d9dee8}
+.ver button{font:inherit;font-size:13px;color:#185fa5;background:#fff;border:1px solid #b5d4f4;border-radius:999px;padding:6px 14px}
+.key{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);width:min(92vw,420px);background:#fff;border:1px solid #d9dee8;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px -8px #0005;display:none;z-index:9}
+.key.on{display:block}
+.key h3{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between}
+.key h3 button{border:0;background:none;font-size:18px;color:#6b7280}
+.k{display:flex;gap:10px;align-items:center;font-size:14px;margin:6px 0}
+.sw{width:16px;height:16px;border-radius:4px;flex:none}
+.key a{display:block;margin-top:12px;font-size:13px;color:#185fa5;text-decoration:none;font-weight:600}
+.upd{font-size:11px;color:#9aa3b2;text-align:center;padding:4px 0 14px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><h1>Bet tracker</h1><div class="sub">🔒 View only · since Dec 7</div></div>
+<div class="tot"><span class="sub">Total</span><b id="tot">—</b><span class="sub" id="ride"></span></div></header>
+<div class="bar"><select id="dsel" aria-label="Day"></select><select id="wsel" aria-label="Week"></select></div>
+<div class="wk" id="wk"></div>
+<div id="list"><div class="empty">Loading…</div></div>
+<div class="ver"><button id="vbtn">🛡️ Verify</button></div>
+<div class="upd" id="upd"></div>
+</div>
+<div class="key" id="key"><h3><span>🔑 What to look for</span><button id="kx" aria-label="Close">✕</button></h3>
+<div class="k"><span class="sw" style="background:#97c459"></span>Green = bet added. Good.</div>
+<div class="k"><span class="sw" style="background:#f09595"></span>Red = something removed. Shouldn't happen.</div>
+<a href="https://github.com/ScorpsBaseballJB3/sharpside/commits/main/data/ledger.json" target="_blank" rel="noopener">Open GitHub history ↗</a></div>
+<script>
+const RAW="https://raw.githubusercontent.com/ScorpsBaseballJB3/sharpside/main/";
+const PATH={nfl:"football/nfl",cfb:"football/college-football",nba:"basketball/nba",cbb:"basketball/mens-college-basketball"};
+const get=u=>fetch(RAW+u+(u.includes("?")?"&":"?")+"t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).catch(()=>fetch(u+"?t="+Date.now()).then(r=>r.ok?r.json():null).catch(()=>null));
+const ET=iso=>new Date(iso).toLocaleDateString("en-CA",{timeZone:"America/New_York"});
+const tET=(iso,o)=>new Date(iso).toLocaleString("en-US",Object.assign({timeZone:"America/New_York"},o));
+const dLbl=d=>new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
+const isRI=n=>/^(my book|caesars( \/ ri)?|sportsbook ri|ri sportsbook|ri)$/i.test((n||"").trim());
+const bookLbl=n=>isRI(n)?"RI":(n||"RI");
+const emv=p=>(p!=null&&Math.round(p)>=-110&&Math.round(p)<=-101)?100:p;
+const am=p=>p==null?"":(p>0?"+"+p:String(p));
+const esc=s=>String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let LED=[], SCORE={}, PROPS={}, VIEW={type:null,key:null};
+function weekStart(d){ const x=new Date(d+"T12:00:00"); const back=(x.getDay()+1)%7; x.setDate(x.getDate()-back); return x.toLocaleDateString("en-CA"); }
+function weekLbl(ws){ const e=new Date(ws+"T12:00:00"); e.setDate(e.getDate()+6); const f=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric"}); return `${f(new Date(ws+"T12:00:00"))} – ${f(e)}`; }
+function dayOf(e){ return e.start?ET(e.start):(e.day||(e.placed?ET(e.placed):"")); }
+function pay(e){ const p=isRI(e.book)?emv(e.price!=null?e.price:e.listed):(e.listed!=null?e.listed:e.price); return p>0?p/100:100/Math.abs(p); }
+function grade(e){
+  if(e.t==="void") return {st:"void"};
+  if(e.res) return {st:e.res};
+  if(e.mk==="prop"){ const p=PROPS[e.id]; if(p&&p.final&&p.value!=null){ const v=p.value-e.line; const s=v===0?"P":((e.side==="over")===(v>0)?"W":"L"); return {st:s,txt:`${p.value}`}; } return {st:"open"}; }
+  const g=SCORE[e.gid]; if(!g) return {st:"open"};
+  if(g.state==="pre") return {st:"open"};
+  const m=g.hs-g.as, tot=g.hs+g.as; let v=null;
+  if(e.mk==="spread") v=(e.side==="home"?m:-m)+(+e.line||0);
+  else if(e.mk==="total") v=e.side==="over"?tot-e.line:e.line-tot;
+  else if(e.mk==="ml") v=e.side==="home"?m:-m;
+  if(v==null) return {st:"open"};
+  const sc=`${g.ab||""} ${g.as}–${g.hs} ${g.hb||""}`.trim();
+  if(g.state==="in") return {st:"live",txt:`${sc} · ${g.clock||""}`.trim(),lead:v};
+  return {st:v>0?"W":v<0?"L":"P",txt:"Final"};
+}
+function profit(e,r){ if(r.st==="W") return e.stake*pay(e); if(r.st==="L") return -e.stake; return 0; }
+const voided=()=>new Set(LED.filter(e=>e.t==="void").map(e=>String(e.ref)));
+function bets(){ const v=voided(); return LED.filter(e=>e.t!=="void").map(e=>Object.assign({},e,v.has(e.id)?{t:"void"}:{})); }
+function money(x){ const a=Math.abs(x); return (x>=0?"+":"−")+"$"+a.toFixed(2); }
+function render(){
+  const B=bets(); if(!B.length){ document.getElementById("list").innerHTML=`<div class="empty">No bets yet.</div>`; return; }
+  let total=0, ride=0, open=0;
+  for(const e of B){ const r=grade(e); if(r.st==="void") continue; if(["W","L","P"].includes(r.st)) total+=profit(e,r); else { ride+=e.stake; open++; } }
+  const bal=total-ride, te=document.getElementById("tot");
+  te.textContent=money(bal); te.style.color=bal>=0?"#34e89e":"#ff8a8a";
+  document.getElementById("ride").textContent=ride?`$${ride.toFixed(0)} riding`:"";
+  const days=[...new Set(B.map(dayOf).filter(Boolean))].sort().reverse();
+  const weeks=[...new Set(days.map(weekStart))].sort().reverse();
+  const today=ET(new Date().toISOString()), thisW=weekStart(today);
+  if(!VIEW.type){ VIEW={type:"day",key:days.includes(today)?today:days.find(d=>d<=today)||days[days.length-1]}; }
+  const ds=document.getElementById("dsel"), ws=document.getElementById("wsel");
+  ds.innerHTML=`<option value="">Day…</option>`+days.map(d=>`<option value="${d}" ${VIEW.type==="day"&&VIEW.key===d?"selected":""}>${d===today?"Today · ":""}${dLbl(d)}</option>`).join("");
+  ws.innerHTML=`<option value="">Week…</option>`+weeks.map(w=>`<option value="${w}" ${VIEW.type==="week"&&VIEW.key===w?"selected":""}>${w===thisW?"This week":weekLbl(w)}</option>`).join("");
+  const wkKey=VIEW.type==="week"?VIEW.key:weekStart(VIEW.key);
+  const wb=B.filter(e=>weekStart(dayOf(e))===wkKey&&e.t!=="void");
+  let w=0,l=0,p=0,net=0,o=0; for(const e of wb){ const r=grade(e); if(r.st==="W")w++; else if(r.st==="L")l++; else if(r.st==="P")p++; else o++; net+=profit(e,r); }
+  document.getElementById("wk").innerHTML=`<span>${wkKey===thisW?"This week":weekLbl(wkKey)}: <b>${wb.length} bets</b> · ${w}-${l}${p?"-"+p:""}</span><span><b style="color:${net>=0?"#0f6e56":"#a32d2d"}">${net===0?"even":(net>0?"▲ $":"▼ $")+Math.abs(net).toFixed(2)}</b>${o?` · ${o} open`:""}</span>`;
+  const show=VIEW.type==="day"?[VIEW.key]:days.filter(d=>weekStart(d)===VIEW.key);
+  let h="";
+  for(const d of show){
+    const L=B.filter(e=>dayOf(e)===d).sort((a,b)=>(a.start||"").localeCompare(b.start||"")||String(a.id).localeCompare(String(b.id)));
+    let dn=0,dw=0,dl=0,dop=0; for(const e of L){ const r=grade(e); if(r.st==="void") continue; dn+=profit(e,r); if(r.st==="W")dw++; else if(r.st==="L")dl++; else if(!["P"].includes(r.st))dop++; }
+    h+=`<div class="dh"><span>${dLbl(d)}</span><span style="color:${dn>0?"#0f6e56":dn<0?"#a32d2d":"#4b5563"}">${dw}-${dl}${dop?` · ${dop} open`:""} · ${dn===0?"even":(dn>0?"▲ $":"▼ $")+Math.abs(dn).toFixed(2)}</span></div>`;
+    for(const e of L){
+      const r=grade(e), pill=r.st==="open"?"Open":r.st==="live"?r.txt:r.st==="void"?"Void":`${r.st}${r.txt&&r.txt!=="Final"?" · "+r.txt:""}`;
+      const odds=am(e.listed!=null?e.listed:e.price), when=e.start?tET(e.start,{hour:"numeric",minute:"2-digit"}):"";
+      const placed=e.placed?`<span class="pt">🕒 ${tET(e.placed,{weekday:"short",hour:"numeric",minute:"2-digit"})}</span>`:"";
+      h+=`<div class="row ${r.st==="void"?"void":""}"><div class="l1"><span class="pk">${esc(e.label)} <span>${odds}</span></span><span class="tag ${isRI(e.book)?"ri":"ob"}">${esc(bookLbl(e.book))}</span><span class="pill p-${r.st}">${esc(pill)}</span></div>
+       <div class="l2">${esc(e.game||"")}${when?" · "+when:""} · $${(+e.stake).toFixed(0)} to win $${(e.stake*pay(e)).toFixed(2)}${placed?" · "+placed:""}</div></div>`;
+    }
+  }
+  document.getElementById("list").innerHTML=h||`<div class="empty">No bets that day.</div>`;
+}
+async function loadScores(){
+  const B=bets(); const need={};
+  for(const e of B){ if(e.res||e.t==="void"||e.mk==="prop"||!e.gid) continue; const d=dayOf(e); if(!d) continue; (need[e.lg]=need[e.lg]||new Set()).add(d.replace(/-/g,"")); }
+  const jobs=[];
+  for(const [lg,ds] of Object.entries(need)) for(const d of ds){ if(!PATH[lg]) continue;
+    jobs.push(fetch(`https://site.api.espn.com/apis/site/v2/sports/${PATH[lg]}/scoreboard?dates=${d}&limit=400${lg==="cbb"?"&groups=50":""}`).then(r=>r.json()).then(js=>{
+      for(const ev of js.events||[]){ const c=(ev.competitions||[])[0]||{}, hm=(c.competitors||[]).find(x=>x.homeAway==="home"), aw=(c.competitors||[]).find(x=>x.homeAway==="away"); if(!hm||!aw) continue;
+        const st=(c.status||ev.status||{}).type||{};
+        SCORE[ev.id]={state:st.state,hs:+hm.score||0,as:+aw.score||0,hb:(hm.team||{}).abbreviation,ab:(aw.team||{}).abbreviation,clock:st.shortDetail}; }
+    }).catch(()=>{}));
+  }
+  await Promise.all(jobs);
+}
+async function loadFallbackScores(){   // finals from the page's own data if ESPN can't be reached
+  const [g,...res]=await Promise.all([get("data/games.json"),...["cbb","nba","nfl","cfb"].map(l=>get(`data/results/${l}.json`))]);
+  for(const r of res) for(const x of (r&&r.games)||[]) if(!SCORE[x.id]) SCORE[x.id]={state:"post",hs:x.hs,as:x.as_};
+  for(const L of (g&&g.leagues)||[]) for(const x of L.games||[]) if(!SCORE[x.id]||SCORE[x.id].state!=="post"){ if(x.state==="post"||x.state==="in") SCORE[x.id]={state:x.state,hs:x.hs||0,as:x.as_||0,hb:x.home&&x.home.abbr,ab:x.away&&x.away.abbr,clock:x.clock||x.detail}; }
+}
+async function load(first){
+  const [led,props]=await Promise.all([get("data/ledger.json"),get("data/props.json")]);
+  if(led&&led.entries) LED=led.entries; if(props) PROPS=props;
+  if(first) await loadFallbackScores();
+  await loadScores(); render();
+  document.getElementById("upd").textContent="Updated "+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+}
+document.getElementById("dsel").onchange=e=>{ if(e.target.value){ VIEW={type:"day",key:e.target.value}; render(); scrollTo(0,0); } };
+document.getElementById("wsel").onchange=e=>{ if(e.target.value){ VIEW={type:"week",key:e.target.value}; render(); scrollTo(0,0); } };
+document.getElementById("vbtn").onclick=()=>document.getElementById("key").classList.add("on");
+document.getElementById("kx").onclick=()=>document.getElementById("key").classList.remove("on");
+load(true);
+setInterval(()=>{ const live=Object.values(SCORE).some(s=>s.state==="in"); if(live) loadScores().then(render); },60000);
+setInterval(()=>load(false),300000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) load(false); });
+</script>
+</body>
+</html>

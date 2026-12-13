@@ -299,6 +299,28 @@ async function load(){
 const GH_REPO="ScorpsBaseballJB3/sharpside";
 let REFRESHING=null;
 function ghToken(){ try{return localStorage.getItem("ss_gh")||""}catch(e){return ""} }
+/* v68: placed bets go to the append-only ledger (tracker link). Queued on the phone until GitHub takes them. */
+const TRACKER_URL="https://scorpsbaseballjb3.github.io/sharpside/tracker.html";
+function ledgerEntry(b){ const g=allGames().find(x=>x.id===b.gid);
+  return {id:String(b.at),placed:new Date().toISOString(),gid:b.gid,lg:b.lg,game:b.game,start:g?g.start:undefined,label:b.label,mk:b.mk,side:b.side,line:b.line,
+    listed:b.listed!=null?b.listed:b.price,price:b.price,book:b.book||"My Book",stake:+b.stake||0,player:b.player,stat:b.stat,src:"phone"}; }
+function ledgerQ(){ try{return JSON.parse(localStorage.getItem("ss_ledq")||"[]")}catch(e){return []} }
+function sendLedger(bets){
+  const q=ledgerQ(), ids=new Set(q.map(x=>x.id));
+  for(const b of bets||[]){ const e=ledgerEntry(b); if(!ids.has(e.id)){ q.push(e); ids.add(e.id); } }
+  try{localStorage.setItem("ss_ledq",JSON.stringify(q))}catch(e){}
+  flushLedger();
+}
+async function flushLedger(){
+  const q=ledgerQ(); if(!q.length) return; const t=ghToken(); if(!t) return;
+  try{
+    const r=await fetch(`https://api.github.com/repos/${GH_REPO}/actions/workflows/ledger.yml/dispatches`,{method:"POST",
+      headers:{"Authorization":"Bearer "+t,"Accept":"application/vnd.github+json","Content-Type":"application/json"},
+      body:JSON.stringify({ref:"main",inputs:{bets:JSON.stringify(q)}})});
+    if(r.status===204){ const sent=new Set(q.map(x=>x.id)); try{localStorage.setItem("ss_ledq",JSON.stringify(ledgerQ().filter(x=>!sent.has(x.id))))}catch(e){} }
+  }catch(e){}
+}
+setTimeout(flushLedger,4000);
 async function triggerRefresh(mode,silent){
   const t=ghToken(); if(!t){ if(!silent) openTokenSheet(); return; }
   let last=0; try{last=+(localStorage.getItem("ss_lastdispatch")||0)}catch(e){}
@@ -776,7 +798,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v67";
+const VERSION="v68";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1015,7 +1037,7 @@ document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-bclog]"
   if(isLogged(gid,r.mkt,r.side)){ b.outerHTML=LOGGED; return; }
   const bs=store.get(); bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:r.label,mk:r.mkt,side:r.side,team:r.team||undefined,
     line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:r.book||"My Book",fromPick:key.includes("|")});  /* RI/Simple list = page play; line checker = his own */
-  store.set(bs); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`; capToast();
+  store.set(bs); sendLedger([bs[bs.length-1]]); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`; capToast();
 },true);
 /* ---------- RI-only mode: plays judged at RI Sportsbook's own number (Caesars feed) ---------- */
 let RIONLY=(()=>{ try{ return localStorage.getItem("ss_rionly")!=="0"; }catch(e){ return true; } })(), showOther=false;
@@ -1272,11 +1294,12 @@ function openTicket(){
    <div class="meta">Every open bet, all together. Fix a wager if you need to, then send.</div>
    ${rows.length?rows.map((r,i)=>`<div style="display:grid;grid-template-columns:1fr 70px;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(r.pick)}</b> <span class="mono">${am(r.price)}</span><div class="meta" style="font-size:12px">${esc(r.game)} · ${esc(r.when)} · ${esc(bookLabel(r.book)||"RI")}</div></div><input data-tk="${i}" inputmode="decimal" value="${r.stake}" style="text-align:right"></div>`).join(""):`<div class="empty" style="padding:20px"><b>🧾</b>No open bets today. Tap ＋ on plays to keep them.</div>`}
    ${rows.length?`<div style="text-align:right;margin-top:8px;font-weight:800" id="tkTot">${tkTotals()}</div>
-   <div class="row2" style="margin-top:12px"><button class="btn go" id="tkShare">📤 Send slip</button><button class="btn ghost" id="closeS">Close</button></div>`:`<button class="btn ghost" style="width:100%;margin-top:10px" id="closeS">Close</button>`}`;
+   <div class="row2" style="margin-top:12px"><button class="btn go" id="tkShare">📤 Send slip</button><button class="btn ghost" id="tkLink">🔗 Copy tracker link</button><button class="btn ghost" id="closeS">Close</button></div>`:`<button class="btn ghost" style="width:100%;margin-top:10px" id="closeS">Close</button>`}`;
   document.getElementById("sheet").classList.add("on");
   document.getElementById("closeS").onclick=closeSheet;
   el.querySelectorAll("[data-tk]").forEach(inp=>inp.oninput=()=>{ TICKET[+inp.dataset.tk].stake=+inp.value||0; document.getElementById("tkTot").innerHTML=tkTotals(); });
   const sh=document.getElementById("tkShare"); if(sh) sh.onclick=shareTicket;
+  const tl=document.getElementById("tkLink"); if(tl) tl.onclick=async()=>{ try{ if(navigator.share){ await navigator.share({url:TRACKER_URL}); } else { await navigator.clipboard.writeText(TRACKER_URL); tl.textContent="✓ Copied"; } }catch(e){} };
 }
 let TICKET=[];
 function tkTotals(){ const pay=r=>{const p=effP(r.book,r.price); return r.stake*(p>0?p/100:100/Math.abs(p));};
@@ -1321,7 +1344,8 @@ async function shareTicket(){
   const c=ticketCanvas(); const blob=await new Promise(r=>c.toBlob(r,"image/png"));
   const file=new File([blob],"bet-slip.png",{type:"image/png"});
   const done=()=>{ // lock what was on the ticket, with the wagers as sent
-    const bs=store.get(); for(const r of TICKET){ const b=bs.find(x=>x.at===r.at); if(b){ b.stake=r.stake; b.pending=false; } } store.set(bs); closeSheet(); render(); };
+    const bs=store.get(); for(const r of TICKET){ const b=bs.find(x=>x.at===r.at); if(b){ b.stake=r.stake; b.pending=false; } } store.set(bs);
+    sendLedger(bs.filter(b=>TICKET.some(r=>r.at===b.at))); closeSheet(); render(); };
   try{ if(navigator.canShare&&navigator.canShare({files:[file]})){ await navigator.share({files:[file]}); done(); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
   const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download="bets.png"; document.body.appendChild(a); a.click(); a.remove(); done();
 }
@@ -2118,7 +2142,7 @@ document.addEventListener("click",e=>{
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
   const uw=e.target.closest("[data-unwatch]"); if(uw){ e.stopPropagation(); setWatches(watches().filter(w=>String(w.at)!==uw.dataset.unwatch)); render(); return; }
   if(e.target.closest("#parlayBtn")){ openParlay(); return; }
-  const plc=e.target.closest("[data-place]"); if(plc){ e.stopPropagation(); lockBets([+plc.dataset.place]); render(); return; }
+  const plc=e.target.closest("[data-place]"); if(plc){ e.stopPropagation(); lockBets([+plc.dataset.place]); sendLedger(store.get().filter(b=>b.at===+plc.dataset.place)); render(); return; }
   if(e.target.closest("[data-ticket]")){ e.stopPropagation(); openTicket(); return; }
   if(e.target.closest("[data-mids]")){ showMids=!showMids; render(); return; }
   const rm=e.target.closest("[data-rimode]"); if(rm){ RIONLY=rm.dataset.rimode==="1"; try{localStorage.setItem("ss_rionly",RIONLY?"1":"0")}catch(_){} render(); return; }
