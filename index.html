@@ -798,9 +798,10 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v70";
+const VERSION="v71";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
+  if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
   if(!el) return false;
   const html=(tab==="plays"&&g.state==="pre"&&["PLAY","LEAN"].includes(g.edge?.verdict))?playRow(g):card(g);
@@ -808,6 +809,7 @@ function redrawGame(id){
   return true;
 }
 function toggleGame(id){
+  if(SHEETGAME===id){ const g=allGames().find(x=>x.id===id); const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(g&&c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); } return; }
   const prev=openId; openId=openId===id?null:id; moreId=null;
   let ok=true;
   if(prev&&prev!==id) ok=redrawGame(prev)&&ok;
@@ -820,7 +822,7 @@ function tapOpen(ev,id){
 }
 function tapRow(ev,id){
   if(ev.target.closest("[data-log],[data-skip],[data-unskip],[data-goslip],[data-quick],[data-qbox]")) return;
-  ev.stopPropagation(); toggleGame(id);
+  ev.stopPropagation(); if(tab==="plays") openGameSheet(id); else toggleGame(id);
 }
 /* ---------- daily budget: 25% of bankroll, split by edge across the plays you keep ---------- */
 const DAY_BUDGET=0.25, MAX_BET=0.05, START_DAY="2026-12-07"; // running total starts at $0 on this day
@@ -859,7 +861,7 @@ function suggestStake_old(g){
   return (r.find(x=>x.isNew)||{}).stake||1;
 }
 function playRow(g){
-  if(openId===g.id) return card(g);
+  if(openId===g.id&&!SHEETGAME) return card(g);
   const e=g.edge, pk=e.pick, v=vclass(g), kb=keptBet(g), sk=skips().includes(g.id);
   const star=e.tier==="STRONG"?` <span style="color:var(--strong)">★</span>`:"";
   return `<div class="prow v-${v} ${kb?"kept":""}" data-prow="${g.id}" onclick="tapRow(event,'${g.id}')">
@@ -2071,7 +2073,15 @@ function drawSearch(){
     return row(`${ICON[c.lg]||""} ${esc(c.away)} ${c.as_} – ${esc(c.home)} ${c.hs}`,`Final · ${c.start?tET(c.start,{month:"short",day:"numeric"}):""}`,`${ats}${ats&&ou?"<br>":""}${ou}`,"");}).join("");
   out.innerHTML=sec("Upcoming &amp; live",upH,up.length)+sec("My bets",bH,bs.length)+sec("Recent results",fH,Math.min(15,fins.length));
 }
-function closeSheet(){document.getElementById("sheet").classList.remove("on")}
+function closeSheet(){ document.getElementById("sheet").classList.remove("on");
+  if(SHEETGAME){ SHEETGAME=null; openId=null; document.getElementById("sheetIn").classList.remove("gsheet"); render(); } }
+/* v71: tap a play on the Plays tab → its full game card slides up here; tap outside to close */
+let SHEETGAME=null;
+function openGameSheet(id){ const g=allGames().find(x=>x.id===id); if(!g) return;
+  SHEETGAME=id; openId=id; moreId=null;
+  const el=document.getElementById("sheetIn"); el.classList.add("gsheet");
+  el.innerHTML=`<div style="width:40px;height:5px;border-radius:3px;background:var(--line);margin:-6px auto 12px"></div>${card(g)}`;
+  document.getElementById("sheet").classList.add("on"); }
 
 function viewHow(){
   return `<div class="howto fade">
@@ -2167,7 +2177,8 @@ document.addEventListener("click",e=>{
   const qa=e.target.closest("[data-qadd]"); if(qa){ quickAdd(qa.dataset.qadd); return; }
   const qx=e.target.closest("[data-qx]"); if(qx){ QUICK=null; render(); return; }
   const lgb=e.target.closest("[data-log]"); if(lgb){openSheet(allGames().find(g=>g.id===lgb.dataset.log));return}
-  const nr=e.target.closest("[data-open-near]"); if(nr){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
+  const nr=e.target.closest("[data-open-near]"); if(nr&&tab==="plays"){ openGameSheet(nr.dataset.openNear); return; }
+  if(nr){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
   const mo=e.target.closest("[data-more]"); if(mo){const id=mo.dataset.more;moreId=moreId===id?null:id;if(!redrawGame(id))render();return}
   const bd=e.target.closest("[data-bday]"); if(bd){boardDay=bd.dataset.bday;render();return}
   if(e.target.closest("#help")){openHelp();return}
