@@ -770,7 +770,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v65";
+const VERSION="v66";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1391,56 +1391,39 @@ function viewReport(){
   const tbl=(title,rows)=>`<h2 class="sec"><span>${title}</span><span></span></h2><div class="game" style="padding:8px;overflow-x:auto"><table style="width:100%;font-size:12.5px;border-collapse:collapse"><tr style="color:var(--mut);text-align:left"><th></th><th>Record</th><th>Profit</th><th>ROI</th><th>CLV</th><th>Beat close</th></tr>${rows.join("")}</table></div>`;
   const pp=x=>x.profit||0, pc=x=>x.clv;
   const isTT=x=>/team total/i.test(x.label||"")||x.mk==="tt";
-  let h=`<div class="card" style="padding:12px 14px;margin:0 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;${HL_WEEK?"box-shadow:0 0 0 2px var(--strong)":""}">
+  const WK=`<div class="card" style="padding:12px 14px;margin:0 0 12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;${HL_WEEK?"box-shadow:0 0 0 2px var(--strong)":""}">
     <b style="flex:1;min-width:150px">📄 Weekly report <span style="color:var(--mut);font-weight:500;font-size:12px">(Sat–Fri, PDF)</span></b>
     <button class="chip on" data-wk="this">This week</button><button class="chip" data-wk="last">Last week</button></div>`;
-  h+=`<div class="chips" style="margin:0 0 10px">${[["7","Last 7 days"],["30","Last 30 days"],["all","All time"]].map(([k,t])=>`<button class="chip ${repPer===k?"on":""}" data-rper="${k}">${t}</button>`).join("")}</div>`;
-  h+=`<div class="meta" style="margin:0 2px 10px">${repOld?"Showing old plays too (graded before the Dec 10 real-lines fix).":"Clean plays only: graded at real posted lines (Dec 10 fix on)."} <button class="chip" data-rold="1" style="padding:2px 8px">${repOld?"Clean only":"Show old"}</button></div>`;
-  if(!P.length) h+=`<div class="empty"><b>📊</b>No clean graded page plays yet. They start counting with tonight's games.</div>`;
-  else {
-    h+=tbl("Page plays",[row("All plays",stat(P,pp,pc)),row("★ STRONG",stat(P.filter(p=>p.tier==="STRONG"),pp,pc)),row("PLAY",stat(P.filter(p=>p.tier!=="STRONG"),pp,pc))]);
-    h+=tbl("By league",["nfl","nba","cbb","cfb"].map(k=>[k,P.filter(p=>p.lg===k)]).filter(([,a])=>a.length).map(([k,a])=>row(LG[k]||k,stat(a,pp,pc))));
-    h+=tbl("By bet type",[["Spreads",p=>p.mk==="spread"],["Totals",p=>p.mk==="total"],["Team totals",isTT],["Moneylines",p=>p.mk==="ml"]].map(([n,f])=>[n,P.filter(f)]).filter(([,a])=>a.length).map(([n,a])=>row(n,stat(a,pp,pc))));
-  }
+  const CH=`<div class="chips" style="margin:0 0 10px">${[["7","Last 7 days"],["30","Last 30 days"],["all","All time"]].map(([k,t])=>`<button class="chip ${repPer===k?"on":""}" data-rper="${k}">${t}</button>`).join("")}</div>`;
+  /* v66: most important first; extras removed (by book, calibration, model backtest, forward test) */
+  let h=HL_WEEK?WK:"";
+  // CLV tracker
+  const clvA=P.filter(p=>p.clv!=null), beatPct=clvA.length?Math.round(100*clvA.filter(p=>p.clv>0).length/clvA.length):null;
+  if(!clvA.length) h+=`<div class="empty"><b>📈</b>No graded page plays with a closing line yet.</div>`;
+  if(clvA.length){ const col=beatPct>=55?"var(--play)":beatPct>=50?"var(--strong)":"var(--nobet)";
+    h+=`<h2 class="sec"><span>Beat the closing line</span><span>${clvA.length} plays</span></h2><div class="game" style="padding:12px">
+     <div style="display:flex;justify-content:space-between;font-size:13px"><b style="color:${col}">${beatPct}% beat the close</b><span class="meta">target 55%+</span></div>
+     <div style="position:relative;height:10px;background:var(--line);border-radius:6px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${beatPct}%;background:${col}"></div><div style="position:absolute;left:55%;top:0;bottom:0;width:2px;background:var(--tx)"></div></div>
+     <div class="meta" style="font-size:12px;margin-top:6px">${beatPct>=55?"✓ Finding real value — keep going.":beatPct>=50?"Around break-even on value — needs more plays to tell.":"✗ Lines are moving against the plays — the edge isn't showing up yet."}</div></div>`; }
+  h+=CH;
+  h+=`<h2 class="sec"><span>Your RI bets vs the close</span><span>Pinnacle closing line</span></h2><div class="game" style="padding:12px">${riCloseRows()}<div class="meta" style="margin-top:6px">The truest test of the RI edge: did your number beat where the sharp line closed? 55%+ = it's working.</div></div>`;
   const B=store.get().filter(b=>b.res&&b.gid&&inPer(new Date(betDay(b)+"T12:00:00").toISOString()));
   const pageKey=new Set(Object.values(PLAYS).map(p=>p.game+"|"+p.label));
   const isPage=b=>{ if(b.fromPick) return true; const pp=PLAYS[b.gid]; if(pp&&pp.mk===b.mk&&pp.side===b.side) return true; const g=allGames().find(x=>x.id===b.gid), c=CLOSES[b.gid]; return Object.values(PLAYS).some(p=>p.label===b.label&&p.start&&((g&&p.start===g.start)||(c&&p.start===c.start))); };
   if(B.length){
     const bp=x=>profit(x), bc=x=>x.clv;
     h+=tbl("Your bets",[row("All your bets",stat(B,bp,bc)),row("From page plays",stat(B.filter(isPage),bp,bc)),row("Your own picks",stat(B.filter(b=>!isPage(b)),bp,bc))]);
-    const bkName=b=>{ const n=(b.book||"").trim(); return /^(my book|caesars( \/ ri)?|sportsbook ri|ri)$/i.test(n)?"RI Sportsbook":(n||"Unknown"); };
-    const byBk={}; for(const b of B){ (byBk[bkName(b)]=byBk[bkName(b)]||[]).push(b); }
-    const bkRows=Object.entries(byBk).sort((a,b)=>b[1].length-a[1].length).map(([n,a])=>row(esc(n),stat(a,bp,bc)));
-    if(bkRows.length) h+=tbl("Your bets by book",bkRows);
   }
-  // CLV tracker
-  const clvA=P.filter(p=>p.clv!=null), beatPct=clvA.length?Math.round(100*clvA.filter(p=>p.clv>0).length/clvA.length):null;
-  if(clvA.length){ const col=beatPct>=55?"var(--play)":beatPct>=50?"var(--strong)":"var(--nobet)";
-    h+=`<h2 class="sec"><span>Beat the closing line</span><span>${clvA.length} plays</span></h2><div class="game" style="padding:12px">
-     <div style="display:flex;justify-content:space-between;font-size:13px"><b style="color:${col}">${beatPct}% beat the close</b><span class="meta">target 55%+</span></div>
-     <div style="position:relative;height:10px;background:var(--line);border-radius:6px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${beatPct}%;background:${col}"></div><div style="position:absolute;left:55%;top:0;bottom:0;width:2px;background:var(--tx)"></div></div>
-     <div class="meta" style="font-size:12px;margin-top:6px">${beatPct>=55?"✓ Finding real value — keep going.":beatPct>=50?"Around break-even on value — needs more plays to tell.":"✗ Lines are moving against the plays — the edge isn't showing up yet."}</div></div>`; }
-  // calibration
-  const cal=P.filter(p=>p.res&&p.res!=="P"&&p.ev!=null&&p.price).map(p=>({pr:(p.ev/100+1)/dec_(p.price),w:p.res==="W"}));
-  if(cal.length>=5){ const bk=[[0,.53,"Under 53%"],[.53,.56,"53–56%"],[.56,.6,"56–60%"],[.6,1,"60%+"]];
-    h+=`<h2 class="sec"><span>Calibration</span><span>said vs happened</span></h2><div class="game" style="padding:8px"><table style="width:100%;font-size:12.5px"><tr style="color:var(--mut);text-align:left"><th>Page said it hits</th><th>Plays</th><th>Said</th><th>Actually hit</th></tr>${bk.map(([a,b,n])=>{const x=cal.filter(c=>c.pr>=a&&c.pr<b); if(!x.length) return ""; const said=x.reduce((s,c)=>s+c.pr,0)/x.length, hit=x.filter(c=>c.w).length/x.length; return `<tr><td>${n}</td><td class="mono">${x.length}</td><td class="mono">${(said*100).toFixed(0)}%</td><td class="mono" style="color:${hit>=said-0.03?"var(--play)":"var(--nobet)"}">${(hit*100).toFixed(0)}%</td></tr>`}).join("")}</table><div class="meta" style="font-size:11.5px;margin-top:6px">Small samples swing a lot — this gets meaningful around 100+ plays.</div></div>`; }
-  // model vs closing line (backtest, refreshed daily)
-  const bt=Object.entries(TUNEJ||{}).filter(([k,v])=>v&&v.bt);
-  if(bt.length){
-    h+=`<h2 class="sec"><span>My model vs the closing line</span><span>last 3–4 wks</span></h2><div class="game" style="padding:8px;overflow-x:auto"><table style="width:100%;font-size:12px;border-collapse:collapse"><tr style="color:var(--mut);text-align:left"><th></th><th>Games</th><th>Model miss</th><th>Close miss</th><th>Right when it disagreed</th><th>Gets a vote?</th></tr>`+
-     bt.flatMap(([k,v])=>[["Spreads",v.bt.sp,v.trust_sp],["Totals",v.bt.tot,v.trust_tot]].filter(x=>x[1]).map(([m,b,t])=>`<tr><td>${LG[k]||k} ${m}</td><td class="mono">${b.n}</td><td class="mono">${b.old!=null&&b.old!==b.model?`<s style="opacity:.6">${b.old}</s> `:""}${b.model}</td><td class="mono">${b.close}</td><td class="mono" style="color:${(b.dis_right||0)>=52?"var(--play)":"var(--nobet)"}">${b.dis_right==null?"–":b.dis_right+"% of "+b.dis_n}</td><td>${t?"✓ yes":"info only"}</td></tr>`)).join("")+
-     `</table><div class="meta" style="font-size:11.5px;margin-top:6px">Miss = average points off the final score (lower is better). Crossed-out = before this week's upgrades. The model gets a vote (veto + STRONG check) only in markets where it's been right 52%+ of the time when it disagreed with the close; it re-earns it automatically. Re-tested every morning.</div></div>`;
+  if(P.length){
+    h+=tbl("Page plays",[row("All plays",stat(P,pp,pc)),row("★ STRONG",stat(P.filter(p=>p.tier==="STRONG"),pp,pc)),row("PLAY",stat(P.filter(p=>p.tier!=="STRONG"),pp,pc))]);
+    h+=tbl("By league",["nfl","nba","cbb","cfb"].map(k=>[k,P.filter(p=>p.lg===k)]).filter(([,a])=>a.length).map(([k,a])=>row(LG[k]||k,stat(a,pp,pc))));
+    h+=tbl("By bet type",[["Spreads",p=>p.mk==="spread"],["Totals",p=>p.mk==="total"],["Team totals",isTT],["Moneylines",p=>p.mk==="ml"]].map(([n,f])=>[n,P.filter(f)]).filter(([,a])=>a.length).map(([n,a])=>row(n,stat(a,pp,pc))));
   }
-  h+=`<h2 class="sec"><span>Your RI bets vs the close</span><span>Pinnacle closing line</span></h2><div class="game" style="padding:12px">${riCloseRows()}<div class="meta" style="margin-top:6px">The truest test of the RI edge: did your number beat where the sharp line closed? 55%+ = it's working.</div></div>`;
-  // forward test: the live model (injuries, rest, travel) and T-Rank, graded on where the line went
-  const fw=Object.entries(TUNEJ||{}).flatMap(([k,v])=>Object.entries((v&&v.bt&&v.bt.fwd)||{}).map(([m,x])=>[k,m,x]));
-  h+=`<h2 class="sec"><span>Live model, forward test</span><span>did the line move its way?</span></h2><div class="game" style="padding:10px 12px">`+
-    (fw.length?`<table style="width:100%;font-size:12.5px"><tr style="color:var(--mut);text-align:left"><th></th><th>Disagreed</th><th>Line moved its way</th></tr>${fw.map(([k,m,x])=>`<tr><td>${LG[k]||k} ${m==="sp"?"spreads":m==="tot"?"totals":"T-Rank spreads"}</td><td class="mono">${x.n}</td><td class="mono" style="color:${x.toward>=55&&x.n>=40?"var(--play)":"var(--mut)"}">${x.toward}%</td></tr>`).join("")}</table>`
-      :`<div class="meta">Started Dec 12. Each game, the model's first number (with injuries, rest and travel) and T-Rank's college number are saved; when the line moves, we see who called it. 55%+ over 40+ games = it's finding something.</div>`)+`</div>`;
-  h+=`<div class="meta" style="margin:10px 2px">CLV = points better (+) or worse (−) than the closing line. Beating the close most of the time is the best sign the edge is real; records need ~100 bets to mean much.</div>`;
+  if(!HL_WEEK) h+=WK;
+  h+=`<div class="meta" style="margin:10px 2px">CLV = points better (+) or worse (−) than the closing line. Beating the close is the best sign the edge is real; records need ~100 bets to mean much.</div>`;
   return h;
 }
-/* ---------- middle finder ---------- */
+
 function middleRows(gs){
   const out=[];
   for(const g of gs){ if(g.state!=="pre") continue;

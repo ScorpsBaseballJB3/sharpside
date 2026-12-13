@@ -213,3 +213,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Now a bet counts as a page play if fromPick, OR plays.json has the same game + market + side (any line), OR the old label rule. RI/Simple ＋ sets fromPick:true; line checker stays "own pick".
 - mybets rev 11: fromPick:true on Dec 13 RM +1.5, NT +3.5, Under 149.5; import copies fromPick onto bets already on the phone.
 - Limit: past RI-only plays (never in plays.json) can't be recovered, so older ones may still sit under "own picks".
+
+## v66 (Dec 12 11:20 PM) — Report reordered and trimmed
+- Order now: 1) Beat the closing line bar (page plays), 2) period chips (7/30/all), 3) Your RI bets vs the close, 4) Your bets (all / page / own), 5) Page plays (All/STRONG/PLAY), 6) By league, 7) By bet type, 8) Weekly report PDF card (jumps to top when opened from the Saturday alert), 9) one-line CLV note.
+- Removed: Your bets by book (all RI anyway), Calibration, My model vs the closing line, Live model forward test, clean/old toggle (clean plays only, always).
