@@ -201,5 +201,5 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Built: isLogged(gid,mk,side) checks his bets. RI section, Simple mode, line checker and Board ＋ show "✓ Logged" instead; the bclog handler and quickAdd refuse duplicates; keptBet now also matches RI-logged bets. Deleting the bet in My Bets frees the ＋ again. Tested: log → My Bets → Plays shows ✓ Logged, duplicate click blocked.
 
 ## Dec 12 11 PM — Dec 13 slip placed (mybets rev 9, dropOthers)
-- Robert Morris +1.5 $15, North Texas +3.5 $20, Over 144.5 LMU/McNeese $15 (all -110 → even money, My Book).
-- Dropped from the page: everything not sent (Under 149.5 NDSU/Ill St, McNeese -2.5, any other unsent slips). Falcons +3: he's waiting till morning (take +3 at -110 or better, or +3.5 up to -120).
+- Robert Morris +1.5 $15, North Texas +3.5 $20, Over 144.5 LMU/McNeese $15, Under 149.5 NDSU/Illinois St $15 (all -110 → even money, My Book). rev 10.
+- Dropped from the page: everything not sent (McNeese -2.5, any other unsent slips). Falcons +3: he's waiting till morning (take +3 at -110 or better, or +3.5 up to -120).

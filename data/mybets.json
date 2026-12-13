@@ -1,5 +1,5 @@
 {
- "rev": 9,
+ "rev": 10,
  "full": false,
  "bets": [
   {
@@ -1035,6 +1035,24 @@
    "mk": "total",
    "side": "over",
    "line": 144.5,
+   "stake": 15,
+   "listed": -110,
+   "price": 100,
+   "res": null,
+   "book": "My Book",
+   "manual": false,
+   "close": null
+  },
+  {
+   "at": 1797206400004,
+   "imp": true,
+   "gid": "401927376",
+   "lg": "cbb",
+   "game": "N Dakota St @ Illinois St",
+   "label": "Under 149.5",
+   "mk": "total",
+   "side": "under",
+   "line": 149.5,
    "stake": 15,
    "listed": -110,
    "price": 100,
