@@ -1053,6 +1053,25 @@
    "start": "2026-12-13T22:00Z",
    "placed": "2026-12-13T04:04:00Z",
    "saved": "2026-12-13T04:59:27Z"
+  },
+  {
+   "id": "1797177971474",
+   "placed": "2026-12-13T16:06:28.120Z",
+   "gid": "401920698",
+   "lg": "cbb",
+   "game": "Northeastern @ Vermont",
+   "start": "2026-12-13T21:00Z",
+   "label": "Vermont -3.5",
+   "mk": "spread",
+   "side": "home",
+   "line": -3.5,
+   "listed": -110,
+   "price": 100,
+   "book": "Caesars / RI",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-13T16:06:35Z"
   }
  ]
 }
