@@ -183,3 +183,8 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Buttons: touch-action manipulation + no text-select/focus ring, so taps don't stick or zoom.
 - Chance to cash shows 1–99% while live (never 100% before final).
 - Standing ask: keep fixing little bugs, no sticky buttons, everything smooth.
+
+## Dec 12 10 PM — league-wide player importance ranking (asked, NOT built)
+- My answer: no for now. It wouldn't change picks (Pinnacle decides PLAY/STRONG), we can't beat Pinnacle to news, and there's only about 1 NFL week of history.json (too few ruled-out events to calibrate).
+- Cheaper option if he wants it: fix player_values() so QB = whoever started the team's last game and usage shares count only games he played. About 30–50 lines. Fixes the notes and the model line.
+- Where a ranking could actually pay: the NFL pick'em pool, whose spreads are locked when the sheet prints.
