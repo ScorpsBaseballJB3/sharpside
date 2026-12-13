@@ -229,3 +229,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Pinnacle stays the fair-line source for everything (not a book to bet). Unchanged.
 - Ticket look (he chose): a PNG picture styled like a sportsbook app bet slip (navy header with count + date, each bet: selection + odds, market type, game + time, book tag (RI green / contact blue), RISK and TO WIN boxes; footer total risk + pays). Share button opens the phone share sheet to text it. RI to-win uses even money at -110..-101.
 - Dec 12 11:25 PM change (newest wins): slip shows NO market labels (no "Spread"/"Total points"). The word "contact" never appears anywhere on the page or slip; just the book name (RI, DraftKings, FanDuel...). The "Contact only" toggle becomes "Hide RI bets". Report splits by book name, not "via contact".
+- Dec 12 11:27 PM (newest wins): NO 'Hide RI bets' toggle. The slip picture always shows all bets together (RI and other books).
