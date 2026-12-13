@@ -179,10 +179,9 @@ async function loadScores(){
   }
   await Promise.all(jobs);
 }
-async function loadFallbackScores(){   // finals from the page's own data if ESPN can't be reached
-  const [g,...res]=await Promise.all([get("data/games.json"),...["cbb","nba","nfl","cfb"].map(l=>get(`data/results/${l}.json`))]);
+async function loadFallbackScores(){   // finals from plain score files if ESPN can't be reached (no Sharp Side data)
+  const res=await Promise.all(["cbb","nba","nfl","cfb"].map(l=>get(`data/results/${l}.json`)));
   for(const r of res) for(const x of (r&&r.games)||[]) if(!SCORE[x.id]) SCORE[x.id]={state:"post",hs:x.hs,as:x.as_};
-  for(const L of (g&&g.leagues)||[]) for(const x of L.games||[]) if(!SCORE[x.id]||SCORE[x.id].state!=="post"){ if(x.state==="post"||x.state==="in") SCORE[x.id]={state:x.state,hs:x.hs||0,as:x.as_||0,hb:x.home&&x.home.abbr,ab:x.away&&x.away.abbr,clock:x.clock||x.detail}; }
 }
 async function load(first){
   const [led,props]=await Promise.all([get("data/ledger.json"),get("data/props.json")]);
