@@ -746,7 +746,7 @@ function card(g){
   const coolNote = cool&&showPick?`<div class="warn">You just took a loss. This pick stays hidden for ${cool.left} more min — no chasing.</div>`:"";
   const col=t=>t.color?"#"+t.color:"#3a4580";
   const stripe=`<div class="stripe" style="background:linear-gradient(180deg,${col(g.away)} 0 50%,${col(g.home)} 50% 100%)"></div>`;
-  const slipBtn=g.state==="pre"&&!e.flag?`<button class="addb sm" data-log="${g.id}" aria-label="Add to slip">＋</button>`:"";
+  const slipBtn=g.state==="pre"&&!e.flag?(e.pick&&isLogged(g.id,e.pick.mk,e.pick.side)?LOGGED:`<button class="addb sm" data-log="${g.id}" aria-label="Add to slip">＋</button>`):"";
   return `<div class="game v-${cool&&showPick?"PASS":v} ${openId===g.id?"open":""}" data-id="${g.id}">${stripe}
    <div class="gtop" data-open="${g.id}" onclick="tapOpen(event,'${g.id}')">
      <div class="teams">${tm(g.away)}${tm(g.home,1)}
@@ -787,7 +787,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v62";
+const VERSION="v63";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -818,7 +818,10 @@ function skips(){ try{return JSON.parse(localStorage.getItem("ss_skip")||"[]")}c
 function setSkips(v){ try{localStorage.setItem("ss_skip",JSON.stringify(v))}catch(e){} }
 // one-time: Coach asked (Dec 9) to bring back every skipped play
 try{ if(localStorage.getItem("ss_skipclr1")!=="1"){ localStorage.setItem("ss_skip","[]"); localStorage.setItem("ss_skipclr1","1"); } }catch(e){}
-function keptBet(g){ return store.get().find(b=>b.gid===g.id&&b.fromPick); }
+/* v63: a play he already logged can't be added twice */
+function isLogged(gid,mk,side){ return !!gid&&store.get().some(b=>b.gid===gid&&b.mk===mk&&b.side===side&&!(b.res==="void")); }
+const LOGGED=`<span class="addb sm" style="background:#34e89e;color:#04231a;display:inline-grid;place-items:center;font-size:13px;font-weight:900;width:auto;padding:0 10px" aria-label="Logged">✓ Logged</span>`;
+function keptBet(g){ const pk=g.edge&&g.edge.pick; return store.get().find(b=>b.gid===g.id&&(b.fromPick||(pk&&b.mk===pk.mk&&b.side===pk.side))); }
 function gameStarted(gid){ const g=allGames().find(x=>x.id===gid); return g?g.state!=="pre":true; }
 function allocate(list,extra){
   // list: bets (+ optional extra {f}) for one day -> stakes for auto ones
@@ -1006,7 +1009,7 @@ function bcRun(gid){
   out.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
     <div><b style="color:${col};font-size:15px">${r.tier==="STRONG"?"★ STRONG":r.tier==="PLAY"?"✓ PLAY":"✗ PASS"}</b> <span class="mono">${r.ev>=0?"+":""}${(r.ev*100).toFixed(1)}% EV</span>
      <div style="font-size:12px;margin-top:2px">${esc(r.label)} · ${r.fairTxt}${r.mkt==="ml"?` · type the odds above`:` · <b>${dd>0?dd+" pts better":dd<0?Math.abs(dd)+" pts worse":"right on fair"}</b>`}${r.pm!=null?` · mine ${(r.pm*100).toFixed(0)}%`:""}${r.listed!==r.price?` · ${am(r.listed)} pays +100`:""}</div></div>
-    <div style="display:flex;gap:6px">${r.tier!=="PASS"?`<button class="addb sm" data-bclog="${gid}" aria-label="Log">＋</button>`:""}<button class="btn ghost" data-bcparlay="${gid}" style="padding:4px 8px;font-size:11px">＋ Parlay</button></div></div>`;
+    <div style="display:flex;gap:6px">${r.tier!=="PASS"?(isLogged(g.id,r.mkt,r.side)?LOGGED:`<button class="addb sm" data-bclog="${gid}" aria-label="Log">＋</button>`):""}<button class="btn ghost" data-bcparlay="${gid}" style="padding:4px 8px;font-size:11px">＋ Parlay</button></div></div>`;
   BCR[gid]=r; BCR[gid].lineVal=line;
 }
 /* ± button: phone number pads have no minus key */
@@ -1019,6 +1022,7 @@ document.addEventListener("input",ev=>{ const x=ev.target.closest("[data-bc]"); 
 document.addEventListener("change",ev=>{ const x=ev.target.closest("[data-bc]"); if(x) bcRun(x.dataset.bc); });
 document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-bclog]"); if(!b) return; ev.stopPropagation();
   const key=b.dataset.bclog, gid=key.split("|")[0], g=allGames().find(x=>x.id===gid), r=BCR[key]; if(!g||!r) return;
+  if(isLogged(gid,r.mkt,r.side)){ b.outerHTML=LOGGED; return; }
   const bs=store.get(); bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:r.label,mk:r.mkt,side:r.side,team:r.team||undefined,
     line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:"My Book",fromPick:false});
   store.set(bs); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`; capToast();
@@ -1068,7 +1072,7 @@ function riSection(){
           <div style="color:${col};font-weight:800">${r.tier==="STRONG"?"★ STRONG":r.tier==="CHECK"?"⚠️ CHECK APP":"✓ PLAY"}</div>
           <div class="mono" style="font-size:12.5px">+${(r.ev*100).toFixed(1)}%</div>
         </div>
-        <button class="addb sm" data-bclog="${x.key}" aria-label="Log">＋</button>
+        ${isLogged(x.g.id,x.r.mkt,x.r.side)?LOGGED:`<button class="addb sm" data-bclog="${x.key}" aria-label="Log">＋</button>`}
       </div></div>`;
   }
   return h;
@@ -1116,7 +1120,7 @@ function viewSimple(){
           <div class="meta">${esc(x.g.away.short)} @ ${esc(x.g.home.short)} · ${t}</div>
           ${need?`<div style="font-size:12.5px;margin-top:4px">Still good at <b>${esc(need)}</b></div>`:""}
         </div>
-        <button class="addb" data-bclog="${x.key}" aria-label="Log">＋</button>
+        ${isLogged(x.g.id,x.r.mkt,x.r.side)?LOGGED:`<button class="addb" data-bclog="${x.key}" aria-label="Log">＋</button>`}
       </div></div>`;
   }
   const look=simpleLookList();
@@ -1209,6 +1213,7 @@ function quickAdd(gid){
   const g=allGames().find(x=>x.id===gid); if(!g||!g.edge||!g.edge.pick) return;
   const inp=document.getElementById("qs-"+gid), stake=Math.max(0,parseFloat(inp&&inp.value)||0); if(!stake) return;
   const q=quickPick(g), pk=g.edge.pick, bs=store.get();
+  if(isLogged(gid,pk.mk,pk.side)){ QUICK=null; render(); return; }
   bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:q.label,mk:pk.mk,side:pk.side,team:pk.team,line:q.line,
     listed:q.listed,price:q.price,stake,res:null,book:q.book,fromPick:true,tier:g.edge.tier,pending:true});
   store.set(bs); QUICK=null; render(); capToast();
