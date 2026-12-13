@@ -1072,6 +1072,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-13T16:06:35Z"
+  },
+  {
+   "id": "1797142642027",
+   "placed": "2026-12-13T16:07:11.607Z",
+   "gid": "401921705",
+   "lg": "cbb",
+   "game": "LSU @ Houston",
+   "start": "2026-12-13T20:30Z",
+   "label": "Under 143.5",
+   "mk": "total",
+   "side": "under",
+   "line": 143.5,
+   "listed": -110,
+   "price": 100,
+   "book": "Caesars / RI",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-13T16:07:18Z"
   }
  ]
 }
