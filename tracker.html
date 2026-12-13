@@ -6,87 +6,98 @@
 <title>Bet tracker</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bet Tracker">
-<meta name="theme-color" content="#1b2a52">
+<meta name="theme-color" content="#0a1424">
 <link rel="apple-touch-icon" href="tracker-180.png?v=2">
 <link rel="icon" type="image/png" sizes="512x512" href="tracker-512.png?v=2">
 <style>
+:root{--page:#0a1424;--card:#132238;--box:#0e1b2e;--tx:#eef3fb;--mut:#8da2c0;--line:#22344f;--acc:#1f7aff;--tot:#4cc3ff;--won:#3ddc97;--wonbg:#123a2e;--lost:#ff6b6b;--lostbg:#3a1820;--live:#ffb547;--livebg:#3a2a10}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#f3f5f9;color:#1f2a44;font-family:-apple-system,Segoe UI,Roboto,Helvetica,sans-serif;font-size:15px}
-.wrap{max-width:560px;margin:0 auto;background:#fff;min-height:100vh}
-header{padding:calc(env(safe-area-inset-top) + 16px) 18px 12px;display:flex;justify-content:space-between;align-items:flex-end;background:#fff;position:sticky;top:0;z-index:5}
-.lbl{font-size:12px;color:#6b7280}
-#tot{font-size:32px;font-weight:600;line-height:1.1;letter-spacing:-.5px}
-.vo{font-size:11px;color:#9aa3b2}
-.hb{margin-top:6px;font:inherit;font-size:12px;font-weight:600;color:#185fa5;background:#eef4fb;border:0;border-radius:999px;padding:5px 10px}
-.hb.on{background:#185fa5;color:#fff}
-#how{display:none;padding:4px 18px 18px}
-#how.on{display:block}
-.hs{font-size:12px;font-weight:700;color:#9aa3b2;letter-spacing:.05em;text-transform:uppercase;margin:16px 0 8px}
-.hr{display:flex;gap:10px;align-items:center;margin:7px 0;font-size:14px}
-.hm{min-width:64px;text-align:center;border-radius:8px;padding:4px 6px;font-size:13px;font-weight:600}
-.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 18px 10px;background:#fff}
-select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size:14px;color:#1f2a44;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;border:1px solid #d9dee8;border-radius:10px;padding:8px 28px 8px 11px}
-.wk{padding:0 18px 12px;font-size:12.5px;color:#6b7280}
-.dh{padding:14px 18px 6px;font-size:12px;font-weight:600;color:#9aa3b2;letter-spacing:.04em;text-transform:uppercase;border-top:1px solid #eef1f7}
-.row{display:flex;gap:12px;align-items:center;padding:12px 18px;border-top:1px solid #eef1f7}
-.l{flex:1;min-width:0}
-.pk{font-size:15px;font-weight:600}
-.pk span{font-weight:400;color:#9aa3b2;font-size:13px}
-.l2{font-size:12px;color:#6b7280;margin-top:3px}
-.l2 .bk{color:#085041}.l2 .bk.o{color:#0c447c}.l2 .pt{color:#9aa3b2}
-.m{border-radius:10px;padding:6px 10px;text-align:center;min-width:80px;background:#f3f5f9}
-.m b{display:block;font-size:17px;font-weight:600}
-.m small{display:block;font-size:10.5px;color:#6b7280;margin-top:1px}
-.m.live{background:#faeeda}.m.live b,.m.live small{color:#633806}
-.m.W{background:#eaf3de}.m.W b,.m.W small{color:#27500a}
-.m.L{background:#fcebeb}.m.L b,.m.L small{color:#791f1f}
-.void .pk,.void .l2{text-decoration:line-through;opacity:.55}
-.empty{padding:40px 18px;text-align:center;color:#6b7280}
-.ver{text-align:center;padding:16px;border-top:1px solid #eef1f7}
-.ver button{font:inherit;font-size:13px;color:#185fa5;background:none;border:0;padding:6px 10px}
-.key{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);width:min(92vw,420px);background:#fff;border:1px solid #d9dee8;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px -8px #0004;display:none;z-index:9}
+html,body{background:var(--page)}
+body{margin:0;color:var(--tx);font-family:-apple-system,Segoe UI,Roboto,Helvetica,sans-serif;font-size:15px}
+.wrap{max-width:560px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 24px)}
+button{touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer;font:inherit}
+.top{background:var(--card);border-radius:16px;padding:14px 16px}
+.top .row1{display:flex;justify-content:space-between;align-items:center}
+.lbl{font-size:11px;color:var(--mut);letter-spacing:.06em}
+#tot{font-size:32px;font-weight:700;letter-spacing:-.5px;line-height:1.15;margin-top:2px}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.chip{font-size:12px;padding:5px 10px;border-radius:999px;background:#ffffff12;color:var(--tx);border:0}
+.chip.v{background:#3ddc9722;color:var(--won)}.chip.v.bad{background:#ff6b6b22;color:var(--lost)}
+.hb{font-size:12px;font-weight:600;padding:5px 10px;border-radius:999px;background:#ffffff12;color:var(--tx);border:0}
+.hb.on{background:var(--acc);color:#fff}
+.tabs{display:flex;gap:6px;margin:12px 0 8px}
+.tab{font-size:13px;font-weight:600;padding:7px 14px;border-radius:999px;background:var(--card);color:var(--mut);border:0}
+.tab.on{background:var(--acc);color:#fff}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size:13.5px;color:var(--tx);background:var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238da2c0' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;border:0;border-radius:999px;padding:8px 30px 8px 14px}
+.wk{font-size:12.5px;color:var(--mut);margin:2px 4px 10px}
+.dh{font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.06em;text-transform:uppercase;margin:16px 4px 8px;display:flex;justify-content:space-between}
+.card{background:var(--card);border-radius:14px;overflow:hidden;margin-bottom:10px}
+.c1{display:flex;justify-content:space-between;align-items:center;padding:11px 14px 4px}
+.st{font-size:11px;font-weight:700;padding:3px 8px;border-radius:6px;background:#ffffff12;color:var(--mut);letter-spacing:.03em}
+.st.live{background:var(--livebg);color:var(--live)}.st.W{background:var(--wonbg);color:var(--won)}.st.L{background:var(--lostbg);color:var(--lost)}
+.meta{font-size:11px;color:var(--mut)}
+.c2{display:flex;justify-content:space-between;gap:10px;padding:0 14px;font-size:16.5px;font-weight:700}
+.mu{display:flex;align-items:center;gap:7px;padding:8px 14px 11px;font-size:12.5px;color:var(--mut)}
+.lg{width:22px;height:22px;object-fit:contain;flex:none}
+.lgx{width:22px;height:22px;border-radius:50%;background:#ffffff18;color:var(--tx);font-size:8px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none}
+.mu .at{color:#5d6f8f}.mu .gt{margin-left:auto}
+.c3{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line)}
+.c3 div{padding:8px 14px}.c3 div+div{border-left:1px solid var(--line)}
+.c3 small{display:block;font-size:10.5px;color:var(--mut);letter-spacing:.04em}
+.c3 b{font-size:15.5px}
+.void{opacity:.5}.void .c2{text-decoration:line-through}
+.empty{padding:40px 16px;text-align:center;color:var(--mut)}
+.ver{text-align:center;padding:8px}
+.ver button{font-size:13px;color:var(--tot);background:none;border:0;padding:8px 12px}
+.upd{font-size:11px;color:#4d5d7a;text-align:center}
+#how{display:none}#how.on{display:block}
+.hs{font-size:11px;font-weight:700;color:var(--mut);letter-spacing:.06em;text-transform:uppercase;margin:18px 4px 8px}
+.hr{display:flex;gap:10px;align-items:center;margin:8px 4px;font-size:14px}
+.hm{min-width:64px;text-align:center;border-radius:8px;padding:4px 6px;font-size:12px;font-weight:700}
+#kbg{position:fixed;inset:0;background:#0008;display:none;z-index:8;cursor:pointer}#kbg.on{display:block}
+.key{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);width:min(92vw,420px);background:var(--card);border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px -8px #000a;display:none;z-index:9;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
 .key.on{display:block}
-.key{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
-#kbg{position:fixed;inset:0;background:#0003;display:none;z-index:8;cursor:pointer}
-#kbg.on{display:block}
-button{touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
-.key h3{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between}
-.key h3 button{border:0;background:none;font-size:18px;color:#6b7280}
+.key h3{margin:0 0 8px;font-size:15px;display:flex;justify-content:space-between}
 .k{display:flex;gap:10px;align-items:center;font-size:14px;margin:6px 0}
 .sw{width:16px;height:16px;border-radius:4px;flex:none}
-.vsum{margin-top:6px;padding:10px 12px;border-radius:10px;background:#f3f5f9;font-size:14px;font-weight:600}
-.vsum.ok{background:#eaf3de;color:#27500a}.vsum.bad{background:#fcebeb;color:#791f1f}
-.vlist{max-height:40vh;overflow:auto;margin-top:8px}
-.vr{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;margin:4px 0;border-radius:8px;font-size:13px;border-left:4px solid #97c459;background:#f7faf3}
-.vr.bad{border-left-color:#f09595;background:#fdf5f5}
-.vr span:last-child{color:#6b7280;white-space:nowrap}
-.key a.gh{display:block;margin-top:10px;font-size:11.5px;color:#9aa3b2;text-decoration:none}
-.upd{font-size:11px;color:#b8c0cf;text-align:center;padding:0 0 18px}
+.vsum{margin-top:6px;padding:10px 12px;border-radius:10px;background:#ffffff0d;font-size:13.5px;font-weight:600}
+.vsum.ok{background:var(--wonbg);color:var(--won)}.vsum.bad{background:var(--lostbg);color:var(--lost)}
+.vlist{max-height:34vh;overflow:auto;margin-top:8px}
+.vr{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;margin:4px 0;border-radius:8px;font-size:12.5px;border-left:4px solid var(--won);background:#ffffff08}
+.vr.bad{border-left-color:var(--lost)}.vr span:last-child{color:var(--mut);white-space:nowrap}
+.key a.gh{display:block;margin-top:10px;font-size:11.5px;color:#5d6f8f;text-decoration:none}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header><div><div class="lbl">Bet tracker</div><div id="tot">—</div><div class="lbl" id="ride"></div></div><div style="text-align:right"><div class="vo">🔒 View only</div><button id="hbtn" class="hb">ⓘ How it works</button></div></header>
-<div class="bar"><select id="dsel" aria-label="Day"></select><select id="wsel" aria-label="Week"></select></div>
+<div class="top"><div class="row1"><span class="lbl">MY BETS · TOTAL</span><button id="hbtn" class="hb">ⓘ How it works</button></div>
+<div id="tot">—</div>
+<div class="chips"><span class="chip" id="ride"></span><span class="chip" id="wkchip"></span><span class="chip v" id="vchip">Checking…</span></div></div>
+<div id="views">
+<div class="tabs"><button class="tab on" data-tab="open" id="tOpen">Open</button><button class="tab" data-tab="settled" id="tSet">Settled</button></div>
+<div class="bar" id="bar"><select id="dsel" aria-label="Day"></select><select id="wsel" aria-label="Week"></select></div>
 <div class="wk" id="wk"></div>
-<div id="how">
-<div class="hs">The money box</div>
-<div class="hr"><span class="hm" style="background:#f3f5f9">$15</span>Open: bet $15, pays back $30</div>
-<div class="hr"><span class="hm" style="background:#faeeda;color:#633806">$15</span>Live: shows the score</div>
-<div class="hr"><span class="hm" style="background:#eaf3de;color:#27500a">$30</span>Won: total paid back</div>
-<div class="hr"><span class="hm" style="background:#fcebeb;color:#791f1f">−$15</span>Lost: the bet</div>
-<div class="hs">The top</div>
-<div class="hr"><span class="hm" style="color:#0f6e56">+$21</span>Running total since Dec 7. Open bets come off until they finish.</div>
-<div class="hr"><span class="hm" style="background:#f3f5f9">▾</span>Pick a day or a week.</div>
-<div id="vbadge" style="margin-top:18px;padding:12px;border-radius:12px;text-align:center;font-size:16px;font-weight:700;background:#f3f5f9;color:#6b7280">Checking…</div>
-</div>
 <div id="warn"></div><div id="list"><div class="empty">Loading…</div></div>
+</div>
+<div id="how">
+<div class="hs">Each bet</div>
+<div class="hr"><span class="hm" style="background:#ffffff12;color:#8da2c0">OPEN</span>Not played yet</div>
+<div class="hr"><span class="hm" style="background:#3a2a10;color:#ffb547">LIVE</span>Game is on</div>
+<div class="hr"><span class="hm" style="background:#123a2e;color:#3ddc97">WON</span>Paid shows the total back</div>
+<div class="hr"><span class="hm" style="background:#3a1820;color:#ff6b6b">LOST</span>Paid shows $0</div>
+<div class="hs">The top</div>
+<div class="hr"><span class="hm" style="color:#4cc3ff">+$21</span>Running total since Dec 7. Open bets come off until they finish.</div>
+<div class="hr"><span class="hm" style="background:#ffffff12">Open</span>Open bets, or Settled with a day or week.</div>
+<div class="hr"><span class="hm" style="color:#8da2c0">🕒</span>When each bet was locked in.</div>
+<div id="vbadge" style="margin-top:18px;padding:12px;border-radius:12px;text-align:center;font-size:16px;font-weight:700;background:#ffffff0d;color:#8da2c0">Checking…</div>
+</div>
 <div class="ver"><button id="vbtn">🛡️ Verify</button></div>
 <div class="upd" id="upd"></div>
 </div>
-<div id="kbg"></div><div class="key" id="key"><h3><span>🛡️ Verify</span><span style="font-size:11px;color:#9aa3b2;font-weight:400">tap to close</span></h3>
-<div class="k"><span class="sw" style="background:#97c459"></span>Green = all good.</div>
-<div class="k"><span class="sw" style="background:#f09595"></span>Red = something changed. Shouldn't happen.</div>
+<div id="kbg"></div><div class="key" id="key"><h3><span>🛡️ Verify</span><span style="font-size:11px;color:#8da2c0;font-weight:400">tap to close</span></h3>
+<div class="k"><span class="sw" style="background:#3ddc97"></span>Green = all good.</div>
+<div class="k"><span class="sw" style="background:#ff6b6b"></span>Red = something changed. Shouldn't happen.</div>
 <div id="vchk"><div class="vsum" id="c1">Checking every save…</div><div class="vsum" id="c2">Checking game times…</div><div class="vsum" id="c3">Checking your copy…</div></div><div id="vlist" class="vlist"></div>
 <a class="gh" href="https://github.com/ScorpsBaseballJB3/sharpside/commits/main/data/ledger.json" target="_blank" rel="noopener">Raw history on GitHub ↗</a></div>
 <script>
@@ -125,59 +136,78 @@ function profit(e,r){ if(r.st==="W") return e.stake*pay(e); if(r.st==="L") retur
 const voided=()=>new Set(LED.filter(e=>e.t==="void").map(e=>String(e.ref)));
 function bets(){ const v=voided(); return LED.filter(e=>e.t!=="void").map(e=>Object.assign({},e,v.has(e.id)?{t:"void"}:{})); }
 function money(x){ const a=Math.abs(x); return (x>=0?"+":"−")+"$"+a.toFixed(2); }
+let TAB="open";
+function teams(e){ const g=SCORE[e.gid]||{}; const [aw,hm]=(e.game||"").split(" @ ");
+  const ab=n=>(n||"").replace(/[^A-Za-z ]/g,"").split(" ").filter(Boolean).map(w=>w[0]).join("").slice(0,4).toUpperCase();
+  return [{n:g.ab||ab(aw),logo:g.al},{n:g.hb||ab(hm),logo:g.hl}]; }
+const logo=t=>t.logo?`<img class="lg" src="${t.logo}" alt="" onerror="this.outerHTML='<span class=lgx>${esc(t.n)}</span>'">`:`<span class="lgx">${esc(t.n)}</span>`;
+function card(e){
+  const r=grade(e), odds=am(e.listed!=null?e.listed:e.price), win=e.stake*pay(e);
+  const f=v=>"$"+v.toFixed(2);
+  const stTxt={open:"OPEN",live:"LIVE",W:"WON",L:"LOST",P:"PUSH",void:"VOID"}[r.st]||"OPEN";
+  const when=r.st==="live"?"Live":["W","L","P"].includes(r.st)?"Final":(e.start?(ET(e.start)===ET(new Date().toISOString())?"Today ":tET(e.start,{weekday:"short"})+" ")+tET(e.start,{hour:"numeric",minute:"2-digit"}):"");
+  const [A,H]=teams(e);
+  const paidLbl=["W","L","P"].includes(r.st)?"PAID":"PAYOUT", paid=r.st==="W"?e.stake+win:r.st==="L"?0:r.st==="P"?e.stake:e.stake+win;
+  const pcol=r.st==="W"?"var(--won)":r.st==="L"?"var(--lost)":"var(--tx)";
+  const locked=e.placed?` · 🕒 ${tET(e.placed,{weekday:"short",hour:"numeric",minute:"2-digit"})}`:"";
+  return `<div class="card ${r.st==="void"?"void":""}">
+   <div class="c1"><span class="st ${r.st}">${stTxt}</span><span class="meta">${esc(bookLbl(e.book))}${locked}</span></div>
+   <div class="c2"><span>${esc(e.label)}</span><span>${odds}</span></div>
+   <div class="mu">${(SCORE[e.gid]||{}).ab?`${logo(A)}${esc(A.n)}<span class="at">@</span>${logo(H)}${esc(H.n)}`:`<span>${esc(e.game||"")}</span>`}<span class="gt">${when}</span></div>
+   <div class="c3"><div><small>RISK</small><b>${f(e.stake)}</b></div><div><small>${paidLbl}</small><b style="color:${pcol}">${f(paid)}</b></div></div></div>`;
+}
 function render(){
   const B=bets(); if(!B.length){ document.getElementById("list").innerHTML=`<div class="empty">No bets yet.</div>`; return; }
-  let total=0, ride=0, open=0;
-  for(const e of B){ const r=grade(e); if(r.st==="void") continue; if(["W","L","P"].includes(r.st)) total+=profit(e,r); else { ride+=e.stake; open++; } }
+  let total=0, ride=0, openN=0;
+  for(const e of B){ const r=grade(e); if(r.st==="void") continue; if(["W","L","P"].includes(r.st)) total+=profit(e,r); else { ride+=e.stake; openN++; } }
   const bal=total-ride, te=document.getElementById("tot");
-  te.textContent=money(bal); te.style.color=bal>=0?"#0f6e56":"#a32d2d";
-  document.getElementById("ride").textContent=ride?`$${ride.toFixed(0)} riding`:"since Dec 7";
+  te.textContent=money(bal); te.style.color=bal>=0?"var(--tot)":"var(--lost)";
+  document.getElementById("ride").textContent=ride?`$${ride.toFixed(0)} riding`:"Nothing riding";
+  document.getElementById("tOpen").textContent=`Open (${openN})`;
   const days=[...new Set(B.map(dayOf).filter(Boolean))].sort().reverse();
   const weeks=[...new Set(days.map(weekStart))].sort().reverse();
   const today=ET(new Date().toISOString()), thisW=weekStart(today);
-  if(!VIEW.type){ VIEW={type:"day",key:days.includes(today)?today:days.find(d=>d<=today)||days[days.length-1]}; }
-  const ds=document.getElementById("dsel"), ws=document.getElementById("wsel");
-  ds.innerHTML=`<option value="">Day…</option>`+days.map(d=>`<option value="${d}" ${VIEW.type==="day"&&VIEW.key===d?"selected":""}>${d===today?"Today · ":""}${dLbl(d)}</option>`).join("");
-  ws.innerHTML=`<option value="">Week…</option>`+weeks.map(w=>`<option value="${w}" ${VIEW.type==="week"&&VIEW.key===w?"selected":""}>${w===thisW?"This week":weekLbl(w)}</option>`).join("");
-  const wkKey=VIEW.type==="week"?VIEW.key:weekStart(VIEW.key);
-  const wb=B.filter(e=>weekStart(dayOf(e))===wkKey&&e.t!=="void");
-  let w=0,l=0,p=0,net=0,o=0; for(const e of wb){ const r=grade(e); if(r.st==="W")w++; else if(r.st==="L")l++; else if(r.st==="P")p++; else o++; net+=profit(e,r); }
-  document.getElementById("wk").innerHTML=`${wkKey===thisW?"This week":weekLbl(wkKey)} · ${wb.length} bets · ${w}-${l}${p?"-"+p:""} · <span style="color:${net>0?"#0f6e56":net<0?"#a32d2d":"#6b7280"}">${net===0?"even":(net>0?"▲ $":"▼ $")+Math.abs(net).toFixed(0)}</span>${o?` · ${o} open`:""}`;
-  const show=VIEW.type==="day"?[VIEW.key]:days.filter(d=>weekStart(d)===VIEW.key);
+  // this week chip
+  let wn=0; for(const e of B) if(weekStart(dayOf(e))===thisW){ const r=grade(e); if(r.st!=="void") wn+=profit(e,r); }
+  document.getElementById("wkchip").textContent=`Week ${wn>0?"▲ $":wn<0?"▼ $":""}${wn===0?"even":Math.abs(wn).toFixed(0)}`;
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.tab===TAB));
+  document.getElementById("bar").style.display=TAB==="settled"?"":"none";
   let h="";
-  for(const d of show){
-    const L=B.filter(e=>dayOf(e)===d).sort((a,b)=>(a.start||"").localeCompare(b.start||"")||String(a.id).localeCompare(String(b.id)));
-    if(VIEW.type==="week"){ let dn=0; for(const e of L){ const r=grade(e); if(r.st!=="void") dn+=profit(e,r); }
-      h+=`<div class="dh">${dLbl(d)} <span style="float:right;text-transform:none;letter-spacing:0;color:${dn>0?"#0f6e56":dn<0?"#a32d2d":"#9aa3b2"}">${dn===0?"even":(dn>0?"▲ $":"▼ $")+Math.abs(dn).toFixed(0)}</span></div>`; }
-    for(const e of L){
-      const r=grade(e), odds=am(e.listed!=null?e.listed:e.price), when=e.start?tET(e.start,{hour:"numeric",minute:"2-digit"}):"";
-      const win=e.stake*pay(e), f=v=>"$"+(Math.round(v*100)/100).toFixed(Number.isInteger(Math.round(v*100)/100)?0:2);
-      let cls="", big=f(e.stake), small="pays "+f(e.stake+win);
-      if(r.st==="live"){ cls="live"; small=r.txt||"live"; }
-      else if(r.st==="W"){ cls="W"; big=f(e.stake+win); small="paid"; }
-      else if(r.st==="L"){ cls="L"; big="−"+f(e.stake); small="lost"; }
-      else if(r.st==="P"){ small="push · back"; }
-      else if(r.st==="void"){ small="void"; }
-      const placed=e.placed?` · <span class="pt">${tET(e.placed,{weekday:"short",hour:"numeric",minute:"2-digit"})}</span>`:"";
-      h+=`<div class="row ${r.st==="void"?"void":""}"><div class="l"><div class="pk">${esc(e.label)} <span>${odds}</span></div>
-       <div class="l2">${esc(e.game||"")}${when?" · "+when:""} · <span class="bk ${isRI(e.book)?"":"o"}">${esc(bookLbl(e.book))}</span>${placed}</div></div>
-       <div class="m ${cls}"><b>${big}</b><small>${esc(small)}</small></div></div>`;
-    }
+  if(TAB==="open"){
+    document.getElementById("wk").textContent="";
+    const L=B.filter(e=>{ const r=grade(e); return r.st==="open"||r.st==="live"; }).sort((a,b)=>(a.start||"").localeCompare(b.start||""));
+    h=L.map(card).join("")||`<div class="empty">No open bets.</div>`;
+  } else {
+    const done=B.filter(e=>{ const r=grade(e); return !["open","live"].includes(r.st); });
+    const sdays=[...new Set(done.map(dayOf).filter(Boolean))].sort().reverse(), sweeks=[...new Set(sdays.map(weekStart))].sort().reverse();
+    if(!VIEW.type||(VIEW.type==="day"&&!sdays.includes(VIEW.key))) VIEW={type:"week",key:sweeks[0]};
+    const ds=document.getElementById("dsel"), ws=document.getElementById("wsel");
+    ds.innerHTML=`<option value="">Day…</option>`+sdays.map(d=>`<option value="${d}" ${VIEW.type==="day"&&VIEW.key===d?"selected":""}>${dLbl(d)}</option>`).join("");
+    ws.innerHTML=`<option value="">Week…</option>`+sweeks.map(w=>`<option value="${w}" ${VIEW.type==="week"&&VIEW.key===w?"selected":""}>${w===thisW?"This week":weekLbl(w)}</option>`).join("");
+    const show=VIEW.type==="day"?[VIEW.key]:sdays.filter(d=>weekStart(d)===VIEW.key);
+    const sel=done.filter(e=>show.includes(dayOf(e))&&e.t!=="void");
+    let w=0,l=0,p=0,net=0; for(const e of sel){ const r=grade(e); if(r.st==="W")w++; else if(r.st==="L")l++; else if(r.st==="P")p++; net+=profit(e,r); }
+    document.getElementById("wk").innerHTML=`${VIEW.type==="week"?(VIEW.key===thisW?"This week":weekLbl(VIEW.key)):dLbl(VIEW.key)} · ${sel.length} bets · ${w}-${l}${p?"-"+p:""} · <b style="color:${net>0?"var(--won)":net<0?"var(--lost)":"var(--mut)"}">${net===0?"even":(net>0?"▲ $":"▼ $")+Math.abs(net).toFixed(2)}</b>`;
+    for(const d of show){ const L=done.filter(e=>dayOf(e)===d).sort((a,b)=>(a.start||"").localeCompare(b.start||"")||String(a.id).localeCompare(String(b.id)));
+      if(!L.length) continue; let dn=0; for(const e of L){ const r=grade(e); if(r.st!=="void") dn+=profit(e,r); }
+      if(VIEW.type==="week") h+=`<div class="dh"><span>${dLbl(d)}</span><span style="color:${dn>0?"var(--won)":dn<0?"var(--lost)":"var(--mut)"}">${dn===0?"even":(dn>0?"▲ $":"▼ $")+Math.abs(dn).toFixed(0)}</span></div>`;
+      h+=L.map(card).join(""); }
+    if(!h) h=`<div class="empty">Nothing settled here.</div>`;
   }
-  document.getElementById("list").innerHTML=h||`<div class="empty">No bets that day.</div>`;
+  document.getElementById("list").innerHTML=h;
 }
-async function loadScores(){
-  const B=bets(); const need={};
-  for(const e of B){ if(e.res||e.t==="void"||e.mk==="prop"||!e.gid) continue; const d=dayOf(e); if(!d) continue; (need[e.lg]=need[e.lg]||new Set()).add(d.replace(/-/g,"")); }
-  const jobs=[];
-  for(const [lg,ds] of Object.entries(need)) for(const d of ds){ if(!PATH[lg]) continue;
-    jobs.push(fetch(`https://site.api.espn.com/apis/site/v2/sports/${PATH[lg]}/scoreboard?dates=${d}&limit=400${lg==="cbb"?"&groups=50":""}`).then(r=>r.json()).then(js=>{
+const FETCHED={};
+async function loadScores(onlyLive){
+  const B=bets(); const need={}, today=ET(new Date().toISOString());
+  for(const e of B){ if(e.mk==="prop"||!e.gid) continue; const d=dayOf(e); if(!d) continue;
+    const k=e.lg+"|"+d.replace(/-/g,""); const g=SCORE[e.gid];
+    if(onlyLive ? (g&&g.state==="in") : (!FETCHED[k]||d>=today||!g||g.state!=="post")) need[k]=1; }
+  await Promise.all(Object.keys(need).map(k=>{ const [lg,d]=k.split("|"); if(!PATH[lg]) return null;
+    return fetch(`https://site.api.espn.com/apis/site/v2/sports/${PATH[lg]}/scoreboard?dates=${d}&limit=400${lg==="cbb"?"&groups=50":""}`).then(r=>r.json()).then(js=>{ FETCHED[k]=1;
       for(const ev of js.events||[]){ const c=(ev.competitions||[])[0]||{}, hm=(c.competitors||[]).find(x=>x.homeAway==="home"), aw=(c.competitors||[]).find(x=>x.homeAway==="away"); if(!hm||!aw) continue;
-        const st=(c.status||ev.status||{}).type||{};
-        SCORE[ev.id]={state:st.state,hs:+hm.score||0,as:+aw.score||0,hb:(hm.team||{}).abbreviation,ab:(aw.team||{}).abbreviation,clock:st.shortDetail}; }
-    }).catch(()=>{}));
-  }
-  await Promise.all(jobs);
+        const st=(c.status||ev.status||{}).type||{}, T=x=>x.team||{};
+        SCORE[ev.id]={state:st.state,hs:+hm.score||0,as:+aw.score||0,hb:T(hm).abbreviation,ab:T(aw).abbreviation,hl:T(hm).logo,al:T(aw).logo,clock:st.shortDetail}; }
+    }).catch(()=>{}); }));
 }
 async function loadFallbackScores(){   // finals from plain score files if ESPN can't be reached (no Sharp Side data)
   const res=await Promise.all(["cbb","nba","nfl","cfb"].map(l=>get(`data/results/${l}.json`)));
@@ -192,9 +222,10 @@ async function load(first){
 }
 document.getElementById("dsel").onchange=e=>{ if(e.target.value){ VIEW={type:"day",key:e.target.value}; render(); scrollTo(0,0); } };
 document.getElementById("wsel").onchange=e=>{ if(e.target.value){ VIEW={type:"week",key:e.target.value}; render(); scrollTo(0,0); } };
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>{ TAB=t.dataset.tab; render(); scrollTo(0,0); }));
 document.getElementById("hbtn").onclick=()=>{ const h=document.getElementById("how"), b=document.getElementById("hbtn"), on=!h.classList.contains("on");
   h.classList.toggle("on",on); b.classList.toggle("on",on); b.textContent=on?"← Back to bets":"ⓘ How it works";
-  for(const id of ["list","wk","warn"]) document.getElementById(id).style.display=on?"none":""; document.querySelector(".bar").style.display=on?"none":""; scrollTo(0,0); };
+  document.getElementById("views").style.display=on?"none":""; scrollTo(0,0); };
 function keyOpen(on){ document.getElementById("key").classList.toggle("on",on); document.getElementById("kbg").classList.toggle("on",on); if(on) verify(); }
 document.getElementById("vbtn").addEventListener("click",e=>{ e.preventDefault(); keyOpen(!document.getElementById("key").classList.contains("on")); });
 document.getElementById("key").addEventListener("click",e=>{ if(e.target.closest("a")) return; keyOpen(false); });
@@ -208,11 +239,12 @@ function phoneCopy(){
   for(const [id,v] of now) if(!(id in seen)) seen[id]=v;   // add new ones, never overwrite what was seen
   try{ localStorage.setItem("tr_seen",JSON.stringify(seen)); }catch(e){}
   COPY={bad,n:Object.keys(seen).length};
-  document.getElementById("warn").innerHTML=bad.length?`<div style="margin:0 18px 10px;padding:10px 12px;border-radius:10px;background:#fcebeb;color:#791f1f;font-size:13px;font-weight:600">⚠️ ${bad.length} bet${bad.length===1?"":"s"} changed since you last looked. Tap Verify.</div>`:"";
+  document.getElementById("warn").innerHTML=bad.length?`<div style="margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#3a1820;color:#ff6b6b;font-size:13px;font-weight:600">⚠️ ${bad.length} bet${bad.length===1?"":"s"} changed since you last looked. Tap Verify.</div>`:"";
 }
-function badge(ok){ const el=document.getElementById("vbadge"); if(!el) return;
-  if(ok===null){ el.style.background="#f3f5f9"; el.style.color="#6b7280"; el.textContent="Couldn't check right now"; return; }
-  el.style.background=ok?"#eaf3de":"#fcebeb"; el.style.color=ok?"#27500a":"#791f1f"; el.textContent=ok?"✓ Verified":"⚠️ Not verified — tap Verify"; }
+function badge(ok){ const vc=document.getElementById("vchip"); if(vc){ vc.className=ok===null?"chip":"chip v"+(ok===false?" bad":""); vc.textContent=ok===null?"Can't check now":ok?"✓ Verified":"⚠️ Not verified"; }
+  const el=document.getElementById("vbadge"); if(!el) return;
+  if(ok===null){ el.style.background="#ffffff0d"; el.style.color="#8da2c0"; el.textContent="Couldn't check right now"; return; }
+  el.style.background=ok?"#123a2e":"#3a1820"; el.style.color=ok?"#3ddc97":"#ff6b6b"; el.textContent=ok?"✓ Verified":"⚠️ Not verified — tap Verify"; }
 const setC=(id,ok,txt)=>{ const el=document.getElementById(id); el.className="vsum "+(ok===null?"":ok?"ok":"bad"); el.textContent=txt; };
 async function verify(){
   const list=document.getElementById("vlist");
@@ -249,7 +281,7 @@ async function verify(){
   }catch(e){ badge(null); setC("c1",null,"Couldn't reach GitHub right now. Try again in a minute."); setC("c2",null,""); }
 }
 load(true).then(()=>verify());
-setInterval(()=>{ const live=Object.values(SCORE).some(s=>s.state==="in"); if(live) loadScores().then(render); },60000);
+setInterval(()=>{ const live=Object.values(SCORE).some(s=>s.state==="in"); if(live) loadScores(true).then(render); },60000);
 setInterval(()=>load(false),300000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) load(false); });
 </script>
