@@ -43,7 +43,13 @@ select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size
 .key h3 button{border:0;background:none;font-size:18px;color:#6b7280}
 .k{display:flex;gap:10px;align-items:center;font-size:14px;margin:6px 0}
 .sw{width:16px;height:16px;border-radius:4px;flex:none}
-.key a{display:block;margin-top:12px;font-size:13px;color:#185fa5;text-decoration:none;font-weight:600}
+.vsum{margin-top:12px;padding:10px 12px;border-radius:10px;background:#f3f5f9;font-size:14px;font-weight:600}
+.vsum.ok{background:#eaf3de;color:#27500a}.vsum.bad{background:#fcebeb;color:#791f1f}
+.vlist{max-height:40vh;overflow:auto;margin-top:8px}
+.vr{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;margin:4px 0;border-radius:8px;font-size:13px;border-left:4px solid #97c459;background:#f7faf3}
+.vr.bad{border-left-color:#f09595;background:#fdf5f5}
+.vr span:last-child{color:#6b7280;white-space:nowrap}
+.key a.gh{display:block;margin-top:10px;font-size:11.5px;color:#9aa3b2;text-decoration:none}
 .upd{font-size:11px;color:#b8c0cf;text-align:center;padding:0 0 18px}
 </style>
 </head>
@@ -59,7 +65,8 @@ select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size
 <div class="key" id="key"><h3><span>🔑 What to look for</span><button id="kx" aria-label="Close">✕</button></h3>
 <div class="k"><span class="sw" style="background:#97c459"></span>Green = bet added. Good.</div>
 <div class="k"><span class="sw" style="background:#f09595"></span>Red = something removed. Shouldn't happen.</div>
-<a href="https://github.com/ScorpsBaseballJB3/sharpside/commits/main/data/ledger.json" target="_blank" rel="noopener">Open GitHub history ↗</a></div>
+<div id="vsum" class="vsum">Checking every save…</div><div id="vlist" class="vlist"></div>
+<a class="gh" href="https://github.com/ScorpsBaseballJB3/sharpside/commits/main/data/ledger.json" target="_blank" rel="noopener">Raw history on GitHub ↗</a></div>
 <script>
 const RAW="https://raw.githubusercontent.com/ScorpsBaseballJB3/sharpside/main/";
 const PATH={nfl:"football/nfl",cfb:"football/college-football",nba:"basketball/nba",cbb:"basketball/mens-college-basketball"};
@@ -164,7 +171,31 @@ async function load(first){
 }
 document.getElementById("dsel").onchange=e=>{ if(e.target.value){ VIEW={type:"day",key:e.target.value}; render(); scrollTo(0,0); } };
 document.getElementById("wsel").onchange=e=>{ if(e.target.value){ VIEW={type:"week",key:e.target.value}; render(); scrollTo(0,0); } };
-document.getElementById("vbtn").onclick=()=>document.getElementById("key").classList.add("on");
+document.getElementById("vbtn").onclick=()=>{ document.getElementById("key").classList.add("on"); verify(); };
+let VERIFIED=false;
+async function verify(){
+  if(VERIFIED) return; const sum=document.getElementById("vsum"), list=document.getElementById("vlist");
+  try{
+    const cs=await fetch("https://api.github.com/repos/ScorpsBaseballJB3/sharpside/commits?path=data/ledger.json&per_page=100").then(r=>r.ok?r.json():Promise.reject(r.status));
+    const saves=cs.slice().reverse();   // oldest first
+    let prev=null, bad=0; const rows=[];
+    for(const c of saves){
+      const led=await fetch(`https://raw.githubusercontent.com/ScorpsBaseballJB3/sharpside/${c.sha}/data/ledger.json`).then(r=>r.json()).catch(()=>null);
+      const ents=(led&&led.entries)||[], map=new Map(ents.map(e=>[String(e.id),JSON.stringify(e)]));
+      let added=0, changed=[];
+      if(prev){ for(const [id,v] of prev){ if(!map.has(id)) changed.push(id+" removed"); else if(map.get(id)!==v) changed.push(id+" changed"); } for(const id of map.keys()) if(!prev.has(id)) added++; }
+      else added=map.size;
+      const when=new Date(c.commit.committer.date).toLocaleString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+      if(changed.length) bad++;
+      rows.push(`<div class="vr ${changed.length?"bad":""}"><span>${changed.length?"⚠️ "+changed.length+" changed/removed":(prev?"+"+added+" bet"+(added===1?"":"s")+" added":added+" bets on record")}</span><span>${when}</span></div>`);
+      prev=map;
+    }
+    list.innerHTML=rows.reverse().join("");
+    sum.className="vsum "+(bad?"bad":"ok");
+    sum.textContent=bad?`⚠️ ${bad} save${bad===1?"":"s"} changed or removed a bet`:`✓ ${saves.length} saves · nothing changed or removed`;
+    VERIFIED=true;
+  }catch(e){ sum.className="vsum"; sum.textContent="Couldn't check right now. Try again in a minute."; }
+}
 document.getElementById("kx").onclick=()=>document.getElementById("key").classList.remove("on");
 load(true);
 setInterval(()=>{ const live=Object.values(SCORE).some(s=>s.state==="in"); if(live) loadScores().then(render); },60000);
