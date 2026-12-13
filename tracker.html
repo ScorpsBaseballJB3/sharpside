@@ -85,7 +85,7 @@ select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size
 <div class="ver"><button id="vbtn">🛡️ Verify</button></div>
 <div class="upd" id="upd"></div>
 </div>
-<div class="key" id="key"><h3><span>🛡️ Verify</span><button id="kx" aria-label="Close">✕</button></h3>
+<div class="key" id="key"><h3><span>🛡️ Verify</span><span style="font-size:11px;color:#9aa3b2;font-weight:400">tap to close</span></h3>
 <div class="k"><span class="sw" style="background:#97c459"></span>Green = all good.</div>
 <div class="k"><span class="sw" style="background:#f09595"></span>Red = something changed. Shouldn't happen.</div>
 <div id="vchk"><div class="vsum" id="c1">Checking every save…</div><div class="vsum" id="c2">Checking game times…</div><div class="vsum" id="c3">Checking your copy…</div></div><div id="vlist" class="vlist"></div>
@@ -197,7 +197,8 @@ document.getElementById("wsel").onchange=e=>{ if(e.target.value){ VIEW={type:"we
 document.getElementById("hbtn").onclick=()=>{ const h=document.getElementById("how"), b=document.getElementById("hbtn"), on=!h.classList.contains("on");
   h.classList.toggle("on",on); b.classList.toggle("on",on); b.textContent=on?"← Back to bets":"ⓘ How it works";
   for(const id of ["list","wk","warn"]) document.getElementById(id).style.display=on?"none":""; document.querySelector(".bar").style.display=on?"none":""; scrollTo(0,0); };
-document.getElementById("vbtn").onclick=()=>{ document.getElementById("key").classList.add("on"); verify(); };
+document.getElementById("vbtn").onclick=e=>{ e.stopPropagation(); const k=document.getElementById("key"); if(k.classList.toggle("on")) verify(); };
+document.getElementById("key").onclick=e=>{ if(e.target.closest("a")) return; document.getElementById("key").classList.remove("on"); };
 let VERIFIED=false, COPY={bad:[],n:0};
 /* the viewer's phone keeps its own copy of every bet it has seen; if one later changes or disappears, it shows */
 function phoneCopy(){
