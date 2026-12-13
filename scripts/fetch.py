@@ -626,6 +626,32 @@ def _byathlete(sport, sort, limit):
             out[ath["displayName"]] = vals
     return out
 
+def nfl_last_starters(L, raw):
+    """team id -> the QB who threw the most in that team's most recent game (cached until new results)."""
+    res = load("results/nfl.json", {"through": None, "games": []})
+    cache = load("nfl_starters.json", {})
+    if cache.get("through") and cache.get("through") == res.get("through"):
+        return cache.get("s", {})
+    last = {}
+    for g in sorted(res.get("games", []), key=lambda x: x.get("d") or ""):
+        last[str(g.get("h"))] = g.get("id"); last[str(g.get("a"))] = g.get("id")
+    qb_team = {nm: str(v.get("_team")) for nm, v in raw.items() if v.get("_pos") == "QB"}
+    best, s = {}, {}
+    for gid in set(last.values()):
+        try:
+            box = box_stats(L["path"], gid)[0]
+        except Exception as e:
+            log(f"  starters box {gid} failed {str(e)[-60:]}"); continue
+        for nm, st in box.items():
+            tid = qb_team.get(nm)
+            py = st.get("passingYards")
+            if tid and py is not None and last.get(tid) == gid and py > best.get(tid, -1):
+                best[tid] = py; s[tid] = nm
+    if s:
+        save("nfl_starters.json", {"through": res.get("through"), "s": s})
+        log(f"  nfl starters from last games: {len(s)}")
+    return s
+
 def player_values(key, L):
     """name -> {'val': points of margin the player is worth, 'why': short reason}."""
     out = {}
@@ -659,6 +685,24 @@ def player_values(key, L):
             py = v.get("passing.passingYards", 0) or 0
             if v.get("_pos") == "QB" and py > t["qby"]:
                 t["qb"], t["qby"] = nm, py
+        try:   # QB = whoever started the team's last game, not the season yardage leader
+            for tid, nm in nfl_last_starters(L, raw).items():
+                if tid in team:
+                    team[tid]["qb"] = nm
+        except Exception as e:
+            log(f"  nfl starters failed {str(e)[-60:]}")
+        gpk = lambda v: v.get("general.gamesPlayed") or v.get("gamesPlayed") or 0
+        for v in raw.values():   # team games = most games any player on the team has played
+            t = team.get(v.get("_team"))
+            if t is not None:
+                t["g"] = max(t.get("g", 0), gpk(v))
+        def share(v, stat, tot, t):   # per game he actually played, vs the team's per-game total
+            yds, gp, tg = v.get(stat, 0) or 0, gpk(v), t.get("g") or 0
+            if not tot:
+                return 0.0
+            if gp and tg:
+                return min(1.0, (yds / gp) / (tot / tg))
+            return yds / tot
         for nm, v in raw.items():
             t = team.get(v.get("_team")) or {}
             pos = v.get("_pos")
@@ -668,13 +712,13 @@ def player_values(key, L):
                     q = v.get("passing.adjQBR") or v.get("passing.QBR") or 50
                     val = max(2.5, min(7.0, 4.0 + (q - 50) * 0.06)); why = f"starting QB, QBR {q:.0f}"
                 else:
-                    val, why = 0.3, "backup QB"
+                    val, why = 0.3, "backup QB (didn't start last game)"
             elif pos in ("WR", "TE"):
-                sh = (v.get("receiving.receivingYards", 0) or 0) / t["rec"] if t.get("rec") else 0
-                val = min(1.5, 0.3 + 3.0 * sh); why = f"{sh*100:.0f}% of team receiving yds"
+                sh = share(v, "receiving.receivingYards", t.get("rec"), t)
+                val = min(1.5, 0.3 + 3.0 * sh); why = f"{sh*100:.0f}% of team receiving yds in his games"
             elif pos in ("RB", "FB"):
-                sh = (v.get("rushing.rushingYards", 0) or 0) / t["rush"] if t.get("rush") else 0
-                val = min(0.8, 0.2 + 1.0 * sh); why = f"{sh*100:.0f}% of team rushing yds"
+                sh = share(v, "rushing.rushingYards", t.get("rush"), t)
+                val = min(0.8, 0.2 + 1.0 * sh); why = f"{sh*100:.0f}% of team rushing yds in his games"
             else:
                 sk, pd = v.get("defensive.sacks", 0) or 0, v.get("defensive.passesDefended", 0) or 0
                 tk = v.get("defensive.totalTackles", 0) or 0

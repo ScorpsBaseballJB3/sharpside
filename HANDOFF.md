@@ -231,3 +231,11 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Dec 12 11:25 PM change (newest wins): slip shows NO market labels (no "Spread"/"Total points"). The word "contact" never appears anywhere on the page or slip; just the book name (RI, DraftKings, FanDuel...). The "Contact only" toggle becomes "Hide RI bets". Report splits by book name, not "via contact".
 - Dec 12 11:27 PM (newest wins): NO 'Hide RI bets' toggle. The slip picture always shows all bets together (RI and other books).
 - Dec 12 11:28 PM (newest wins): RI and other-book bets are handled exactly the same everywhere (slip, My Bets, Report). The only difference is the book name label on each bet.
+
+## v67 (Dec 12 11:45 PM) — his books, bet-slip picture, book labels, QB/usage fix (built)
+- Books he can bet: RI (My Book / Caesars feed, even money -110..-101) + FanDuel, DraftKings, BetMGM, ESPN BET, BetRivers, Bally Bet (Caesars = RI's feed, so it's RI). Code: MYBOOKS, isRIName, isMyBook, bookLabel, effP (even money only at RI), bookTag.
+- Plays list ("🎯 My books" mode, Simple mode): each side judged at every one of his books; another book replaces RI only if it's ≥1.5% EV better (ties → RI). Book tag on every play. "Still good at" only on RI plays.
+- bestLine (slip/pending/Board "Best:"): only his books; same RI-wins-ties rule. profit() pays even money only at RI.
+- "📤 Send slip" (was Day ticket): every open bet whose game hasn't started, sorted by time, one picture styled like a sportsbook slip (navy header with count + date, pick + odds, game · time, book tag RI green / others blue, RISK + TO WIN boxes, totals). No market words, never says "contact". Opens the phone share sheet; sending locks the bets.
+- My Bets rows and Report "By book" table show the book label.
+- fetch.py: nfl_last_starters() — QB = whoever threw most in the team's most recent game (from results/nfl.json + box score), cached in data/nfl_starters.json until new results. WR/TE/RB shares are per game played vs team per-game totals.
