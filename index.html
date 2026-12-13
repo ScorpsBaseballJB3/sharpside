@@ -798,7 +798,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v68";
+const VERSION="v69";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1036,8 +1036,8 @@ document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-bclog]"
   const key=b.dataset.bclog, gid=key.split("|")[0], g=allGames().find(x=>x.id===gid), r=BCR[key]; if(!g||!r) return;
   if(isLogged(gid,r.mkt,r.side)){ b.outerHTML=LOGGED; return; }
   const bs=store.get(); bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:r.label,mk:r.mkt,side:r.side,team:r.team||undefined,
-    line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:r.book||"My Book",fromPick:key.includes("|")});  /* RI/Simple list = page play; line checker = his own */
-  store.set(bs); sendLedger([bs[bs.length-1]]); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`; capToast();
+    line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:r.book||"My Book",fromPick:key.includes("|"),pending:true});  /* RI/Simple list = page play; line checker = his own */
+  store.set(bs); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`; capToast();
 },true);
 /* ---------- RI-only mode: plays judged at RI Sportsbook's own number (Caesars feed) ---------- */
 let RIONLY=(()=>{ try{ return localStorage.getItem("ss_rionly")!=="0"; }catch(e){ return true; } })(), showOther=false;
@@ -1199,7 +1199,7 @@ function viewPlays_(){
 function refreshPending(){
   const bs=store.get(); let ch=false; const G=allGames();
   for(const b of bs){
-    if(!b.pending||b.res) continue;
+    if(!b.pending||b.res||b.hold) continue;
     const g=G.find(x=>x.id===b.gid); if(!g||g.state!=="pre") continue;
     const bl=bestLine(g,b.mk,b.side,b.team), bt=bl&&bestTxt(g,{mk:b.mk,side:b.side,team:b.team,label:b.label});
     if(!bl||!bt) continue;
@@ -1781,8 +1781,8 @@ function liveLine(b){
 function betRow(b){
   return `<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}${b.auto?`<small style="display:block;font-size:8px;font-weight:600;opacity:.7">FINAL</small>`:""}</div>
     <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${b.listed!=null&&b.listed!==b.price?`<s>${am(b.listed)}</s> `:""}${am(b.price)}</span></b>
-    ${lineNow(b)}${b.pending&&!b.res&&b.moved&&Date.now()-b.moved.at<3*3600e3?`<div style="font-size:11.5px;color:var(--lean);margin:2px 0">↕ Line moved — was ${esc(b.moved.was)}</div>`:""}${b.pending&&!b.res?`<div style="font-size:11.5px;color:var(--strong);margin:2px 0">⏳ Not sent yet — following the best line (${esc(b.book||"")}) · <button class="btn ghost" data-place="${b.at}" style="padding:1px 8px;font-size:11px">Mark placed</button></div>`:""}${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${bookTag(b.book||"My Book")} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
-    ${b.auto?`<div style="color:var(--mut);font-size:11px;font-weight:700;text-align:center">🔒<br>final</div>`:`<div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}<button data-del="${b.at}">✕</button></div>`}</div>`;
+    ${lineNow(b)}${b.pending&&!b.res&&b.moved&&Date.now()-b.moved.at<3*3600e3?`<div style="font-size:11.5px;color:var(--lean);margin:2px 0">↕ Line moved — was ${esc(b.moved.was)}</div>`:""}${b.pending&&!b.res?`<div style="font-size:11.5px;color:var(--strong);margin:4px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>⏳ Waiting${b.hold?"":" — following the best line"}</span><button class="btn go" data-lock="${b.at}" style="padding:4px 12px;font-size:12px;width:auto;margin:0">🔒 Lock in</button></div>`:""}${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${bookTag(b.book||"My Book")} · ${esc(b.game)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
+    ${b.auto?`<div style="color:var(--mut);font-size:11px;font-weight:700;text-align:center">🔒<br>final</div>`:`<div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}${b.pending?`<button data-del="${b.at}">✕</button>`:""}</div>`}</div>`;
 }
 
 function reportCard(bs){
@@ -1822,6 +1822,8 @@ function viewBets_(){
   const big=(lbl,t)=>{const n=t.back-t.inn;const col=n>=0?"var(--play)":"var(--nobet)";
     return `<div class="bign"><small>${lbl}</small><b style="color:${col}">${t.inn?(r5(n)>=0?"Up":"Down")+" $"+Math.abs(r5(n)):"$0"}</b><em>${t.inn?`in $${t.inn.toFixed(0)} · back $${t.back.toFixed(0)}`:"no bets"}${t.ride?`<br>$${t.ride.toFixed(0)} still riding`:""}</em></div>`};
   let h=`<div class="bigrow fade">${big("Today",tDay)}${big("Since Dec 7",tAll)}</div>`;
+  const waitN=bs.filter(b=>b.pending&&!b.res).length;
+  if(waitN) h+=`<button class="btn go" data-lockall="1" style="width:100%;margin:0 0 12px">🔒 Lock in all (${waitN})</button>`;
   const need=tAll.inn-tAll.back;
   if(tAll.ride>0) h+=`<div class="banner info" style="display:block;color:var(--tx);font-size:14.5px;line-height:1.5">${need>0?`Put in <b>$${tAll.inn.toFixed(0)}</b>, got back <b>$${tAll.back.toFixed(0)}</b> — need <b style="color:var(--strong)">$${need.toFixed(0)}</b> more back to break even.`:`Put in <b>$${tAll.inn.toFixed(0)}</b>, got back <b>$${tAll.back.toFixed(0)}</b> — already even.`}</div>`;
   h+=recSummary();
@@ -1921,7 +1923,7 @@ function openProp(id,i){
   document.getElementById("plog").onclick=()=>{ const L=+document.getElementById("pl").value, side=document.getElementById("ps").value, pr=+document.getElementById("pp").value||-110;
     const stat=PSTAT[p.s]; const bs=store.get();
     bs.push({at:Date.now(),gid:g.id,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:`${p.p} ${side==="over"?"Over":"Under"} ${L} ${p.s}`,mk:"prop",side,line:L,
-      player:stat?p.p:undefined,stat,statLabel:p.s,listed:pr,price:emv(pr),stake:+document.getElementById("pst").value||10,res:null,book:"My Book"});
+      player:stat?p.p:undefined,stat,statLabel:p.s,listed:pr,price:emv(pr),stake:+document.getElementById("pst").value||10,res:null,book:"My Book",pending:true,hold:true});
     store.set(bs); document.getElementById("plog").textContent="✓ Logged"; setTimeout(()=>{closeSheet();render()},600); };
 }
 // Pinnacle prop name -> ESPN box-score key (for auto-grading); others need a W/L tap
@@ -2017,7 +2019,7 @@ function openSheet(g,pref){
       const bs=store.get();
       bs.push({at:Date.now(),gid,lg:gg.lg,game:`${gg.away.short} @ ${gg.home.short}`,label:c.label,mk:c.mk,side,
         line:c.mk==="ml"?null:parseFloat(document.getElementById("fl").value),price:parseFloat(document.getElementById("fp").value)||-110,
-        stake:parseFloat(document.getElementById("fs").value)||10,res:null,book:c.book||"",team:c.mk==="tt"?c.team:undefined,
+        stake:parseFloat(document.getElementById("fs").value)||10,res:null,book:c.book||"",team:c.mk==="tt"?c.team:undefined,pending:true,hold:true,
         fromPick:!!(gg.edge?.pick&&gg.edge.pick.label===c.label&&["PLAY","LEAN"].includes(gg.edge.verdict)),
         p:(gg.edge?.pick&&gg.edge.pick.label===c.label)?(gg.edge.pick.p_fair??gg.edge.pick.p_mod):null,
         autoStake:!!(document.getElementById("fs").dataset.sugg&&document.getElementById("fs").value===document.getElementById("fs").dataset.sugg)});
@@ -2121,7 +2123,7 @@ function slipBar(){
   const today=ETday(new Date().toISOString());
   const risk=store.get().filter(b=>betDay(b)===today).reduce((s,b)=>s+(+b.stake||0),0);
   el.innerHTML=`<div style="flex:1"><div style="display:flex;justify-content:space-between"><span>🧾 <b>Slip</b> · ${pend.length} bet${pend.length==1?"":"s"} · $${pend.reduce((s,b)=>s+(+b.stake||0),0).toFixed(0)} riding${live?` · <span style="color:var(--nobet)">● ${live} live</span>`:""}</span><span style="color:var(--mut)">View ›</span></div>
-    <div style="margin-top:4px;font-size:11px;color:var(--mut);display:flex;justify-content:space-between;align-items:center"><span>Today: $${risk.toFixed(0)} in</span><button class="btn ghost" data-ticket="1" style="padding:3px 10px;font-size:12px">📤 Send slip</button></div></div>`;
+    <div style="margin-top:4px;font-size:11px;color:var(--mut);display:flex;justify-content:space-between;align-items:center"><span>Today: $${risk.toFixed(0)} in</span>${store.get().some(b=>b.pending&&!b.res)?`<span style="color:var(--strong)">⏳ ${store.get().filter(b=>b.pending&&!b.res).length} waiting</span>`:""}</div></div>`;
 }
 function render(){
   try{ refreshPending(); }catch(e){}
@@ -2142,7 +2144,8 @@ document.addEventListener("click",e=>{
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
   const uw=e.target.closest("[data-unwatch]"); if(uw){ e.stopPropagation(); setWatches(watches().filter(w=>String(w.at)!==uw.dataset.unwatch)); render(); return; }
   if(e.target.closest("#parlayBtn")){ openParlay(); return; }
-  const plc=e.target.closest("[data-place]"); if(plc){ e.stopPropagation(); lockBets([+plc.dataset.place]); sendLedger(store.get().filter(b=>b.at===+plc.dataset.place)); render(); return; }
+  const lk=e.target.closest("[data-lock]"); if(lk){ e.stopPropagation(); lockOne(+lk.dataset.lock); return; }
+  if(e.target.closest("[data-lockall]")){ e.stopPropagation(); lockAll(); return; }
   if(e.target.closest("[data-ticket]")){ e.stopPropagation(); openTicket(); return; }
   if(e.target.closest("[data-mids]")){ showMids=!showMids; render(); return; }
   const rm=e.target.closest("[data-rimode]"); if(rm){ RIONLY=rm.dataset.rimode==="1"; try{localStorage.setItem("ss_rionly",RIONLY?"1":"0")}catch(_){} render(); return; }
@@ -2192,6 +2195,24 @@ document.addEventListener("click",e=>{
   const d=e.target.closest("[data-del]"); if(d){if(confirmDel(d)){const bs=store.get().filter(x=>String(x.at)!==d.dataset.del);store.set(bs);render()}return}
   if(e.target.id==="sheet") closeSheet();
 });
+/* v69: lock-in confirms. The confirm button switches sides each step so a stray tap can't lock anything. */
+function lockSheet(title,body,okTxt,okLeft,onOk){
+  const el=document.getElementById("sheetIn");
+  const ok=`<button class="btn go" id="lkOk" style="margin:0">${okTxt}</button>`, no=`<button class="btn ghost" id="lkNo" style="margin:0">Cancel</button>`;
+  el.innerHTML=`<h3>${title}</h3><div style="font-size:14px;line-height:1.5">${body}</div><div class="row2" style="margin-top:16px">${okLeft?ok+no:no+ok}</div>`;
+  document.getElementById("sheet").classList.add("on");
+  document.getElementById("lkNo").onclick=closeSheet;
+  document.getElementById("lkOk").onclick=()=>{ onOk(); };
+}
+function betLine(b){ return `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(b.label)}</b> <span class="mono">${am(b.listed!=null?b.listed:b.price)}</span> · ${esc(bookLabel(b.book||"My Book")||"RI")} · $${(+b.stake).toFixed(0)}<div class="meta" style="font-size:12px">${esc(b.game||"")}</div></div>`; }
+function doLock(ats){ lockBets(ats); sendLedger(store.get().filter(b=>ats.includes(b.at))); closeSheet(); render();
+  const t=document.createElement("div"); t.textContent=`🔒 Locked in ${ats.length} bet${ats.length===1?"":"s"}`; t.style.cssText="position:fixed;left:50%;top:80px;transform:translateX(-50%);background:#34e89e;color:#04231a;font-weight:800;padding:10px 16px;border-radius:999px;z-index:99;font-size:14px"; document.body.appendChild(t); setTimeout(()=>t.remove(),1600); }
+function lockOne(at){ const b=store.get().find(x=>x.at===at); if(!b) return;
+  lockSheet("🔒 Lock in this bet?",betLine(b)+`<p style="margin:10px 0 0">This goes on your tracker and <b>can't be changed</b>.</p>`,"🔒 Lock in",false,()=>doLock([at])); }
+function lockAll(){ const L=store.get().filter(b=>b.pending&&!b.res); if(!L.length) return; const tot=L.reduce((s,b)=>s+(+b.stake||0),0), ats=L.map(b=>b.at);
+  lockSheet(`Lock in all ${L.length}? (1 of 3)`,L.map(betLine).join("")+`<div style="margin-top:8px;font-weight:800">Total $${tot.toFixed(0)}</div>`,"Next",false,()=>
+    lockSheet("Sure? (2 of 3)",`These ${L.length} bets go on your tracker and <b>can't be changed</b>.`,"Yes",true,()=>
+      lockSheet("Last chance (3 of 3)",`Lock in <b>${L.length} bets</b> for <b>$${tot.toFixed(0)}</b>?`,"🔒 Lock in all",false,()=>doLock(ats)))); }
 function confirmDel(btn){ if(btn.dataset.armed){return true} btn.dataset.armed=1; btn.textContent="Sure?"; setTimeout(()=>{btn.textContent="✕";delete btn.dataset.armed},2500); return false; }
 load();
 setInterval(load, 5*60*1000);  /* lines refresh every 5 min */
