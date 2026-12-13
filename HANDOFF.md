@@ -251,7 +251,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Dec 12 11:57 PM (newest wins): NO folded past-days list. The page shows only the day picked in the Day dropdown (default today) or the week picked in the Week dropdown. Bet rows compact: 2 lines each (line 1: pick · odds · book tag · result pill; line 2: game · time · risk/win · placed time). All info kept.
 
 ## v68 (Dec 13 12:05 AM) — bet tracker link (built)
-- Link: https://scorpsbaseballjb3.github.io/sharpside/tracker.html (view only; own home-screen icon tracker-180/512.png: navy slip + green check).
+- Link: https://scorpsbaseballjb3.github.io/sharpside/tracker.html (view only; own home-screen icon tracker-180/512.png: green money book with $ (he picked option 2)).
 - data/ledger.json = append-only log ({v, entries:[{id, t:"bet"|"void", ref, placed, saved, gid, lg, game, start, day, label, mk, side, line, listed, price, book, stake, player, stat, res, src}]}). Seeded from all 57 bets on record (src "records"; Dec 13 four have placed times). scripts/ledger.py only ADDS (existing ids ignored); .github/workflows/ledger.yml (dispatch input "bets") runs it and commits "Ledger: +N bet(s)". Fix a bet = add {t:"void", ref:id} + a new bet, never edit.
 - Phone (index v68): Send slip, Mark placed and ＋ on RI/Simple lists queue bets to ss_ledq and dispatch ledger.yml with the saved GitHub token (same one the ↻ refresh uses); retries on load. "🔗 Copy tracker link" in the Send slip sheet.
 - RULE: when Claude logs bets into mybets.json from screenshots, ALSO append them to data/ledger.json (python scripts/ledger.py '<json>') with placed time.
