@@ -153,7 +153,10 @@ function card(e){
   return `<div class="card ${r.st==="void"?"void":""}">
    <div class="c1"><span class="st ${r.st}">${stTxt}</span><span class="meta">${esc(bookLbl(e.book))}${locked}</span></div>
    <div class="c2"><span>${esc(e.label)}</span><span>${odds}</span></div>
-   <div class="mu">${(SCORE[e.gid]||{}).ab?`${logo(A)}${esc(A.n)}<span class="at">@</span>${logo(H)}${esc(H.n)}`:`<span>${esc(e.game||"")}</span>`}<span class="gt">${when}</span></div>
+   <div class="mu">${(()=>{ const g=SCORE[e.gid]||{}, fin=["W","L","P"].includes(r.st)&&g.state==="post"&&g.hs!=null;
+      const sc=(v,win)=>fin?` <b style="color:${win?"var(--tx)":"var(--mut)"};font-weight:${win?700:500}">${v}</b>`:"";
+      if(g.ab) return `${logo(A)}${esc(A.n)}${sc(g.as,g.as>g.hs)}<span class="at">@</span>${logo(H)}${esc(H.n)}${sc(g.hs,g.hs>g.as)}`;
+      return `<span>${esc(e.game||"")}${fin?` · ${g.as}–${g.hs}`:""}</span>`; })()}<span class="gt">${when}</span></div>
    <div class="c3"><div><small>RISK</small><b>${f(e.stake)}</b></div><div><small>${paidLbl}</small><b style="color:${pcol}">${f(paid)}</b></div></div></div>`;
 }
 function render(){
