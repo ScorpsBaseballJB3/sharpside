@@ -761,7 +761,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v59";
+const VERSION="v60";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1050,7 +1050,59 @@ function riSection(){
 function modeSwitch(){ return `<div style="display:flex;background:var(--card2,#1a2140);border-radius:12px;padding:4px;margin:0 0 12px;gap:4px">
   <button data-rimode="1" style="flex:1;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:14px;touch-action:manipulation;${RIONLY?"background:var(--strong);color:#111":"background:transparent;color:var(--mut)"}">🎯 RI only</button>
   <button data-rimode="0" style="flex:1;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:14px;touch-action:manipulation;${!RIONLY?"background:var(--strong);color:#111":"background:transparent;color:var(--mut)"}">All books</button></div>`; }
+/* ---------- v60 simple mode ---------- */
+let SIMPLE=(()=>{ try{ return localStorage.getItem("ss_simple")==="1"; }catch(e){ return false; } })(), simpleLook=false;
+function needAt(g,mk){ const e=g.edge||{}, f=v=>(v>0?"+":"")+(+v.toFixed(1)), o=v=>v>0?"+"+v:String(v);
+  try{
+    if(mk==="sp_h"){ const t=lineTarget(g,"sp_h",e.fair_sp,1); return t.play!=null?f(t.play)+" or better":""; }
+    if(mk==="sp_a"){ const t=lineTarget(g,"sp_a",-e.fair_sp,1); return t.play!=null?f(t.play)+" or better":""; }
+    if(mk==="ov"){ const t=lineTarget(g,"ov",e.fair_tot,-1); return t.play!=null?"Over "+(+t.play.toFixed(1))+" or lower":""; }
+    if(mk==="un"){ const t=lineTarget(g,"un",e.fair_tot,1); return t.play!=null?"Under "+(+t.play.toFixed(1))+" or higher":""; }
+    if(mk==="ml_h"||mk==="ml_a"){ const t=priceTarget(g,mk); return t.play!=null?o(t.play)+" or better":""; }
+  }catch(_){} return ""; }
+function simpleSwitch(){ return `<div style="display:flex;justify-content:flex-end;margin:0 0 10px"><button class="chip" data-simple="${SIMPLE?0:1}" style="font-weight:800">${SIMPLE?"Full view ›":"✨ Simple mode"}</button></div>`; }
+function simpleLookList(){
+  const tday=ETday(new Date().toISOString()), rows=[];
+  const gs=allGames().filter(g=>g.state==="pre"&&g.edge&&g.edge.fair_sp!=null&&ETday(g.start)<=tday).sort((a,b)=>a.start.localeCompare(b.start));
+  for(const g of gs){ const H=esc(g.home.short||g.home.name), A=esc(g.away.short||g.away.name), bits=[];
+    const a=needAt(g,"sp_a"), h=needAt(g,"sp_h"), ov=g.edge.fair_tot!=null?needAt(g,"ov"):"", un=g.edge.fair_tot!=null?needAt(g,"un"):"";
+    if(a) bits.push(`${A} ${a}`); if(h) bits.push(`${H} ${h}`); if(ov) bits.push(ov); if(un) bits.push(un);
+    if(!bits.length) continue;
+    const t=new Date(g.start).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"});
+    rows.push(`<div style="padding:8px 2px;border-bottom:1px solid var(--line)"><div style="font-weight:800;font-size:13.5px">${A} @ ${H} <span class="meta">· ${t} · ${g.lg.toUpperCase()}</span></div><div class="mono" style="font-size:12.5px;margin-top:2px">${bits.join(" · ")}</div></div>`); }
+  return rows;
+}
+function viewSimple(){
+  const L=riPlays().filter(x=>x.r.tier!=="CHECK");
+  let h=simpleSwitch()+capBanner()+`<div style="margin:0 2px 10px"><b style="font-size:17px">🎯 Bet these at RI</b><div class="meta">Best first. Price must be -110 or better (even money for you).</div></div>`;
+  if(!L.length) h+=`<div class="empty"><b>🎯</b>Nothing at RI right now. Check back later or tonight.</div>`;
+  let last="";
+  for(const x of L){ const d=ETday(x.g.start);
+    if(d!==last){ h+=`<div style="margin:14px 2px 6px;font-weight:800;color:var(--mut);font-size:12px;letter-spacing:.06em">${esc(dLbl(d).toUpperCase())}</div>`; last=d; }
+    const r=x.r, st=r.tier==="STRONG", col=st?"var(--strong)":"var(--play)", pr=r.listed>0?"+"+r.listed:r.listed;
+    const t=new Date(x.g.start).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"});
+    const need=needAt(x.g,x.mk);
+    h+=`<div class="card" style="padding:14px;margin:0 0 8px;border-left:5px solid ${col}">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+        <div style="min-width:0">
+          <div style="color:${col};font-weight:900;font-size:12px;letter-spacing:.05em">${st?"★ STRONG · $15":"✓ PLAY · $10"}</div>
+          <div style="font-weight:900;font-size:19px;margin-top:2px">${esc(r.label)} <span class="mono" style="font-weight:600;font-size:15px">${pr}</span></div>
+          <div class="meta">${esc(x.g.away.short)} @ ${esc(x.g.home.short)} · ${t}</div>
+          ${need?`<div style="font-size:12.5px;margin-top:4px">Still good at <b>${esc(need)}</b></div>`:""}
+        </div>
+        <button class="addb" data-bclog="${x.key}" aria-label="Log">＋</button>
+      </div></div>`;
+  }
+  const look=simpleLookList();
+  h+=`<div style="margin:18px 0 8px;text-align:center"><button class="chip" data-simplelook="1">${simpleLook?"Hide":"Show"} numbers to look for today (${look.length})</button></div>`;
+  if(simpleLook) h+=`<div class="card" style="padding:6px 12px 10px">${look.join("")||'<div class="meta">No games left today.</div>'}<div class="meta" style="margin-top:6px">Lines at -110 or better. Anything at these numbers or better is a PLAY.</div></div>`;
+  return h;
+}
 function viewPlays(){
+  if(SIMPLE) return viewSimple();
+  return simpleSwitch()+viewPlays0();
+}
+function viewPlays0(){
   if(!RIONLY) return modeSwitch()+recapCard()+watchRows()+viewPlays_();
   return modeSwitch()+capBanner()+recapCard()+watchRows()+riSection()+`<div style="margin:16px 0 10px;text-align:center"><button class="chip" data-showother="1">${showOther?"Hide":"Show"} plays at other books</button></div>`+(showOther?`<div style="opacity:.75">${viewPlays_()}</div>`:"");
 }
@@ -2046,6 +2098,8 @@ document.addEventListener("click",e=>{
   if(e.target.closest("[data-mids]")){ showMids=!showMids; render(); return; }
   const rm=e.target.closest("[data-rimode]"); if(rm){ RIONLY=rm.dataset.rimode==="1"; try{localStorage.setItem("ss_rionly",RIONLY?"1":"0")}catch(_){} render(); return; }
   if(e.target.closest("[data-showother]")){ showOther=!showOther; render(); return; }
+  const sm=e.target.closest("[data-simple]"); if(sm){ SIMPLE=sm.dataset.simple==="1"; try{localStorage.setItem("ss_simple",SIMPLE?"1":"0")}catch(_){} render(); return; }
+  if(e.target.closest("[data-simplelook]")){ simpleLook=!simpleLook; render(); return; }
   const wkb=e.target.closest("[data-wk]"); if(wkb){ HL_WEEK=false; makeWeekly(wkb.dataset.wk); return; }
   const rp=e.target.closest("[data-rper]"); if(rp){ repPer=rp.dataset.rper; render(); return; }
   const bpl=e.target.closest("[data-bcparlay]"); if(bpl){ e.stopPropagation(); const gid=bpl.dataset.bcparlay, r=BCR[gid], w=document.querySelector(`[data-bcwrap="${gid}"]`); if(!r||!w) return;

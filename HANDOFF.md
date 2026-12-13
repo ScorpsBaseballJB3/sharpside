@@ -173,5 +173,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Dec 12 ~2 PM: also placed at RI $15 each: Toledo +3 -110 (vs W Michigan, ~fair) and St John's -3 -110 (+3%). 8 bets today = at his cap.
 - v59 (Dec 12 2 PM): mybets rev 8 dropOthers:true. Phone drops every bet that isn't in the server list (his real sent bets) unless it's already graded; keeps phone grades. Replaces rev 7 pendOthers.
 
-## Dec 12 9 PM — on the list, waiting on GO
-- Simple mode toggle: hides everything except his RI plays (STRONG/PLAY) and the "What to look for at RI" target for each. Wants it for flipping back and forth fast. Not built.
+## v60 (Dec 12 9 PM) — Simple mode (built)
+- "✨ Simple mode" chip at top of Plays (ss_simple, default off; "Full view ›" switches back).
+- Shows only: cap banner, RI STRONG/PLAY cards (big label, price, $ stake, "Still good at X"), ＋ button. CHECK-APP items hidden.
+- Button "Show numbers to look for today": every game left today with the PLAY number per side + Over/Under.
