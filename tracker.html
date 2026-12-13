@@ -46,6 +46,10 @@ select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size
 .ver button{font:inherit;font-size:13px;color:#185fa5;background:none;border:0;padding:6px 10px}
 .key{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);width:min(92vw,420px);background:#fff;border:1px solid #d9dee8;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px -8px #0004;display:none;z-index:9}
 .key.on{display:block}
+.key{cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#kbg{position:fixed;inset:0;background:#0003;display:none;z-index:8;cursor:pointer}
+#kbg.on{display:block}
+button{touch-action:manipulation;-webkit-user-select:none;user-select:none;cursor:pointer}
 .key h3{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between}
 .key h3 button{border:0;background:none;font-size:18px;color:#6b7280}
 .k{display:flex;gap:10px;align-items:center;font-size:14px;margin:6px 0}
@@ -80,7 +84,7 @@ select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size
 <div class="ver"><button id="vbtn">🛡️ Verify</button></div>
 <div class="upd" id="upd"></div>
 </div>
-<div class="key" id="key"><h3><span>🛡️ Verify</span><span style="font-size:11px;color:#9aa3b2;font-weight:400">tap to close</span></h3>
+<div id="kbg"></div><div class="key" id="key"><h3><span>🛡️ Verify</span><span style="font-size:11px;color:#9aa3b2;font-weight:400">tap to close</span></h3>
 <div class="k"><span class="sw" style="background:#97c459"></span>Green = all good.</div>
 <div class="k"><span class="sw" style="background:#f09595"></span>Red = something changed. Shouldn't happen.</div>
 <div id="vchk"><div class="vsum" id="c1">Checking every save…</div><div class="vsum" id="c2">Checking game times…</div><div class="vsum" id="c3">Checking your copy…</div></div><div id="vlist" class="vlist"></div>
@@ -192,8 +196,10 @@ document.getElementById("wsel").onchange=e=>{ if(e.target.value){ VIEW={type:"we
 document.getElementById("hbtn").onclick=()=>{ const h=document.getElementById("how"), b=document.getElementById("hbtn"), on=!h.classList.contains("on");
   h.classList.toggle("on",on); b.classList.toggle("on",on); b.textContent=on?"← Back to bets":"ⓘ How it works";
   for(const id of ["list","wk","warn"]) document.getElementById(id).style.display=on?"none":""; document.querySelector(".bar").style.display=on?"none":""; scrollTo(0,0); };
-document.getElementById("vbtn").onclick=e=>{ e.stopPropagation(); const k=document.getElementById("key"); if(k.classList.toggle("on")) verify(); };
-document.getElementById("key").onclick=e=>{ if(e.target.closest("a")) return; document.getElementById("key").classList.remove("on"); };
+function keyOpen(on){ document.getElementById("key").classList.toggle("on",on); document.getElementById("kbg").classList.toggle("on",on); if(on) verify(); }
+document.getElementById("vbtn").addEventListener("click",e=>{ e.preventDefault(); keyOpen(!document.getElementById("key").classList.contains("on")); });
+document.getElementById("key").addEventListener("click",e=>{ if(e.target.closest("a")) return; keyOpen(false); });
+document.getElementById("kbg").addEventListener("click",()=>keyOpen(false));
 let VERIFIED=false, COPY={bad:[],n:0};
 /* the viewer's phone keeps its own copy of every bet it has seen; if one later changes or disappears, it shows */
 function phoneCopy(){
