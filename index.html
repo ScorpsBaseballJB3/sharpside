@@ -395,11 +395,28 @@ async function checkVersion(){
 /* never redraw under a finger: background refreshes wait until taps settle */
 /* v61: iOS leaves fixed bars floating after the keyboard or toolbar moves — snap them back */
 function _snapBars(){ const n=document.getElementById("tabs"), sb=document.getElementById("slipbar"); [n,sb].forEach(el=>{ if(!el) return; el.style.transform="translateZ(1px)"; requestAnimationFrame(()=>{ el.style.transform="translateZ(0)"; }); }); }
-document.addEventListener("focusout",()=>setTimeout(()=>{ window.scrollTo(window.scrollX,window.scrollY); _snapBars(); },80));
+document.addEventListener("focusout",ev=>{ const t=ev.target; if(!t||!/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)) return; setTimeout(()=>{ window.scrollTo(window.scrollX,window.scrollY); _snapBars(); },80); });
 if(window.visualViewport){ let _vvT; visualViewport.addEventListener("resize",()=>{ clearTimeout(_vvT); _vvT=setTimeout(_snapBars,120); }); }
 window.addEventListener("orientationchange",()=>setTimeout(_snapBars,300));
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) setTimeout(_snapBars,100); });
 window.addEventListener("pageshow",()=>setTimeout(_snapBars,100));
+/* v62: no lost taps.
+   1) Redraws skip when nothing changed, so buttons aren't swapped out from under a finger.
+   2) If a redraw still replaced the button between touch and click, re-aim the tap at whatever is under the finger now. */
+function _stableHTML(el){ if(!el||el._stable) return; el._stable=1; const d=Object.getOwnPropertyDescriptor(Element.prototype,"innerHTML");
+  Object.defineProperty(el,"innerHTML",{configurable:true,get(){ return d.get.call(this); },set(v){ v=String(v); if(v===this._h&&this.childNodes.length) return; this._h=v; d.set.call(this,v); }}); }
+document.addEventListener("DOMContentLoaded",()=>["main","slipbar","lgchips"].forEach(id=>_stableHTML(document.getElementById(id))));
+["main","slipbar","lgchips"].forEach(id=>_stableHTML(document.getElementById(id)));
+let _tp=null;
+document.addEventListener("touchstart",ev=>{ const t=ev.touches[0]; _tp={x:t.clientX,y:t.clientY,at:Date.now(),el:ev.target,moved:false,clicked:false};
+  ev.target.addEventListener("touchend",_tapEnd,{once:true,passive:true}); /* reaches us even if the button gets redrawn */ },{passive:true,capture:true});
+document.addEventListener("touchmove",ev=>{ if(!_tp) return; const t=ev.touches[0]; if(Math.abs(t.clientX-_tp.x)>10||Math.abs(t.clientY-_tp.y)>10) _tp.moved=true; },{passive:true,capture:true});
+document.addEventListener("click",()=>{ if(_tp) _tp.clicked=true; },true);
+function _tapEnd(){ const tp=_tp; if(!tp||tp.done||tp.moved||Date.now()-tp.at>600) return; tp.done=true;
+  setTimeout(()=>{ if(tp.clicked||!tp.el||tp.el.isConnected) return;   /* the tap was lost because the button was redrawn */
+    const el=document.elementFromPoint(tp.x,tp.y); const hit=el&&el.closest("button,a,[data-t],[data-simple],[data-rimode],[data-bclog],[data-open],[data-open-near],[onclick],.chip,.addb");
+    if(hit) hit.click(); },350); }
+document.addEventListener("touchend",_tapEnd,{passive:true,capture:true});
 let _touchAt=0,_fingerDown=false,_pendingSoft=null;
 ["touchstart","pointerdown"].forEach(ev=>document.addEventListener(ev,()=>{_touchAt=Date.now();_fingerDown=true},{passive:true,capture:true}));
 ["touchend","touchcancel","pointerup","pointercancel"].forEach(ev=>document.addEventListener(ev,()=>{_touchAt=Date.now();_fingerDown=false},{passive:true,capture:true}));
@@ -770,7 +787,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v61";
+const VERSION="v62";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
