@@ -11,44 +11,45 @@
 <link rel="icon" type="image/png" sizes="512x512" href="tracker-512.png?v=2">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#eef1f7;color:#1f2a44;font-family:-apple-system,Segoe UI,Roboto,Helvetica,sans-serif;font-size:15px}
+body{margin:0;background:#f3f5f9;color:#1f2a44;font-family:-apple-system,Segoe UI,Roboto,Helvetica,sans-serif;font-size:15px}
 .wrap{max-width:560px;margin:0 auto;background:#fff;min-height:100vh}
-header{background:#1b2a52;color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:5}
-header h1{font-size:18px;margin:0;font-weight:700}
-.sub{font-size:11px;opacity:.8}
-.tot{text-align:right}.tot b{display:block;font-size:22px}
-.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px 16px 6px;background:#eef1f7}
-select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size:14px;color:#1f2a44;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%231f2a44' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;border:1px solid #b8c0cf;border-radius:9px;padding:8px 28px 8px 10px}
-.wk{display:flex;justify-content:space-between;padding:4px 16px 10px;font-size:12.5px;color:#4b5563;background:#eef1f7}
-.dh{display:flex;justify-content:space-between;padding:8px 16px;background:#f7f8fb;border-top:1px solid #d9dee8;font-size:13px;font-weight:600}
-.row{padding:9px 16px;border-top:1px solid #eef1f7}
-.l1{display:flex;align-items:center;gap:6px}
-.pk{flex:1;min-width:0;font-weight:700;font-size:14.5px}
-.pk span{font-weight:400;color:#4b5563}
-.tag{font-size:10.5px;font-weight:700;padding:2px 6px;border-radius:5px;white-space:nowrap}
-.ri{background:#e1f5ee;color:#085041}.ob{background:#e6f1fb;color:#0c447c}
-.pill{font-size:11px;font-weight:600;padding:2px 7px;border-radius:5px;white-space:nowrap}
-.p-open{background:#efefef;color:#444}.p-live{background:#faeeda;color:#633806}.p-W{background:#eaf3de;color:#27500a}.p-L{background:#fcebeb;color:#791f1f}.p-P{background:#efefef;color:#444}.p-void{background:#efefef;color:#888}
-.l2{font-size:11.5px;color:#6b7280;margin-top:2px}
-.l2 .pt{color:#185fa5}
-.void .pk,.void .l2{text-decoration:line-through;opacity:.6}
-.empty{padding:40px 16px;text-align:center;color:#6b7280}
-.ver{display:flex;justify-content:center;padding:12px;border-top:1px solid #d9dee8}
-.ver button{font:inherit;font-size:13px;color:#185fa5;background:#fff;border:1px solid #b5d4f4;border-radius:999px;padding:6px 14px}
-.key{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);width:min(92vw,420px);background:#fff;border:1px solid #d9dee8;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px -8px #0005;display:none;z-index:9}
+header{padding:calc(env(safe-area-inset-top) + 16px) 18px 12px;display:flex;justify-content:space-between;align-items:flex-end;background:#fff;position:sticky;top:0;z-index:5}
+.lbl{font-size:12px;color:#6b7280}
+#tot{font-size:32px;font-weight:600;line-height:1.1;letter-spacing:-.5px}
+.vo{font-size:11px;color:#9aa3b2}
+.bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 18px 10px;background:#fff}
+select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size:14px;color:#1f2a44;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;border:1px solid #d9dee8;border-radius:10px;padding:8px 28px 8px 11px}
+.wk{padding:0 18px 12px;font-size:12.5px;color:#6b7280}
+.dh{padding:14px 18px 6px;font-size:12px;font-weight:600;color:#9aa3b2;letter-spacing:.04em;text-transform:uppercase;border-top:1px solid #eef1f7}
+.row{display:flex;gap:12px;align-items:center;padding:12px 18px;border-top:1px solid #eef1f7}
+.l{flex:1;min-width:0}
+.pk{font-size:15px;font-weight:600}
+.pk span{font-weight:400;color:#9aa3b2;font-size:13px}
+.l2{font-size:12px;color:#6b7280;margin-top:3px}
+.l2 .bk{color:#085041}.l2 .bk.o{color:#0c447c}.l2 .pt{color:#9aa3b2}
+.m{border-radius:10px;padding:6px 10px;text-align:center;min-width:80px;background:#f3f5f9}
+.m b{display:block;font-size:17px;font-weight:600}
+.m small{display:block;font-size:10.5px;color:#6b7280;margin-top:1px}
+.m.live{background:#faeeda}.m.live b,.m.live small{color:#633806}
+.m.W{background:#eaf3de}.m.W b,.m.W small{color:#27500a}
+.m.L{background:#fcebeb}.m.L b,.m.L small{color:#791f1f}
+.void .pk,.void .l2{text-decoration:line-through;opacity:.55}
+.empty{padding:40px 18px;text-align:center;color:#6b7280}
+.ver{text-align:center;padding:16px;border-top:1px solid #eef1f7}
+.ver button{font:inherit;font-size:13px;color:#185fa5;background:none;border:0;padding:6px 10px}
+.key{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 16px);transform:translateX(-50%);width:min(92vw,420px);background:#fff;border:1px solid #d9dee8;border-radius:14px;padding:14px 16px;box-shadow:0 10px 30px -8px #0004;display:none;z-index:9}
 .key.on{display:block}
 .key h3{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between}
 .key h3 button{border:0;background:none;font-size:18px;color:#6b7280}
 .k{display:flex;gap:10px;align-items:center;font-size:14px;margin:6px 0}
 .sw{width:16px;height:16px;border-radius:4px;flex:none}
 .key a{display:block;margin-top:12px;font-size:13px;color:#185fa5;text-decoration:none;font-weight:600}
-.upd{font-size:11px;color:#9aa3b2;text-align:center;padding:4px 0 14px}
+.upd{font-size:11px;color:#b8c0cf;text-align:center;padding:0 0 18px}
 </style>
 </head>
 <body>
 <div class="wrap">
-<header><div><h1>Bet tracker</h1><div class="sub">🔒 View only · since Dec 7</div></div>
-<div class="tot"><span class="sub">Total</span><b id="tot">—</b><span class="sub" id="ride"></span></div></header>
+<header><div><div class="lbl">Bet tracker</div><div id="tot">—</div><div class="lbl" id="ride"></div></div><div class="vo">🔒 View only</div></header>
 <div class="bar"><select id="dsel" aria-label="Day"></select><select id="wsel" aria-label="Week"></select></div>
 <div class="wk" id="wk"></div>
 <div id="list"><div class="empty">Loading…</div></div>
@@ -100,8 +101,8 @@ function render(){
   let total=0, ride=0, open=0;
   for(const e of B){ const r=grade(e); if(r.st==="void") continue; if(["W","L","P"].includes(r.st)) total+=profit(e,r); else { ride+=e.stake; open++; } }
   const bal=total-ride, te=document.getElementById("tot");
-  te.textContent=money(bal); te.style.color=bal>=0?"#34e89e":"#ff8a8a";
-  document.getElementById("ride").textContent=ride?`$${ride.toFixed(0)} riding`:"";
+  te.textContent=money(bal); te.style.color=bal>=0?"#0f6e56":"#a32d2d";
+  document.getElementById("ride").textContent=ride?`$${ride.toFixed(0)} riding`:"since Dec 7";
   const days=[...new Set(B.map(dayOf).filter(Boolean))].sort().reverse();
   const weeks=[...new Set(days.map(weekStart))].sort().reverse();
   const today=ET(new Date().toISOString()), thisW=weekStart(today);
@@ -112,19 +113,26 @@ function render(){
   const wkKey=VIEW.type==="week"?VIEW.key:weekStart(VIEW.key);
   const wb=B.filter(e=>weekStart(dayOf(e))===wkKey&&e.t!=="void");
   let w=0,l=0,p=0,net=0,o=0; for(const e of wb){ const r=grade(e); if(r.st==="W")w++; else if(r.st==="L")l++; else if(r.st==="P")p++; else o++; net+=profit(e,r); }
-  document.getElementById("wk").innerHTML=`<span>${wkKey===thisW?"This week":weekLbl(wkKey)}: <b>${wb.length} bets</b> · ${w}-${l}${p?"-"+p:""}</span><span><b style="color:${net>=0?"#0f6e56":"#a32d2d"}">${net===0?"even":(net>0?"▲ $":"▼ $")+Math.abs(net).toFixed(2)}</b>${o?` · ${o} open`:""}</span>`;
+  document.getElementById("wk").innerHTML=`${wkKey===thisW?"This week":weekLbl(wkKey)} · ${wb.length} bets · ${w}-${l}${p?"-"+p:""} · <span style="color:${net>0?"#0f6e56":net<0?"#a32d2d":"#6b7280"}">${net===0?"even":(net>0?"▲ $":"▼ $")+Math.abs(net).toFixed(0)}</span>${o?` · ${o} open`:""}`;
   const show=VIEW.type==="day"?[VIEW.key]:days.filter(d=>weekStart(d)===VIEW.key);
   let h="";
   for(const d of show){
     const L=B.filter(e=>dayOf(e)===d).sort((a,b)=>(a.start||"").localeCompare(b.start||"")||String(a.id).localeCompare(String(b.id)));
-    let dn=0,dw=0,dl=0,dop=0; for(const e of L){ const r=grade(e); if(r.st==="void") continue; dn+=profit(e,r); if(r.st==="W")dw++; else if(r.st==="L")dl++; else if(!["P"].includes(r.st))dop++; }
-    h+=`<div class="dh"><span>${dLbl(d)}</span><span style="color:${dn>0?"#0f6e56":dn<0?"#a32d2d":"#4b5563"}">${dw}-${dl}${dop?` · ${dop} open`:""} · ${dn===0?"even":(dn>0?"▲ $":"▼ $")+Math.abs(dn).toFixed(2)}</span></div>`;
+    if(VIEW.type==="week"){ let dn=0; for(const e of L){ const r=grade(e); if(r.st!=="void") dn+=profit(e,r); }
+      h+=`<div class="dh">${dLbl(d)} <span style="float:right;text-transform:none;letter-spacing:0;color:${dn>0?"#0f6e56":dn<0?"#a32d2d":"#9aa3b2"}">${dn===0?"even":(dn>0?"▲ $":"▼ $")+Math.abs(dn).toFixed(0)}</span></div>`; }
     for(const e of L){
-      const r=grade(e), pill=r.st==="open"?"Open":r.st==="live"?r.txt:r.st==="void"?"Void":`${r.st}${r.txt&&r.txt!=="Final"?" · "+r.txt:""}`;
-      const odds=am(e.listed!=null?e.listed:e.price), when=e.start?tET(e.start,{hour:"numeric",minute:"2-digit"}):"";
-      const placed=e.placed?`<span class="pt">🕒 ${tET(e.placed,{weekday:"short",hour:"numeric",minute:"2-digit"})}</span>`:"";
-      h+=`<div class="row ${r.st==="void"?"void":""}"><div class="l1"><span class="pk">${esc(e.label)} <span>${odds}</span></span><span class="tag ${isRI(e.book)?"ri":"ob"}">${esc(bookLbl(e.book))}</span><span class="pill p-${r.st}">${esc(pill)}</span></div>
-       <div class="l2">${esc(e.game||"")}${when?" · "+when:""} · $${(+e.stake).toFixed(0)} to win $${(e.stake*pay(e)).toFixed(2)}${placed?" · "+placed:""}</div></div>`;
+      const r=grade(e), odds=am(e.listed!=null?e.listed:e.price), when=e.start?tET(e.start,{hour:"numeric",minute:"2-digit"}):"";
+      const win=e.stake*pay(e), f=v=>"$"+(Math.round(v*100)/100).toFixed(Number.isInteger(Math.round(v*100)/100)?0:2);
+      let cls="", big=f(e.stake), small="pays "+f(e.stake+win);
+      if(r.st==="live"){ cls="live"; small=r.txt||"live"; }
+      else if(r.st==="W"){ cls="W"; big=f(e.stake+win); small="paid"; }
+      else if(r.st==="L"){ cls="L"; big="−"+f(e.stake); small="lost"; }
+      else if(r.st==="P"){ small="push · back"; }
+      else if(r.st==="void"){ small="void"; }
+      const placed=e.placed?` · <span class="pt">${tET(e.placed,{weekday:"short",hour:"numeric",minute:"2-digit"})}</span>`:"";
+      h+=`<div class="row ${r.st==="void"?"void":""}"><div class="l"><div class="pk">${esc(e.label)} <span>${odds}</span></div>
+       <div class="l2">${esc(e.game||"")}${when?" · "+when:""} · <span class="bk ${isRI(e.book)?"":"o"}">${esc(bookLbl(e.book))}</span>${placed}</div></div>
+       <div class="m ${cls}"><b>${big}</b><small>${esc(small)}</small></div></div>`;
     }
   }
   document.getElementById("list").innerHTML=h||`<div class="empty">No bets that day.</div>`;
