@@ -223,3 +223,6 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - New fact: he has someone who places bets for him at any line, any reputable book. RI is still his main book (even-money -110..-101 deal).
 - Rule given: check RI first; another book wins only when it's at least half a point better (or same line at a better price than RI's even money).
 - On the list, waiting on GO: show "RI or via contact" on plays (best other book vs RI side by side) and track contact bets separately on the Report.
+- Dec 12 11:21 PM — contact's book list (he picked): FanDuel, DraftKings, BetMGM, Caesars, ESPN BET, BetRivers, Bally Bet. NOT bet365, Fanatics, Bovada. RI (My Book) still his own.
+- Tie-break: when RI and a contact book are about even, send it to RI (even-money deal).
+- Build spec (waiting on GO): plays pick the best of RI vs contact books (contact book must be ≥ half point better, or a better price than RI's even money); Day ticket / slip to send in lists Game · Line · Risk · Odds · Book for each bet; Report tracks "via contact" bets separately from RI.
