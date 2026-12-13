@@ -195,3 +195,6 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - focusout snap (v61) now runs only after typing in a box, not after every button tap.
 - Tested: tabs, Simple/Full, RI/All toggles each flip once per tap; lost-tap rescue confirmed.
 - Known iOS behavior that can't be fixed: a tap while the page is still gliding from a scroll just stops the glide.
+
+## Dec 12 10:40 PM — on the list, waiting on GO
+- Logged plays: once he taps ＋ on a play (Plays, RI, Simple, Board, line checker), it shows "✓ Logged" everywhere, and the ＋ is disabled so he can't add it twice. Match on game + market + side.
