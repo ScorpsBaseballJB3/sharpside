@@ -177,3 +177,9 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - "✨ Simple mode" chip at top of Plays (ss_simple, default off; "Full view ›" switches back).
 - Shows only: cap banner, RI STRONG/PLAY cards (big label, price, $ stake, "Still good at X"), ＋ button. CHECK-APP items hidden.
 - Button "Show numbers to look for today": every game left today with the PLAY number per side + Over/Under.
+
+## v61 (Dec 12 9:40 PM) — smoothness fixes
+- Bottom tab bar was floating mid-screen on iPhone (iOS bug after keyboard/toolbar moves). Tab bar + slip bar now on their own layer and snap back on keyboard close, viewport resize, rotate, app re-open.
+- Buttons: touch-action manipulation + no text-select/focus ring, so taps don't stick or zoom.
+- Chance to cash shows 1–99% while live (never 100% before final).
+- Standing ask: keep fixing little bugs, no sticky buttons, everything smooth.
