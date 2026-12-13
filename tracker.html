@@ -17,6 +17,13 @@ header{padding:calc(env(safe-area-inset-top) + 16px) 18px 12px;display:flex;just
 .lbl{font-size:12px;color:#6b7280}
 #tot{font-size:32px;font-weight:600;line-height:1.1;letter-spacing:-.5px}
 .vo{font-size:11px;color:#9aa3b2}
+.hb{margin-top:6px;font:inherit;font-size:12px;font-weight:600;color:#185fa5;background:#eef4fb;border:0;border-radius:999px;padding:5px 10px}
+.hb.on{background:#185fa5;color:#fff}
+#how{display:none;padding:4px 18px 18px}
+#how.on{display:block}
+.hs{font-size:12px;font-weight:700;color:#9aa3b2;letter-spacing:.05em;text-transform:uppercase;margin:16px 0 8px}
+.hr{display:flex;gap:10px;align-items:center;margin:7px 0;font-size:14px}
+.hm{min-width:64px;text-align:center;border-radius:8px;padding:4px 6px;font-size:13px;font-weight:600}
 .bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:0 18px 10px;background:#fff}
 select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size:14px;color:#1f2a44;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center;border:1px solid #d9dee8;border-radius:10px;padding:8px 28px 8px 11px}
 .wk{padding:0 18px 12px;font-size:12.5px;color:#6b7280}
@@ -43,7 +50,7 @@ select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size
 .key h3 button{border:0;background:none;font-size:18px;color:#6b7280}
 .k{display:flex;gap:10px;align-items:center;font-size:14px;margin:6px 0}
 .sw{width:16px;height:16px;border-radius:4px;flex:none}
-.vsum{margin-top:12px;padding:10px 12px;border-radius:10px;background:#f3f5f9;font-size:14px;font-weight:600}
+.vsum{margin-top:6px;padding:10px 12px;border-radius:10px;background:#f3f5f9;font-size:14px;font-weight:600}
 .vsum.ok{background:#eaf3de;color:#27500a}.vsum.bad{background:#fcebeb;color:#791f1f}
 .vlist{max-height:40vh;overflow:auto;margin-top:8px}
 .vr{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;margin:4px 0;border-radius:8px;font-size:13px;border-left:4px solid #97c459;background:#f7faf3}
@@ -55,17 +62,33 @@ select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size
 </head>
 <body>
 <div class="wrap">
-<header><div><div class="lbl">Bet tracker</div><div id="tot">—</div><div class="lbl" id="ride"></div></div><div class="vo">🔒 View only</div></header>
+<header><div><div class="lbl">Bet tracker</div><div id="tot">—</div><div class="lbl" id="ride"></div></div><div style="text-align:right"><div class="vo">🔒 View only</div><button id="hbtn" class="hb">ⓘ How it works</button></div></header>
 <div class="bar"><select id="dsel" aria-label="Day"></select><select id="wsel" aria-label="Week"></select></div>
 <div class="wk" id="wk"></div>
-<div id="list"><div class="empty">Loading…</div></div>
+<div id="how">
+<div class="hs">The money box</div>
+<div class="hr"><span class="hm" style="background:#f3f5f9">$15</span>Open: bet $15, pays back $30</div>
+<div class="hr"><span class="hm" style="background:#faeeda;color:#633806">$15</span>Live: shows the score</div>
+<div class="hr"><span class="hm" style="background:#eaf3de;color:#27500a">$30</span>Won: total paid back</div>
+<div class="hr"><span class="hm" style="background:#fcebeb;color:#791f1f">−$15</span>Lost: the bet</div>
+<div class="hs">The top</div>
+<div class="hr"><span class="hm" style="color:#0f6e56">+$21</span>Running total since Dec 7. Open bets come off until they finish.</div>
+<div class="hr"><span class="hm" style="background:#f3f5f9">▾</span>Pick a day or a week.</div>
+<div class="hs">Why you can trust it</div>
+<div class="hr"><span class="hm">🔒</span>Bets can only be added. Never edited or deleted.</div>
+<div class="hr"><span class="hm">🕒</span>Each bet shows when it was saved.</div>
+<div class="hr"><span class="hm" style="background:#eaf3de;color:#27500a">✓</span>Verify checks every save, game times, and your copy.</div>
+<div class="hr"><span class="hm" style="background:#fcebeb;color:#791f1f">⚠️</span>Red banner = a bet you saw before was changed.</div>
+<div class="hr"><span class="hm">📱</span>Your phone keeps its own copy each time you open this.</div>
+</div>
+<div id="warn"></div><div id="list"><div class="empty">Loading…</div></div>
 <div class="ver"><button id="vbtn">🛡️ Verify</button></div>
 <div class="upd" id="upd"></div>
 </div>
-<div class="key" id="key"><h3><span>🔑 What to look for</span><button id="kx" aria-label="Close">✕</button></h3>
-<div class="k"><span class="sw" style="background:#97c459"></span>Green = bet added. Good.</div>
-<div class="k"><span class="sw" style="background:#f09595"></span>Red = something removed. Shouldn't happen.</div>
-<div id="vsum" class="vsum">Checking every save…</div><div id="vlist" class="vlist"></div>
+<div class="key" id="key"><h3><span>🛡️ Verify</span><button id="kx" aria-label="Close">✕</button></h3>
+<div class="k"><span class="sw" style="background:#97c459"></span>Green = all good.</div>
+<div class="k"><span class="sw" style="background:#f09595"></span>Red = something changed. Shouldn't happen.</div>
+<div id="vchk"><div class="vsum" id="c1">Checking every save…</div><div class="vsum" id="c2">Checking game times…</div><div class="vsum" id="c3">Checking your copy…</div></div><div id="vlist" class="vlist"></div>
 <a class="gh" href="https://github.com/ScorpsBaseballJB3/sharpside/commits/main/data/ledger.json" target="_blank" rel="noopener">Raw history on GitHub ↗</a></div>
 <script>
 const RAW="https://raw.githubusercontent.com/ScorpsBaseballJB3/sharpside/main/";
@@ -164,39 +187,63 @@ async function loadFallbackScores(){   // finals from the page's own data if ESP
 }
 async function load(first){
   const [led,props]=await Promise.all([get("data/ledger.json"),get("data/props.json")]);
-  if(led&&led.entries) LED=led.entries; if(props) PROPS=props;
+  if(led&&led.entries){ LED=led.entries; phoneCopy(); } if(props) PROPS=props;
   if(first) await loadFallbackScores();
   await loadScores(); render();
   document.getElementById("upd").textContent="Updated "+new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
 }
 document.getElementById("dsel").onchange=e=>{ if(e.target.value){ VIEW={type:"day",key:e.target.value}; render(); scrollTo(0,0); } };
 document.getElementById("wsel").onchange=e=>{ if(e.target.value){ VIEW={type:"week",key:e.target.value}; render(); scrollTo(0,0); } };
+document.getElementById("hbtn").onclick=()=>{ const h=document.getElementById("how"), b=document.getElementById("hbtn"), on=!h.classList.contains("on");
+  h.classList.toggle("on",on); b.classList.toggle("on",on); b.textContent=on?"← Back to bets":"ⓘ How it works";
+  for(const id of ["list","wk","warn"]) document.getElementById(id).style.display=on?"none":""; document.querySelector(".bar").style.display=on?"none":""; scrollTo(0,0); };
 document.getElementById("vbtn").onclick=()=>{ document.getElementById("key").classList.add("on"); verify(); };
-let VERIFIED=false;
+let VERIFIED=false, COPY={bad:[],n:0};
+/* the viewer's phone keeps its own copy of every bet it has seen; if one later changes or disappears, it shows */
+function phoneCopy(){
+  let seen={}; try{ seen=JSON.parse(localStorage.getItem("tr_seen")||"{}"); }catch(e){}
+  const now=new Map(LED.map(e=>[String(e.id),JSON.stringify(e)])), bad=[];
+  for(const [id,v] of Object.entries(seen)){ if(!now.has(id)) bad.push(JSON.parse(v).label+" removed"); else if(now.get(id)!==v) bad.push(JSON.parse(v).label+" changed"); }
+  for(const [id,v] of now) if(!(id in seen)) seen[id]=v;   // add new ones, never overwrite what was seen
+  try{ localStorage.setItem("tr_seen",JSON.stringify(seen)); }catch(e){}
+  COPY={bad,n:Object.keys(seen).length};
+  document.getElementById("warn").innerHTML=bad.length?`<div style="margin:0 18px 10px;padding:10px 12px;border-radius:10px;background:#fcebeb;color:#791f1f;font-size:13px;font-weight:600">⚠️ ${bad.length} bet${bad.length===1?"":"s"} changed since you last looked. Tap Verify.</div>`:"";
+}
+const setC=(id,ok,txt)=>{ const el=document.getElementById(id); el.className="vsum "+(ok===null?"":ok?"ok":"bad"); el.textContent=txt; };
 async function verify(){
-  if(VERIFIED) return; const sum=document.getElementById("vsum"), list=document.getElementById("vlist");
+  const list=document.getElementById("vlist");
+  setC("c3",!COPY.bad.length,COPY.bad.length?`⚠️ ${COPY.bad.length} changed since you last looked: ${COPY.bad.slice(0,3).join(", ")}`:`✓ Matches what you saw last time`);
+  if(VERIFIED) return;
   try{
     const cs=await fetch("https://api.github.com/repos/ScorpsBaseballJB3/sharpside/commits?path=data/ledger.json&per_page=100").then(r=>r.ok?r.json():Promise.reject(r.status));
-    const saves=cs.slice().reverse();   // oldest first
-    let prev=null, bad=0; const rows=[];
+    const saves=cs.slice().reverse();
+    let prev=null, bad=0; const rows=[], first={};
     for(const c of saves){
+      const t=c.commit.committer.date;
       const led=await fetch(`https://raw.githubusercontent.com/ScorpsBaseballJB3/sharpside/${c.sha}/data/ledger.json`).then(r=>r.json()).catch(()=>null);
       const ents=(led&&led.entries)||[], map=new Map(ents.map(e=>[String(e.id),JSON.stringify(e)]));
-      let added=0, changed=[];
-      if(prev){ for(const [id,v] of prev){ if(!map.has(id)) changed.push(id+" removed"); else if(map.get(id)!==v) changed.push(id+" changed"); } for(const id of map.keys()) if(!prev.has(id)) added++; }
-      else added=map.size;
-      const when=new Date(c.commit.committer.date).toLocaleString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
-      if(changed.length) bad++;
-      rows.push(`<div class="vr ${changed.length?"bad":""}"><span>${changed.length?"⚠️ "+changed.length+" changed/removed":(prev?"+"+added+" bet"+(added===1?"":"s")+" added":added+" bets on record")}</span><span>${when}</span></div>`);
+      let added=0, changed=0;
+      if(prev){ for(const [id,v] of prev){ if(!map.has(id)||map.get(id)!==v) changed++; } }
+      for(const e of ents){ const id=String(e.id); if(!(id in first)){ first[id]={t,e}; if(prev) added++; } }
+      if(!prev) added=map.size;
+      if(changed) bad++;
+      const when=new Date(t).toLocaleString("en-US",{timeZone:"America/New_York",weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+      rows.push(`<div class="vr ${changed?"bad":""}"><span>${changed?"⚠️ "+changed+" changed/removed":(prev?"+"+added+" bet"+(added===1?"":"s")+" added":added+" bets carried over")}</span><span>${when}</span></div>`);
       prev=map;
     }
     list.innerHTML=rows.reverse().join("");
-    sum.className="vsum "+(bad?"bad":"ok");
-    sum.textContent=bad?`⚠️ ${bad} save${bad===1?"":"s"} changed or removed a bet`:`✓ ${saves.length} saves · nothing changed or removed`;
+    setC("c1",!bad,bad?`⚠️ ${bad} save${bad===1?"":"s"} changed or removed a bet`:`✓ Nothing changed or removed`);
+    // before-game check: GitHub's own save time vs game start (bets carried over from before the tracker can't be time-checked)
+    let late=[], checked=0, carried=0;
+    for(const [id,{t,e}] of Object.entries(first)){
+      if(e.src==="records"){ carried++; continue; }
+      if(!e.start) continue; checked++;
+      if(new Date(t)>new Date(e.start)) late.push(e.label);
+    }
+    setC("c2",!late.length,late.length?`⚠️ ${late.length} saved after its game started: ${late.slice(0,3).join(", ")}`:`✓ Every bet saved before its game${checked?"":" (none to check yet)"}${carried?` · ${carried} older bets carried over`:""}`);
     VERIFIED=true;
-  }catch(e){ sum.className="vsum"; sum.textContent="Couldn't check right now. Try again in a minute."; }
+  }catch(e){ setC("c1",null,"Couldn't reach GitHub right now. Try again in a minute."); setC("c2",null,""); }
 }
-document.getElementById("kx").onclick=()=>document.getElementById("key").classList.remove("on");
 load(true);
 setInterval(()=>{ const live=Object.values(SCORE).some(s=>s.state==="in"); if(live) loadScores().then(render); },60000);
 setInterval(()=>load(false),300000);
