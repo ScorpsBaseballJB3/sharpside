@@ -798,7 +798,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v69";
+const VERSION="v70";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   const el=document.querySelector(`.game[data-id="${id}"]`)||document.querySelector(`.prow[data-prow="${id}"]`);
@@ -1104,7 +1104,7 @@ function modeSwitch(){ return `<div style="display:flex;background:var(--card2,#
   <button data-rimode="1" style="flex:1;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:14px;touch-action:manipulation;${RIONLY?"background:var(--strong);color:#111":"background:transparent;color:var(--mut)"}">🎯 My books</button>
   <button data-rimode="0" style="flex:1;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:14px;touch-action:manipulation;${!RIONLY?"background:var(--strong);color:#111":"background:transparent;color:var(--mut)"}">All books</button></div>`; }
 /* ---------- v60 simple mode ---------- */
-let SIMPLE=(()=>{ try{ return localStorage.getItem("ss_simple")==="1"; }catch(e){ return false; } })(), simpleLook=false;
+let SIMPLE=false, simpleLook=false;   /* v70: Simple mode removed at his request */ try{localStorage.removeItem("ss_simple")}catch(e){}
 function needAt(g,mk){ const e=g.edge||{}, f=v=>(v>0?"+":"")+(+v.toFixed(1)), o=v=>v>0?"+"+v:String(v);
   try{
     if(mk==="sp_h"){ const t=lineTarget(g,"sp_h",e.fair_sp,1); return t.play!=null?f(t.play)+" or better":""; }
@@ -1151,10 +1151,7 @@ function viewSimple(){
   if(simpleLook) h+=`<div class="card" style="padding:6px 12px 10px">${look.join("")||'<div class="meta">No games left today.</div>'}<div class="meta" style="margin-top:6px">Lines at -110 or better. Anything at these numbers or better is a PLAY.</div></div>`;
   return h;
 }
-function viewPlays(){
-  if(SIMPLE) return viewSimple();
-  return simpleSwitch()+viewPlays0();
-}
+function viewPlays(){ return viewPlays0(); }
 function viewPlays0(){
   if(!RIONLY) return modeSwitch()+recapCard()+watchRows()+viewPlays_();
   return modeSwitch()+capBanner()+recapCard()+watchRows()+riSection()+`<div style="margin:16px 0 10px;text-align:center"><button class="chip" data-showother="1">${showOther?"Hide":"Show"} plays at other books</button></div>`+(showOther?`<div style="opacity:.75">${viewPlays_()}</div>`:"");
