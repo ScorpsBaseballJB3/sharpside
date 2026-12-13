@@ -74,12 +74,7 @@ select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size
 <div class="hs">The top</div>
 <div class="hr"><span class="hm" style="color:#0f6e56">+$21</span>Running total since Dec 7. Open bets come off until they finish.</div>
 <div class="hr"><span class="hm" style="background:#f3f5f9">▾</span>Pick a day or a week.</div>
-<div class="hs">Why you can trust it</div>
-<div class="hr"><span class="hm">🔒</span>Bets can only be added. Never edited or deleted.</div>
-<div class="hr"><span class="hm">🕒</span>Each bet shows when it was saved.</div>
-<div class="hr"><span class="hm" style="background:#eaf3de;color:#27500a">✓</span>Verify checks every save, game times, and your copy.</div>
-<div class="hr"><span class="hm" style="background:#fcebeb;color:#791f1f">⚠️</span>Red banner = a bet you saw before was changed.</div>
-<div class="hr"><span class="hm">📱</span>Your phone keeps its own copy each time you open this.</div>
+<div id="vbadge" style="margin-top:18px;padding:12px;border-radius:12px;text-align:center;font-size:16px;font-weight:700;background:#f3f5f9;color:#6b7280">Checking…</div>
 </div>
 <div id="warn"></div><div id="list"><div class="empty">Loading…</div></div>
 <div class="ver"><button id="vbtn">🛡️ Verify</button></div>
@@ -210,6 +205,9 @@ function phoneCopy(){
   COPY={bad,n:Object.keys(seen).length};
   document.getElementById("warn").innerHTML=bad.length?`<div style="margin:0 18px 10px;padding:10px 12px;border-radius:10px;background:#fcebeb;color:#791f1f;font-size:13px;font-weight:600">⚠️ ${bad.length} bet${bad.length===1?"":"s"} changed since you last looked. Tap Verify.</div>`:"";
 }
+function badge(ok){ const el=document.getElementById("vbadge"); if(!el) return;
+  if(ok===null){ el.style.background="#f3f5f9"; el.style.color="#6b7280"; el.textContent="Couldn't check right now"; return; }
+  el.style.background=ok?"#eaf3de":"#fcebeb"; el.style.color=ok?"#27500a":"#791f1f"; el.textContent=ok?"✓ Verified":"⚠️ Not verified — tap Verify"; }
 const setC=(id,ok,txt)=>{ const el=document.getElementById(id); el.className="vsum "+(ok===null?"":ok?"ok":"bad"); el.textContent=txt; };
 async function verify(){
   const list=document.getElementById("vlist");
@@ -242,10 +240,10 @@ async function verify(){
       if(new Date(t)>new Date(e.start)) late.push(e.label);
     }
     setC("c2",!late.length,late.length?`⚠️ ${late.length} saved after its game started: ${late.slice(0,3).join(", ")}`:`✓ Every bet saved before its game${checked?"":" (none to check yet)"}${carried?` · ${carried} older bets carried over`:""}`);
-    VERIFIED=true;
-  }catch(e){ setC("c1",null,"Couldn't reach GitHub right now. Try again in a minute."); setC("c2",null,""); }
+    VERIFIED=true; badge(!bad&&!late.length&&!COPY.bad.length);
+  }catch(e){ badge(null); setC("c1",null,"Couldn't reach GitHub right now. Try again in a minute."); setC("c2",null,""); }
 }
-load(true);
+load(true).then(()=>verify());
 setInterval(()=>{ const live=Object.values(SCORE).some(s=>s.state==="in"); if(live) loadScores().then(render); },60000);
 setInterval(()=>load(false),300000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) load(false); });
