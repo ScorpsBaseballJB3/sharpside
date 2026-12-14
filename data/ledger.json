@@ -1205,6 +1205,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-14T19:12:25Z"
+  },
+  {
+   "id": "1797275785652",
+   "placed": "2026-12-14T19:16:30.692Z",
+   "gid": "401910108",
+   "lg": "nba",
+   "game": "Heat @ Bulls",
+   "start": "2026-12-15T01:00Z",
+   "label": "Bulls +8.5",
+   "mk": "spread",
+   "side": "home",
+   "line": 8.5,
+   "listed": 100,
+   "price": 100,
+   "book": "Bovada",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-14T19:16:40Z"
   }
  ]
 }
