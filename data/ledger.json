@@ -1224,6 +1224,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-14T19:16:40Z"
+  },
+  {
+   "id": "1797283027801",
+   "placed": "2026-12-14T21:25:23.889Z",
+   "gid": "401873123",
+   "lg": "nfl",
+   "game": "Steelers @ Jaguars",
+   "start": "2026-12-15T01:15Z",
+   "label": "Steelers +6",
+   "mk": "spread",
+   "side": "away",
+   "line": 6,
+   "listed": -107,
+   "price": 100,
+   "book": "Caesars / RI",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-14T21:25:33Z"
   }
  ]
 }
