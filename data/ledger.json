@@ -1186,6 +1186,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-14T19:11:03Z"
+  },
+  {
+   "id": "1797275529939",
+   "placed": "2026-12-14T19:12:16.386Z",
+   "gid": "401910106",
+   "lg": "nba",
+   "game": "76ers @ Magic",
+   "start": "2026-12-15T00:00Z",
+   "label": "76ers -1.5",
+   "mk": "spread",
+   "side": "away",
+   "line": -1.5,
+   "listed": 100,
+   "price": 100,
+   "book": "BetRivers",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-14T19:12:25Z"
   }
  ]
 }
