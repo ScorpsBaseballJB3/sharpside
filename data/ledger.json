@@ -1111,6 +1111,25 @@
    "src": "recovered",
    "t": "bet",
    "saved": "2026-12-14T17:26:41Z"
+  },
+  {
+   "id": "1797273177978",
+   "placed": "2026-12-14T18:33:11.292Z",
+   "gid": "401920764",
+   "lg": "cbb",
+   "game": "Charleston @ Belmont",
+   "start": "2026-12-15T00:30Z",
+   "label": "Belmont +1",
+   "mk": "spread",
+   "side": "home",
+   "line": 1,
+   "listed": 100,
+   "price": 100,
+   "book": "Caesars",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-14T18:33:22Z"
   }
  ]
 }
