@@ -798,7 +798,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v71";
+const VERSION="v72";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1817,9 +1817,10 @@ function viewBets_(){
   const dk=Object.keys(days).sort().reverse();
   if(!openDays){ openDays=new Set([today]); if(!days[today]&&dk.length){ const pend=dk.find(d=>days[d].some(b=>!b.res)); openDays.add(pend||dk[0]); } }
   const sum=L=>{const inn=L.reduce((s,b)=>s+(+b.stake||0),0), back=L.reduce((s,b)=>s+back_(b),0), ride=L.filter(b=>!b.res).reduce((s,b)=>s+(+b.stake||0),0);return {inn,back,ride,net:back-inn}};
-  const tAll=sum(bs.filter(b=>betDay(b)>=START_DAY)), tDay=sum(days[today]||[]);
+  const locked=L=>L.filter(b=>!b.pending);   /* v72: waiting bets aren't real yet, same as the tracker */
+  const tAll=sum(locked(bs.filter(b=>betDay(b)>=START_DAY))), tDay=sum(locked(days[today]||[]));
   const big=(lbl,t)=>{const n=t.back-t.inn;const col=n>=0?"var(--play)":"var(--nobet)";
-    return `<div class="bign"><small>${lbl}</small><b style="color:${col}">${t.inn?(r5(n)>=0?"Up":"Down")+" $"+Math.abs(r5(n)):"$0"}</b><em>${t.inn?`in $${t.inn.toFixed(0)} · back $${t.back.toFixed(0)}`:"no bets"}${t.ride?`<br>$${t.ride.toFixed(0)} still riding`:""}</em></div>`};
+    return `<div class="bign"><small>${lbl}</small><b style="color:${col}">${t.inn?(n>=0?"Up":"Down")+" $"+Math.abs(n).toFixed(2):"$0"}</b><em>${t.inn?`in $${t.inn.toFixed(2)} · back $${t.back.toFixed(2)}`:"no bets"}${t.ride?`<br>$${t.ride.toFixed(0)} still riding`:""}</em></div>`};
   let h=`<div class="bigrow fade">${big("Today",tDay)}${big("Since Dec 7",tAll)}</div>`;
   const waitN=bs.filter(b=>b.pending&&!b.res).length;
   if(waitN) h+=`<button class="btn go" data-lockall="1" style="width:100%;margin:0 0 12px">🔒 Lock in all (${waitN})</button>`;

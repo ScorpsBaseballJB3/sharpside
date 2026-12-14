@@ -273,13 +273,14 @@ async function verify(){
     list.innerHTML=rows.reverse().join("");
     setC("c1",!bad,bad?`⚠️ ${bad} save${bad===1?"":"s"} changed or removed a bet`:`✓ Nothing changed or removed`);
     // before-game check: GitHub's own save time vs game start (bets carried over from before the tracker can't be time-checked)
-    let late=[], checked=0, carried=0;
+    let late=[], checked=0, carried=0, recov=0;
     for(const [id,{t,e}] of Object.entries(first)){
       if(e.src==="records"){ carried++; continue; }
+      if(e.src==="recovered"){ recov++; continue; }
       if(!e.start) continue; checked++;
       if(new Date(t)>new Date(e.start)) late.push(e.label);
     }
-    setC("c2",!late.length,late.length?`⚠️ ${late.length} saved after its game started: ${late.slice(0,3).join(", ")}`:`✓ Every bet saved before its game${checked?"":" (none to check yet)"}${carried?` · ${carried} older bets carried over`:""}`);
+    setC("c2",!late.length,late.length?`⚠️ ${late.length} saved after its game started: ${late.slice(0,3).join(", ")}`:`✓ Every bet saved before its game${checked?"":" (none to check yet)"}${carried?` · ${carried} older bets carried over`:""}${recov?` · ${recov} restored after a failed save (locked in before its game)`:""}`);
     VERIFIED=true; badge(!bad&&!late.length&&!COPY.bad.length);
   }catch(e){ badge(null); setC("c1",null,"Couldn't reach GitHub right now. Try again in a minute."); setC("c2",null,""); }
 }

@@ -16,16 +16,21 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
-      - name: Add bets
-        id: add
+        with:
+          fetch-depth: 0
+      - name: Add bets and save (retries on a fresh copy, so two saves at once can't lose a bet)
         env:
           BETS: ${{ github.event.inputs.bets }}
-        run: python scripts/ledger.py "$BETS"
-      - name: Save
-        if: steps.add.outputs.added != '0'
         run: |
           git config user.name "sharpside-ledger"
           git config user.email "actions@users.noreply.github.com"
-          git add data/ledger.json
-          git commit -m "Ledger: +${{ steps.add.outputs.added }} bet(s)"
-          for i in 1 2 3 4 5; do git pull --rebase origin main && git push && break; sleep 5; done
+          for i in 1 2 3 4 5 6 7 8; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            out=$(python scripts/ledger.py "$BETS"); echo "$out"
+            n=$(echo "$out" | sed -n 's/^added //p')
+            if [ "$n" = "0" ]; then echo "nothing new"; exit 0; fi
+            git add data/ledger.json && git commit -q -m "Ledger: +$n bet(s)"
+            if git push -q origin HEAD:main; then echo "saved"; exit 0; fi
+            echo "push raced, retrying"; sleep $((RANDOM % 5 + 2))
+          done
+          exit 1
