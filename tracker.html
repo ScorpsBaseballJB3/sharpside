@@ -67,6 +67,13 @@ select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size
 .vr{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;margin:4px 0;border-radius:8px;font-size:12.5px;border-left:4px solid var(--won);background:#ffffff08}
 .vr.bad{border-left-color:var(--lost)}.vr span:last-child{color:var(--mut);white-space:nowrap}
 .key a.gh{display:block;margin-top:10px;font-size:11.5px;color:#5d6f8f;text-decoration:none}
+#hello{position:fixed;inset:0;background:#000a;z-index:20;display:none;align-items:center;justify-content:center;padding:20px}
+#hello.on{display:flex}
+#hello .box{background:var(--card);border-radius:18px;padding:20px 18px;width:100%;max-width:340px}
+#hello h2{margin:0 0 4px;font-size:22px}
+#hello .r{display:flex;gap:10px;font-size:14.5px;margin:10px 0}
+#hello .r span:first-child{width:22px;flex:none}
+#hello button{width:100%;margin-top:16px;background:var(--acc);color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700}
 </style>
 </head>
 <body>
@@ -95,6 +102,16 @@ select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size
 <div class="ver"><button id="vbtn">🛡️ Verify</button></div>
 <div class="upd" id="upd"></div>
 </div>
+<div id="hello"><div class="box">
+<h2>👋 Hi Coach!</h2><div style="font-size:13px;color:var(--mut)">Here's the quick version:</div>
+<div class="r"><span>💰</span><span>Big number up top is the running total.</span></div>
+<div class="r"><span>📋</span><span><b>Open</b> = still playing. <b>Settled</b> = done.</span></div>
+<div class="r"><span>🕒</span><span>Every bet shows when it was locked in.</span></div>
+<div class="r"><span>🔒</span><span>Bets can't be edited or deleted once locked in.</span></div>
+<div class="r"><span style="color:var(--won)">✓</span><span><b style="color:var(--won)">Verified</b> = everything checks out.</span></div>
+<button id="helloOk">Got it</button>
+<div style="text-align:center;font-size:11px;color:#5d6f8f;margin-top:8px">"How it works" has more.</div>
+</div></div>
 <div id="kbg"></div><div class="key" id="key"><h3><span>🛡️ Verify</span><span style="font-size:11px;color:#8da2c0;font-weight:400">tap to close</span></h3>
 <div class="k"><span class="sw" style="background:#3ddc97"></span>Green = all good.</div>
 <div class="k"><span class="sw" style="background:#ff6b6b"></span>Red = something changed. Shouldn't happen.</div>
@@ -285,6 +302,8 @@ async function verify(){
   }catch(e){ badge(null); setC("c1",null,"Couldn't reach GitHub right now. Try again in a minute."); setC("c2",null,""); }
 }
 load(true).then(()=>verify());
+try{ if(!localStorage.getItem("tr_hello")) document.getElementById("hello").classList.add("on"); }catch(e){}
+document.getElementById("helloOk").addEventListener("click",()=>{ document.getElementById("hello").classList.remove("on"); try{localStorage.setItem("tr_hello","1")}catch(e){} });
 setInterval(()=>{ const live=Object.values(SCORE).some(s=>s.state==="in"); if(live) loadScores(true).then(render); },60000);
 setInterval(()=>load(false),300000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) load(false); });
