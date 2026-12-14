@@ -1148,6 +1148,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-14T18:52:19Z"
+  },
+  {
+   "id": "1797274419192",
+   "placed": "2026-12-14T18:53:52.646Z",
+   "gid": "401917573",
+   "lg": "cbb",
+   "game": "Santa Clara @ McNeese",
+   "start": "2026-12-15T02:00Z",
+   "label": "McNeese +4.5",
+   "mk": "spread",
+   "side": "home",
+   "line": 4.5,
+   "listed": -110,
+   "price": 100,
+   "book": "Caesars / RI",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-14T18:54:02Z"
   }
  ]
 }
