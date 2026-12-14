@@ -799,7 +799,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v73";
+const VERSION="v74";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1792,7 +1792,7 @@ function liveLine(b){
 function betRow(b){
   return `<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}${b.auto?`<small style="display:block;font-size:8px;font-weight:600;opacity:.7">FINAL</small>`:""}</div>
     <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${b.listed!=null&&b.listed!==b.price?`<s>${am(b.listed)}</s> `:""}${am(b.price)}</span></b>
-    ${lineNow(b)}${b.pending&&!b.res&&b.moved&&Date.now()-b.moved.at<3*3600e3?`<div style="font-size:11.5px;color:var(--lean);margin:2px 0">↕ Line moved — was ${esc(b.moved.was)}</div>`:""}${b.pending&&!b.res?`<div style="font-size:11.5px;color:var(--strong);margin:4px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>⏳ Waiting${b.hold?"":" — following the best line"}</span><button class="btn go" data-lock="${b.at}" style="padding:4px 12px;font-size:12px;width:auto;margin:0">🔒 Lock in</button></div>`:""}${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${bookTag(b.book||"My Book")} · ${esc(b.game)}${trackTag(b)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
+    ${lineNow(b)}${b.pending&&!b.res&&b.moved&&Date.now()-b.moved.at<3*3600e3?`<div style="font-size:11.5px;color:var(--lean);margin:2px 0">↕ Line moved — was ${esc(b.moved.was)}</div>`:""}${b.pending&&!b.res?`<div style="font-size:11.5px;color:var(--strong);margin:4px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>⏳ Waiting${b.hold?"":" — following the best line"}</span>${gameStarted(b)?`<span style="color:var(--nobet);font-weight:700">⛔ Game started — can't lock in</span>`:`<button class="btn go" data-lock="${b.at}" style="padding:4px 12px;font-size:12px;width:auto;margin:0">🔒 Lock in</button>`}</div>`:""}${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${bookTag(b.book||"My Book")} · ${esc(b.game)}${trackTag(b)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
     ${b.auto?`<div style="color:var(--mut);font-size:11px;font-weight:700;text-align:center">🔒<br>final</div>`:`<div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}${b.pending?`<button data-del="${b.at}">✕</button>`:""}</div>`}</div>`;
 }
 
@@ -2229,9 +2229,11 @@ function lockSheet(title,body,okTxt,okLeft,onOk){
 function betLine(b){ return `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(b.label)}</b> <span class="mono">${am(b.listed!=null?b.listed:b.price)}</span> · ${esc(bookLabel(b.book||"My Book")||"RI")} · $${(+b.stake).toFixed(0)}<div class="meta" style="font-size:12px">${esc(b.game||"")}</div></div>`; }
 function doLock(ats){ lockBets(ats); sendLedger(store.get().filter(b=>ats.includes(b.at))); closeSheet(); render();
   const t=document.createElement("div"); t.textContent=`🔒 Locked in ${ats.length} bet${ats.length===1?"":"s"}`; t.style.cssText="position:fixed;left:50%;top:80px;transform:translateX(-50%);background:#34e89e;color:#04231a;font-weight:800;padding:10px 16px;border-radius:999px;z-index:99;font-size:14px"; document.body.appendChild(t); setTimeout(()=>t.remove(),1600); }
+function gameStarted(b){ const g=allGames().find(x=>x.id===b.gid); return !!(g&&(g.state!=="pre"||Date.parse(g.start)<=Date.now())); }
 function lockOne(at){ const b=store.get().find(x=>x.at===at); if(!b) return;
+  if(gameStarted(b)){ lockSheet("⛔ Game already started",betLine(b)+`<p style="margin:10px 0 0">Bets can't be locked in once the game starts.</p>`,"OK",false,closeSheet); return; }
   lockSheet("🔒 Lock in this bet?",betLine(b)+`<p style="margin:10px 0 0">This goes on your tracker and <b>can't be changed</b>.</p>`,"🔒 Lock in",false,()=>doLock([at])); }
-function lockAll(){ const L=store.get().filter(b=>b.pending&&!b.res); if(!L.length) return; const tot=L.reduce((s,b)=>s+(+b.stake||0),0), ats=L.map(b=>b.at);
+function lockAll(){ const L=store.get().filter(b=>b.pending&&!b.res&&!gameStarted(b)); if(!L.length){ lockSheet("⛔ Nothing to lock in","Every waiting bet's game has already started. Bets can't be locked in once the game starts.","OK",false,closeSheet); return; } const tot=L.reduce((s,b)=>s+(+b.stake||0),0), ats=L.map(b=>b.at);
   lockSheet(`Lock in all ${L.length}? (1 of 3)`,L.map(betLine).join("")+`<div style="margin-top:8px;font-weight:800">Total $${tot.toFixed(0)}</div>`,"Next",false,()=>
     lockSheet("Sure? (2 of 3)",`These ${L.length} bets go on your tracker and <b>can't be changed</b>.`,"Yes",true,()=>
       lockSheet("Last chance (3 of 3)",`Lock in <b>${L.length} bets</b> for <b>$${tot.toFixed(0)}</b>?`,"🔒 Lock in all",false,()=>doLock(ats)))); }

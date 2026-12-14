@@ -20,6 +20,14 @@ def main():
             e["stake"] = float(e.get("stake", 0))
         except Exception:
             continue
+        st = e.get("start")
+        if st and e.get("src") != "recovered":   # no bets once the game has started (GitHub's clock, not the phone's)
+            try:
+                t = datetime.datetime.fromisoformat(st.replace("Z", "+00:00")).replace(tzinfo=None)
+                if datetime.datetime.utcnow() >= t:
+                    print(f"refused (game started): {e.get('label')}"); continue
+            except Exception:
+                pass
         led["entries"].append(e); have.add(e["id"]); added += 1
     json.dump(led, open(P, "w"), indent=1)
     print(f"added {added}")
