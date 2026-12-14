@@ -1167,6 +1167,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-14T18:54:02Z"
+  },
+  {
+   "id": "1797275446043",
+   "placed": "2026-12-14T19:10:52.865Z",
+   "gid": "401910105",
+   "lg": "nba",
+   "game": "Nets @ Pistons",
+   "start": "2026-12-15T00:00Z",
+   "label": "Under 212.5",
+   "mk": "total",
+   "side": "under",
+   "line": 212.5,
+   "listed": 100,
+   "price": 100,
+   "book": "DraftKings",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-14T19:11:03Z"
   }
  ]
 }
