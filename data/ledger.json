@@ -1243,6 +1243,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-14T21:25:33Z"
+  },
+  {
+   "id": "1797283516224",
+   "placed": "2026-12-14T21:25:25.791Z",
+   "gid": "401873123",
+   "lg": "nfl",
+   "game": "Steelers @ Jaguars",
+   "start": "2026-12-15T01:15Z",
+   "label": "Under 38",
+   "mk": "total",
+   "side": "under",
+   "line": 38,
+   "listed": 100,
+   "price": 100,
+   "book": "BetRivers",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-14T21:25:44Z"
   }
  ]
 }
