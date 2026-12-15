@@ -1489,6 +1489,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T19:25:44Z"
+  },
+  {
+   "id": "1797363357165",
+   "placed": "2026-12-15T19:37:45.765Z",
+   "gid": "401916300",
+   "lg": "cbb",
+   "game": "Morgan St @ Maryland",
+   "start": "2026-12-16T01:00Z",
+   "label": "Over 150.5",
+   "mk": "total",
+   "side": "over",
+   "line": 150.5,
+   "listed": 100,
+   "price": 100,
+   "book": "BetMGM",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T19:37:57Z"
   }
  ]
 }
