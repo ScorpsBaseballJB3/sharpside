@@ -1280,6 +1280,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T00:25:49Z"
+  },
+  {
+   "id": "1797301309037",
+   "placed": "2026-12-15T02:21:57.076Z",
+   "gid": "401921730",
+   "lg": "cbb",
+   "game": "N Colorado @ Stanford",
+   "start": "2026-12-15T03:00Z",
+   "label": "Over 141.5",
+   "mk": "total",
+   "side": "over",
+   "line": 141.5,
+   "listed": -108,
+   "price": -108,
+   "book": "BetRivers",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T02:22:07Z"
   }
  ]
 }
