@@ -1451,6 +1451,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T19:05:33Z"
+  },
+  {
+   "id": "1797362389646",
+   "placed": "2026-12-15T19:19:59.090Z",
+   "gid": "401920802",
+   "lg": "cbb",
+   "game": "MTSU @ Auburn",
+   "start": "2026-12-16T01:00Z",
+   "label": "Under 147",
+   "mk": "total",
+   "side": "under",
+   "line": 147,
+   "listed": -110,
+   "price": 100,
+   "book": "Caesars / RI",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T19:20:11Z"
   }
  ]
 }
