@@ -1356,6 +1356,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T15:19:52Z"
+  },
+  {
+   "id": "1797348024025",
+   "placed": "2026-12-15T15:20:33.345Z",
+   "gid": "401921137",
+   "lg": "cbb",
+   "game": "Incarnate Word @ Texas Tech",
+   "start": "2026-12-16T00:30Z",
+   "label": "Over 137.5",
+   "mk": "total",
+   "side": "over",
+   "line": 137.5,
+   "listed": 100,
+   "price": 100,
+   "book": "Caesars",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T15:20:49Z"
   }
  ]
 }
