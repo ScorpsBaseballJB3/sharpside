@@ -1337,6 +1337,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T15:16:25Z"
+  },
+  {
+   "id": "1797347961429",
+   "placed": "2026-12-15T15:19:33.929Z",
+   "gid": "401921039",
+   "lg": "cbb",
+   "game": "Jackson St @ Tulsa",
+   "start": "2026-12-16T01:00Z",
+   "label": "Over 145",
+   "mk": "total",
+   "side": "over",
+   "line": 145,
+   "listed": 100,
+   "price": 100,
+   "book": "Caesars",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T15:19:52Z"
   }
  ]
 }
