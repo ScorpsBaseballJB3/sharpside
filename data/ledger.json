@@ -1413,6 +1413,44 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T18:52:38Z"
+  },
+  {
+   "id": "1797361409303",
+   "placed": "2026-12-15T19:05:22.417Z",
+   "gid": "401912713",
+   "lg": "cbb",
+   "game": "North Carolina @ NC State",
+   "start": "2026-12-16T00:00Z",
+   "label": "NC State -1.5",
+   "mk": "spread",
+   "side": "home",
+   "line": -1.5,
+   "listed": 100,
+   "price": 100,
+   "book": "BetRivers",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T19:05:33Z"
+  },
+  {
+   "id": "1797361504967",
+   "placed": "2026-12-15T19:05:22.417Z",
+   "gid": "401912713",
+   "lg": "cbb",
+   "game": "North Carolina @ NC State",
+   "start": "2026-12-16T00:00Z",
+   "label": "Under 150.5",
+   "mk": "total",
+   "side": "under",
+   "line": 150.5,
+   "listed": 100,
+   "price": 100,
+   "book": "Bovada",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T19:05:33Z"
   }
  ]
 }
