@@ -1375,6 +1375,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T15:20:49Z"
+  },
+  {
+   "id": "1797352321922",
+   "placed": "2026-12-15T16:32:13.975Z",
+   "gid": "401924885",
+   "lg": "cbb",
+   "game": "Siena @ Monmouth",
+   "start": "2026-12-15T22:00Z",
+   "label": "Under 171",
+   "mk": "total",
+   "side": "under",
+   "line": 171,
+   "listed": -110,
+   "price": 100,
+   "book": "Caesars / RI",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T16:32:23Z"
   }
  ]
 }
