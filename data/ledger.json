@@ -1564,6 +1564,43 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T19:50:20Z"
+  },
+  {
+   "id": "1797365345846",
+   "placed": "2026-12-15T20:09:32.393Z",
+   "gid": "401874403",
+   "lg": "cfb",
+   "game": "Kennesaw St @ Tulsa",
+   "start": "2026-12-15T22:30Z",
+   "label": "Kennesaw St +3.5",
+   "mk": "spread",
+   "side": "away",
+   "line": 3.5,
+   "listed": 100,
+   "price": 100,
+   "book": "BetMGM",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T20:09:41Z"
+  },
+  {
+   "id": "1797365364813",
+   "placed": "2026-12-15T20:09:32.393Z",
+   "gid": "401874403",
+   "lg": "cfb",
+   "game": "Kennesaw St @ Tulsa",
+   "start": "2026-12-15T22:30Z",
+   "label": "Kennesaw St ML",
+   "mk": "ml",
+   "side": "away",
+   "listed": 163,
+   "price": 163,
+   "book": "Bovada",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T20:09:41Z"
   }
  ]
 }
