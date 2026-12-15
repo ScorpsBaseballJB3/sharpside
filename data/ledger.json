@@ -1318,6 +1318,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T15:14:49Z"
+  },
+  {
+   "id": "1797347764573",
+   "placed": "2026-12-15T15:16:10.887Z",
+   "gid": "401920968",
+   "lg": "cbb",
+   "game": "North Alabama @ Morehead St",
+   "start": "2026-12-15T22:00Z",
+   "label": "North Alabama +2",
+   "mk": "spread",
+   "side": "away",
+   "line": 2,
+   "listed": 100,
+   "price": 100,
+   "book": "Caesars",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T15:16:25Z"
   }
  ]
 }
