@@ -1470,6 +1470,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T19:20:11Z"
+  },
+  {
+   "id": "1797362722497",
+   "placed": "2026-12-15T19:25:29.200Z",
+   "gid": "401909499",
+   "lg": "cbb",
+   "game": "Mount St Marys @ Creighton",
+   "start": "2026-12-16T01:00Z",
+   "label": "Mount St Marys +31.5",
+   "mk": "spread",
+   "side": "away",
+   "line": 31.5,
+   "listed": 100,
+   "price": 100,
+   "book": "BetMGM",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T19:25:44Z"
   }
  ]
 }
