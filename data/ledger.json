@@ -1299,6 +1299,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T02:22:07Z"
+  },
+  {
+   "id": "1797347491709",
+   "placed": "2026-12-15T15:14:37.208Z",
+   "gid": "401922511",
+   "lg": "cbb",
+   "game": "Drake @ Evansville",
+   "start": "2026-12-16T01:00Z",
+   "label": "Drake -3",
+   "mk": "spread",
+   "side": "away",
+   "line": -3,
+   "listed": 100,
+   "price": 100,
+   "book": "Caesars",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-15T15:14:49Z"
   }
  ]
 }
