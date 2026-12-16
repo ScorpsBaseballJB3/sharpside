@@ -1808,6 +1808,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-16T22:16:23Z"
+  },
+  {
+   "id": "1797459802348",
+   "placed": "2026-12-16T22:23:33.279Z",
+   "gid": "401917576",
+   "lg": "cbb",
+   "game": "Portland @ Utah",
+   "start": "2026-12-17T02:00Z",
+   "label": "Portland +11.5",
+   "mk": "spread",
+   "side": "away",
+   "line": 11.5,
+   "listed": 100,
+   "price": 100,
+   "book": "BetMGM",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-16T22:23:47Z"
   }
  ]
 }
