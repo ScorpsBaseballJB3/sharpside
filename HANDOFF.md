@@ -299,3 +299,16 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Dec 16 2:40 PM v78: tiers raised (newest wins): PLAY = +3% EV (spreads and totals, also team totals), STRONG = +6% EV — page (bcEval) and fetch.py (thr_of, strong, team totals, RI nightly alert now STRONG-only ≥6%). Reason: even money at every book made +4% STRONG too easy (39 STRONGs). After change: 16 STRONG / 28 PLAY across today+tomorrow.
 - Dec 16 2:45 PM v79: PLAY bar raised to +4% EV (newest wins; STRONG stays +6%). Page bcEval, fetch.py thr_of, team totals, ri_plays floor.
 - Dec 16 2:42 PM v80: STRONG section sorted by strength (biggest EV first); other plays still by sport then time.
+- Dec 16 2:55 PM v81 PASS 2 done:
+  - ☰ header menu (search, parlay checker, refresh, A / A+ text size [ss_big, body.big zoom 1.12], how it works) replaces 🔍🧮↻? buttons
+  - bigger tap targets (hbtn 40px, chips, bet action buttons, skip, tabs)
+  - My Bets: Page's record + Report card panels removed; Send-slip/ticket code deleted
+  - My Bets tab badge = waiting count; thin slip bar "⏳ N waiting · $X · 🔒 Lock in" (only when waiting bets)
+  - tap header background = scroll to top
+  - opening page (or pull-down in home-screen app mode, custom pull-to-refresh) asks GitHub for fresh lines if data >6 min old (firstPull)
+  - Board shows only games not started; "Started / finished" chip shows the rest (boardFin)
+  - instant open: games/closes/plays saved in Cache Storage "ss-data", bootCache() draws them before fresh load
+  - Report: CLV bar, period chips, Your bets record, weekly PDF; rest under "📊 More stats" (repMore)
+  - one-line "what's new" toast after updates (WHATSNEW, ss_seenv)
+  - Plays game popup: sticky "✕ Close" bar on top, Close button at bottom, swipe down to close
+  - guide text updated to STRONG 6% / PLAY 4%
