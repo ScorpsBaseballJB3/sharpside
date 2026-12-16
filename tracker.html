@@ -135,7 +135,7 @@ let LED=[], SCORE={}, PROPS={}, VIEW={type:null,key:null};
 function weekStart(d){ const x=new Date(d+"T12:00:00"); const back=(x.getDay()+1)%7; x.setDate(x.getDate()-back); return x.toLocaleDateString("en-CA"); }
 function weekLbl(ws){ const e=new Date(ws+"T12:00:00"); e.setDate(e.getDate()+6); const f=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric"}); return `${f(new Date(ws+"T12:00:00"))} – ${f(e)}`; }
 function dayOf(e){ return e.start?ET(e.start):(e.day||(e.placed?ET(e.placed):"")); }
-function pay(e){ const p=isRI(e.book)?emv(e.price!=null?e.price:e.listed):(e.listed!=null?e.listed:e.price); return p>0?p/100:100/Math.abs(p); }
+function pay(e){ const p=emv(e.listed!=null?e.listed:e.price); return p>0?p/100:100/Math.abs(p); }   /* even money at every book on -110 to -101 */
 function grade(e){
   if(e.t==="void") return {st:"void"};
   if(e.res) return {st:e.res};

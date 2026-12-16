@@ -262,11 +262,12 @@ const nowMs = () => Date.now();
 /* his book: any price from -110 to -101 pays even money (+100) */
 const emv = p => (p!=null&&Math.round(p)>=-110&&Math.round(p)<=-101)?100:p;
 /* v67: the books he can bet. RI pays even money on -110..-101; the others pay what they post. Caesars = RI's own feed, so it's RI. */
-const MYBOOKS=["FanDuel","DraftKings","BetMGM","ESPN BET","BetRivers","Bally Bet"];
+/* v76: he can bet ANY book except Bovada, and ANY book pays him even money on -110 to -101 */
+const MYBOOKS=["FanDuel","DraftKings","BetMGM","ESPN BET","BetRivers","Bally Bet","bet365","Fanatics"];
 const isRIName=n=>/^(my book|caesars( \/ ri)?|sportsbook ri|ri sportsbook|ri)$/i.test((n||"").trim());
 const isMyBook=n=>isRIName(n)||MYBOOKS.some(m=>m.replace(/\s/g,"").toLowerCase()===(n||"").replace(/\s/g,"").toLowerCase());
 const bookLabel=n=>isRIName(n)?"RI":(n||"");
-const effP=(book,p)=>isRIName(book)?emv(p):p;
+const effP=(book,p)=>emv(p);   /* even money at every book */
 
 /* data comes straight from the repo (updates within ~5 min of each refresh, no Pages rebuild wait); falls back to the site copy */
 const RAW="https://raw.githubusercontent.com/ScorpsBaseballJB3/sharpside/main/";
@@ -812,7 +813,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v75";
+const VERSION="v76";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1056,7 +1057,7 @@ document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-bclog]"
   store.set(bs); if(tab==="plays"&&b.closest("#main")) render(); else b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`; capToast();
 },true);
 /* ---------- RI-only mode: plays judged at RI Sportsbook's own number (Caesars feed) ---------- */
-let RIONLY=(()=>{ try{ return localStorage.getItem("ss_rionly")!=="0"; }catch(e){ return true; } })(), showOther=false;
+let RIONLY=true, showOther=false;   /* v76: one list, no My books / All books switch */ try{localStorage.removeItem("ss_rionly")}catch(e){}
 function riBook(g){ return (g.books||[]).find(b=>/^caesars/i.test(b.book||"")); }
 function riPlays(){
   /* v67: every side judged at each book he can bet (RI = even money); best book wins, ties go to RI */
@@ -1071,7 +1072,7 @@ function riPlays(){
       if(b.tot!=null&&b.o&&b.u&&g.edge.fair_tot!=null&&(tref==null||Math.abs(b.tot-tref)<=6)) tries.push(["ov",b.tot,b.o],["un",b.tot,b.u]);
       if(b.ml_h&&b.ml_a&&g.edge.fair_ml_h!=null) tries.push(["ml_h",0,b.ml_h],["ml_a",0,b.ml_a]);
       for(const [mk,line,price] of tries){
-        let r=null; try{ r=bcEval(g,mk,line,price,ri); }catch(e){}
+        let r=null; try{ r=bcEval(g,mk,line,price,true); }catch(e){}
         if(!r) continue; r.book=ri?"My Book":b.book; r.lineVal=line;
         const cur=best[mk];
         if(!cur) { best[mk]={r,chg:b.chg,ri}; continue; }
@@ -1106,7 +1107,7 @@ function riSection(){
     if(d!==lastD){ h+=`<div style="margin:16px 2px 4px;font-weight:900;color:var(--tx);font-size:13px;letter-spacing:.06em">${esc(dayWord(d))}</div>`; lastD=d; lastT=""; }
     if(t!==lastT){ h+=`<div style="margin:8px 2px 6px;font-weight:800;color:var(--mut);font-size:12px">🕒 ${t}</div>`; lastT=t; }
     const r=x.r, col=r.tier==="STRONG"?"var(--strong)":r.tier==="CHECK"?"#ff8a8a":"var(--play)";
-    const pr=r.listed>0?"+"+r.listed:r.listed, even=isRIName(x.book)&&emv(r.listed)!==r.listed?` <span style="color:var(--play);font-size:11px">(even $)</span>`:"";
+    const pr=r.listed>0?"+"+r.listed:r.listed, even=emv(r.listed)!==r.listed?` <span style="color:var(--play);font-size:11px">(even $)</span>`:"";
     h+=`<div class="card" data-open-near="${x.g.id}" style="padding:13px 14px;margin:0 0 8px;border-left:4px solid ${col};cursor:pointer">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
         <div style="min-width:0;flex:1">
@@ -1175,8 +1176,7 @@ function viewSimple(){
 }
 function viewPlays(){ return viewPlays0(); }
 function viewPlays0(){
-  if(!RIONLY) return modeSwitch()+freshLine()+recapCard()+watchRows()+viewPlays_();
-  return modeSwitch()+freshLine()+capBanner()+recapCard()+watchRows()+riSection();
+  return freshLine()+capBanner()+recapCard()+watchRows()+riSection();
 }
 function viewPlays_(){
   rebalance();
