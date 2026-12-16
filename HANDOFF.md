@@ -298,3 +298,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Dec 16 11:55 AM v77: Plays list = ★ STRONG PLAYS section first (all sports, by start time), then every other play grouped by sport (NFL, NBA, CBB, CFB) and by time. Each row shows 🕒 time (day name if not today).
 - Dec 16 2:40 PM v78: tiers raised (newest wins): PLAY = +3% EV (spreads and totals, also team totals), STRONG = +6% EV — page (bcEval) and fetch.py (thr_of, strong, team totals, RI nightly alert now STRONG-only ≥6%). Reason: even money at every book made +4% STRONG too easy (39 STRONGs). After change: 16 STRONG / 28 PLAY across today+tomorrow.
 - Dec 16 2:45 PM v79: PLAY bar raised to +4% EV (newest wins; STRONG stays +6%). Page bcEval, fetch.py thr_of, team totals, ri_plays floor.
+- Dec 16 2:42 PM v80: STRONG section sorted by strength (biggest EV first); other plays still by sport then time.

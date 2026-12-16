@@ -813,7 +813,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v79";
+const VERSION="v80";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1113,14 +1113,14 @@ function riCard(x,showSport){
       ${rowAction(x.g.id,x.r.mkt,x.r.side,x.key)}
     </div></div>`;
 }
-/* v77: ★ STRONG plays together by time at the top, then every other play by sport, then time */
+/* v80: ★ STRONG plays sorted best edge first (was by time in v77) at the top, then every other play by sport, then time */
 function riSection(){
   const L=riPlays().sort((a,b)=>a.g.start.localeCompare(b.g.start)||(b.r.ev-a.r.ev));
   if(!L.length) return `<div class="empty"><b>🎯</b>No edges at your books right now${lg!=="all"?" in "+LG[lg]:""}. They're usually right on the market — check back later or after news.</div>`;
   const hd=(txt,sub,col)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 8px"><span style="font-weight:900;font-size:14px;letter-spacing:.05em;color:${col||"var(--tx)"}">${txt}</span><span class="meta">${sub}</span></div>`;
-  const strong=L.filter(x=>x.r.tier==="STRONG"), rest=L.filter(x=>x.r.tier!=="STRONG");
+  const strong=L.filter(x=>x.r.tier==="STRONG").sort((a,b)=>b.r.ev-a.r.ev), rest=L.filter(x=>x.r.tier!=="STRONG");
   let h="";
-  if(strong.length) h+=hd("★ STRONG PLAYS",`${strong.length}`,"var(--strong)")+strong.map(x=>riCard(x,true)).join("");
+  if(strong.length) h+=hd("★ STRONG PLAYS",`${strong.length} · best first`,"var(--strong)")+strong.map(x=>riCard(x,true)).join("");
   const ORDER=["nfl","nba","cbb","cfb"], byLg={};
   for(const x of rest) (byLg[x.g.lg]=byLg[x.g.lg]||[]).push(x);
   for(const k of ORDER.concat(Object.keys(byLg).filter(k=>!ORDER.includes(k)))){ const xs=byLg[k]; if(!xs||!xs.length) continue;
