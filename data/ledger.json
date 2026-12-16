@@ -1620,6 +1620,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-16T01:47:27Z"
+  },
+  {
+   "id": "1797429739091",
+   "placed": "2026-12-16T14:02:30.638Z",
+   "gid": "401921069",
+   "lg": "cbb",
+   "game": "San Francisco @ Texas St",
+   "start": "2026-12-17T01:30Z",
+   "label": "Under 139",
+   "mk": "total",
+   "side": "under",
+   "line": 139,
+   "listed": -110,
+   "price": 100,
+   "book": "Caesars / RI",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-16T14:02:51Z"
   }
  ]
 }
