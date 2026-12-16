@@ -1789,6 +1789,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-16T22:06:36Z"
+  },
+  {
+   "id": "1797459365602",
+   "placed": "2026-12-16T22:16:13.388Z",
+   "gid": "401917180",
+   "lg": "cbb",
+   "game": "UT Martin @ Penn State",
+   "start": "2026-12-16T23:30Z",
+   "label": "UT Martin +9.5",
+   "mk": "spread",
+   "side": "away",
+   "line": 9.5,
+   "listed": 100,
+   "price": 100,
+   "book": "BetMGM",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-16T22:16:23Z"
   }
  ]
 }
