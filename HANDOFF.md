@@ -312,3 +312,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
   - one-line "what's new" toast after updates (WHATSNEW, ss_seenv)
   - Plays game popup: sticky "✕ Close" bar on top, Close button at bottom, swipe down to close
   - guide text updated to STRONG 6% / PLAY 4%
+- Dec 16 2:50 PM v82: Plays tab grouped by day (📅 Today / Tomorrow / weekday). Inside each day: ★ STRONG best edge first, then other plays by sport, then time.

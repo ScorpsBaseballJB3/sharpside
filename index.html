@@ -847,7 +847,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v81";
+const VERSION="v82";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1152,13 +1152,20 @@ function riSection(){
   const L=riPlays().sort((a,b)=>a.g.start.localeCompare(b.g.start)||(b.r.ev-a.r.ev));
   if(!L.length) return `<div class="empty"><b>🎯</b>No edges at your books right now${lg!=="all"?" in "+LG[lg]:""}. They're usually right on the market — check back later or after news.</div>`;
   const hd=(txt,sub,col)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 8px"><span style="font-weight:900;font-size:14px;letter-spacing:.05em;color:${col||"var(--tx)"}">${txt}</span><span class="meta">${sub}</span></div>`;
-  const strong=L.filter(x=>x.r.tier==="STRONG").sort((a,b)=>b.r.ev-a.r.ev), rest=L.filter(x=>x.r.tier!=="STRONG");
+  /* v82: grouped by day; in each day ★ STRONG first (best edge first), then the rest by sport and time */
+  const today=dayKey(new Date().toISOString()), tmr=dayKey(new Date(Date.now()+864e5).toISOString());
+  const byDay={}; for(const x of L) (byDay[dayKey(x.g.start)]=byDay[dayKey(x.g.start)]||[]).push(x);
+  const ORDER=["nfl","nba","cbb","cfb"];
   let h="";
-  if(strong.length) h+=hd("★ STRONG PLAYS",`${strong.length} · best first`,"var(--strong)")+strong.map(x=>riCard(x,true)).join("");
-  const ORDER=["nfl","nba","cbb","cfb"], byLg={};
-  for(const x of rest) (byLg[x.g.lg]=byLg[x.g.lg]||[]).push(x);
-  for(const k of ORDER.concat(Object.keys(byLg).filter(k=>!ORDER.includes(k)))){ const xs=byLg[k]; if(!xs||!xs.length) continue;
-    h+=hd((LG[k]||k.toUpperCase()).toUpperCase(),`${xs.length} play${xs.length===1?"":"s"}`)+xs.map(x=>riCard(x,false)).join(""); }
+  for(const d of Object.keys(byDay).sort()){ const D=byDay[d];
+    const nm=d===today?"Today":d===tmr?"Tomorrow":tET(D[0].g.start,{weekday:"long"});
+    h+=`<div style="display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 2px;padding:0 2px 6px;border-bottom:2px solid var(--line)"><span style="font-weight:900;font-size:19px">📅 ${nm} <span style="color:var(--mut);font-size:13px;font-weight:700">${tET(D[0].g.start,{month:"short",day:"numeric"})}</span></span><span class="meta">${D.length} play${D.length===1?"":"s"}</span></div>`;
+    const strong=D.filter(x=>x.r.tier==="STRONG").sort((a,b)=>b.r.ev-a.r.ev), rest=D.filter(x=>x.r.tier!=="STRONG");
+    if(strong.length) h+=hd("★ STRONG",`${strong.length} · best first`,"var(--strong)")+strong.map(x=>riCard(x,true)).join("");
+    const byLg={}; for(const x of rest) (byLg[x.g.lg]=byLg[x.g.lg]||[]).push(x);
+    for(const k of ORDER.concat(Object.keys(byLg).filter(k=>!ORDER.includes(k)))){ const xs=byLg[k]; if(!xs||!xs.length) continue;
+      h+=hd((LG[k]||k.toUpperCase()).toUpperCase(),`${xs.length} play${xs.length===1?"":"s"}`)+xs.map(x=>riCard(x,false)).join(""); }
+  }
   return h;
 }
 /* (17) how fresh the lines are */
@@ -2093,7 +2100,7 @@ function openMenu(){
 }
 try{ if(localStorage.getItem("ss_big")==="1") document.body.classList.add("big"); }catch(e){}
 /* v81: one-line note after an update */
-const WHATSNEW="New: ☰ menu up top, thin Lock-in bar, badge on My Bets, Board hides started games, bigger buttons.";
+const WHATSNEW="Plays are now grouped by day. Also: ☰ menu up top, thin Lock-in bar, badge on My Bets, Board hides started games, bigger buttons.";
 (function(){ let seen=null; try{seen=localStorage.getItem("ss_seenv"); localStorage.setItem("ss_seenv",VERSION);}catch(e){}
   if(!seen||seen===VERSION||!WHATSNEW) return;
   setTimeout(()=>{ const t=document.createElement("div"); t.textContent="✨ "+VERSION+" · "+WHATSNEW;
