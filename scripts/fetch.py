@@ -1812,8 +1812,7 @@ def evaluate(key, L, g, rt, inj):
         def trusted(c):   # model only gets a vote in markets where it has beaten the close when it disagreed
             return TU.get("trust_tot" if c.get("mk") == "total" else "trust_sp", False)
         def thr_of(c):    # totals need a bigger cushion (Dec 10 decision)
-            base = 0.02 if src == "pin" else 0.03
-            return base + (0.01 if c.get("mk") == "total" else 0.0)
+            return 0.03 if src == "pin" else 0.04   # Dec 16: PLAY = +3% (spreads and totals); even money at every book
         def vetoed(c):
             if not (model_ok and c["p_mod"] is not None and trusted(c)):
                 return False
@@ -1826,7 +1825,7 @@ def evaluate(key, L, g, rt, inj):
         if top and top["ev_fair"] >= thr and not disagree:
             pick = top
             if src == "pin":
-                strong = top["ev_fair"] >= 0.04 and (not (model_ok and trusted(top)) or (top["p_mod"] or 0) >= 0.52)
+                strong = top["ev_fair"] >= 0.06 and (not (model_ok and trusted(top)) or (top["p_mod"] or 0) >= 0.52)
                 verdict, stake, tier = "PLAY", (15 if strong else 10), ("STRONG" if strong else "PLAY")
                 why.append(f"Best number: {top['label']} {got(top)} at {top['book']}. Pinnacle's no-vig price says it hits "
                            f"{top['p_fair']*100:.1f}% → {top['ev_fair']*100:+.1f}% expected value.")
@@ -1980,8 +1979,8 @@ def evaluate(key, L, g, rt, inj):
             best_o = max(opts, key=lambda x: x["ev"])
             tier = None
             tt_trust = TUNE.get(key, {}).get("trust_tot", False)
-            if best_o["ev"] >= 2.0 and not (tt_trust and best_o["p_mod"] is not None and best_o["p_mod"] < 0.47) and best_o["ev"] <= 15:
-                tier = "STRONG" if best_o["ev"] >= 4.0 and (not tt_trust or best_o["p_mod"] is None or best_o["p_mod"] >= 0.52) else "PLAY"
+            if best_o["ev"] >= 3.0 and not (tt_trust and best_o["p_mod"] is not None and best_o["p_mod"] < 0.47) and best_o["ev"] <= 15:
+                tier = "STRONG" if best_o["ev"] >= 6.0 and (not tt_trust or best_o["p_mod"] is None or best_o["p_mod"] >= 0.52) else "PLAY"
             for o_ in opts:
                 o_["tier"] = tier if o_ is best_o else None
             tts.append(dict(team=team, line=tt["line"], o=tt["o"], u=tt["u"], model=opts[0]["model"], fair=round(fair, 1), fair_over=r3(fo), opts=opts,
@@ -2381,7 +2380,7 @@ def ri_plays(key, g):
         po = 1 - ncdf((b["tot"] - e["fair_tot"]) / ts)
         out.append((po * dec_(em_(b["o"])) - 1, f"Over {b['tot']:g}", b["o"]))
         out.append(((1 - po) * dec_(em_(b["u"])) - 1, f"Under {b['tot']:g}", b["u"]))
-    return [(round(ev * 100, 1), lab, pr) for ev, lab, pr in out if 0.02 <= ev <= 0.15]
+    return [(round(ev * 100, 1), lab, pr) for ev, lab, pr in out if 0.03 <= ev <= 0.15]
 
 def alerts_and_recap(board, plays, closes, now, et):
     st = load("alerts.json", None)
@@ -2542,7 +2541,7 @@ def alerts_and_recap(board, plays, closes, now, et):
             if gd.date().isoformat() != tom:
                 continue
             for ev, lab, pr in ri_plays(key, g):
-                if ev >= 4.0:
+                if ev >= 6.0:
                     picks.append((ev, f"{lab} ({pr:+g}) {gd.strftime('%-I:%M%p').lower()} +{ev}%"))
         picks.sort(reverse=True)
         if picks:
