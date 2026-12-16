@@ -137,6 +137,10 @@ nav.tabs button.on{color:var(--play)}
 .bet .acts button{background:var(--bg2);border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:6px 8px;font-size:11px;font-weight:700;cursor:pointer}
 .sheet{position:fixed;inset:0;z-index:50;background:#000a;display:none;align-items:flex-end;justify-content:center}
 .sheet.on{display:flex}
+#gsx{display:none}
+.sheet.gs{flex-direction:column;justify-content:flex-end;align-items:center}
+.sheet.gs #gsx{display:block;align-self:flex-end;margin:0 14px 10px;background:#fff;color:#0b1020;border:0;border-radius:999px;padding:12px 22px;font-size:17px;font-weight:900;font-family:inherit;box-shadow:0 6px 20px -6px #000;cursor:pointer}
+.sheet.gs .in{max-height:78vh}
 .gclose{position:sticky;top:-18px;z-index:5;display:flex;justify-content:space-between;align-items:center;background:var(--bg2);margin:-18px -16px 10px;padding:12px 16px 10px;border-bottom:1px solid var(--line);cursor:pointer}
 .sheet .in{background:var(--bg2);border:1px solid var(--line);border-radius:22px 22px 0 0;padding:18px 16px calc(env(safe-area-inset-bottom) + 18px);width:100%;max-width:560px;max-height:90vh;overflow:auto}
 .sheet h3{margin:0 0 12px;font-size:18px}
@@ -247,7 +251,7 @@ body.big{zoom:1.12}
   <button data-t="bets"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>My Bets</button>
 </nav>
 
-<div class="sheet" id="sheet"><div class="in" id="sheetIn"></div></div>
+<div class="sheet" id="sheet"><button id="gsx" data-gclose="1">✕ Close</button><div class="in" id="sheetIn"></div></div>
 
 <script>
 const LG = {nfl:"NFL",cfb:"CFB",nba:"NBA",cbb:"CBB"};
@@ -847,7 +851,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v82";
+const VERSION="v83";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -2100,13 +2104,13 @@ function openMenu(){
 }
 try{ if(localStorage.getItem("ss_big")==="1") document.body.classList.add("big"); }catch(e){}
 /* v81: one-line note after an update */
-const WHATSNEW="Plays are now grouped by day. Also: ☰ menu up top, thin Lock-in bar, badge on My Bets, Board hides started games, bigger buttons.";
+const WHATSNEW="Tap any play to see the game; big white ✕ Close above it. Plays grouped by day. Also: ☰ menu up top, thin Lock-in bar, badge on My Bets, Board hides started games, bigger buttons.";
 (function(){ let seen=null; try{seen=localStorage.getItem("ss_seenv"); localStorage.setItem("ss_seenv",VERSION);}catch(e){}
   if(!seen||seen===VERSION||!WHATSNEW) return;
   setTimeout(()=>{ const t=document.createElement("div"); t.textContent="✨ "+VERSION+" · "+WHATSNEW;
     t.style.cssText="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 70px);z-index:70;background:#151d3b;border:1px solid var(--play);color:var(--tx);font-weight:700;font-size:13px;padding:11px 14px;border-radius:12px;box-shadow:0 8px 24px -8px #000";
     t.onclick=()=>t.remove(); document.body.appendChild(t); setTimeout(()=>t.remove(),7000); },800); })();
-function closeSheet(){ document.getElementById("sheet").classList.remove("on");
+function closeSheet(){ document.getElementById("sheet").classList.remove("on","gs");
   if(SHEETGAME){ SHEETGAME=null; openId=null; document.getElementById("sheetIn").classList.remove("gsheet"); render(); } }
 /* v71: tap a play on the Plays tab → its full game card slides up here; tap outside to close */
 let SHEETGAME=null;
@@ -2115,8 +2119,13 @@ function openGameSheet(id){ const g=allGames().find(x=>x.id===id); if(!g) return
   const el=document.getElementById("sheetIn"); el.classList.add("gsheet");
   /* v81: easy close — big sticky ✕ bar on top, Close button at the bottom, or swipe down */
   el.innerHTML=`<div class="gclose" data-gclose="1"><span style="width:40px;height:5px;border-radius:3px;background:var(--line)"></span><button class="btn ghost" data-gclose="1" style="margin:0;padding:9px 16px;font-size:15px">✕ Close</button></div>${card(g)}<button class="btn ghost" data-gclose="1" style="width:100%;margin:14px 0 0;padding:14px;font-size:16px">✕ Close</button>`;
-  el.scrollTop=0; document.getElementById("sheet").classList.add("on"); }
-document.addEventListener("click",e=>{ if(e.target.closest("[data-gclose]")){ e.stopPropagation(); closeSheet(); } },true);
+  el.scrollTop=0; document.getElementById("sheet").classList.add("on","gs"); }
+document.addEventListener("click",e=>{ if(e.target.closest("[data-gclose]")){ e.stopPropagation(); closeSheet(); return; }
+  /* v83: tapping a play card on Plays always opens its game (runs first, nothing else can swallow the tap) */
+  const cd=e.target.closest(".card[data-open-near]");
+  if(cd&&tab==="plays"&&!e.target.closest("button,a,input,select,[data-lock],[data-bclog]")){ e.stopPropagation(); openGameSheet(cd.dataset.openNear); return; }
+  /* tap the dark area above the game popup to close it */
+  if(e.target.id==="sheet"&&SHEETGAME){ e.stopPropagation(); closeSheet(); } },true);
 (function(){ let y0=null; const S=()=>document.getElementById("sheetIn");
   document.addEventListener("touchstart",e=>{ const el=S(); y0=(el&&el.contains(e.target)&&el.classList.contains("gsheet")&&el.scrollTop<=0)?e.touches[0].clientY:null; },{passive:true});
   document.addEventListener("touchend",e=>{ if(y0==null) return; const d=(e.changedTouches[0]||{}).clientY-y0; y0=null; if(d>90&&S().scrollTop<=0) closeSheet(); },{passive:true});

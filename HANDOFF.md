@@ -313,3 +313,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
   - Plays game popup: sticky "✕ Close" bar on top, Close button at bottom, swipe down to close
   - guide text updated to STRONG 6% / PLAY 4%
 - Dec 16 2:50 PM v82: Plays tab grouped by day (📅 Today / Tomorrow / weekday). Inside each day: ★ STRONG best edge first, then other plays by sport, then time.
+- Dec 16 2:58 PM v83: Plays card tap handled first in a capture listener (always opens the game popup). Game popup: big white '✕ Close' pill floating above it (#gsx, .sheet.gs), popup max 78vh so the dark area above can be tapped to close; sticky top ✕, bottom ✕ and swipe-down still there.
