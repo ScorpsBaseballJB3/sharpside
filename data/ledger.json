@@ -1601,6 +1601,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-15T20:09:41Z"
+  },
+  {
+   "id": "1797385615174",
+   "placed": "2026-12-16T01:47:16.377Z",
+   "gid": "401906766",
+   "lg": "cbb",
+   "game": "Alabama @ South Florida",
+   "start": "2026-12-17T00:00Z",
+   "label": "Alabama -6",
+   "mk": "spread",
+   "side": "away",
+   "line": -6,
+   "listed": -110,
+   "price": 100,
+   "book": "Caesars / RI",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-16T01:47:27Z"
   }
  ]
 }
