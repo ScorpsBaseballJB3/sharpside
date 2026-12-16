@@ -284,3 +284,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - NO: (7) night-blue restyle, (9) remove bets-vs-money bars.
 - Dec 16 11:23 AM also YES: (12) 🔒 Lock in right on the Plays row after ＋ (same confirm); (14) started games drop off Plays; (15) Plays grouped by start time (tonight first, times shown, then tomorrow); (17) clear 'Lines: X min ago' freshness line. NO: (13) bet counter, (16) alerts open game.
 - Dec 16 11:26 AM also YES: (19) badge on My Bets tab with waiting-to-lock count; (20) tap top bar → scroll to top; (22) swipe left/right to switch tabs. NO: (18) reopen last tab, (21) search opens card.
+- Dec 16 11:28 AM also YES: (24) pull-down also triggers a fresh line pull (like ↻); (25) Board shows only games not started, with a 'Finished' toggle; (27) instant open from last-loaded data while new numbers load. NO: (23) undo, (26) plays-only Board filter.
