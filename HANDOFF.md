@@ -295,3 +295,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - He can bet ANY book except Bovada (via his contact), and ANY book pays him EVEN MONEY on -110 to -101. RI is still his main book; ties go to RI.
 - v76: MYBOOKS = FanDuel, DraftKings, BetMGM, ESPN BET, BetRivers, Bally Bet, bet365, Fanatics (+ RI/Caesars feed). Bovada never. effP = emv at every book; riPlays judges every book with even money; tracker pay() even money at every book. My books / All books switch REMOVED — one list (RIONLY always true, ss_rionly cleared). Pinnacle is still only the fair line.
 - Follow-up idea (not built): nightly 11 PM alert still scans RI (Caesars) only.
+- Dec 16 11:55 AM v77: Plays list = ★ STRONG PLAYS section first (all sports, by start time), then every other play grouped by sport (NFL, NBA, CBB, CFB) and by time. Each row shows 🕒 time (day name if not today).

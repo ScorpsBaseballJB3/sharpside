@@ -813,7 +813,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v76";
+const VERSION="v77";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1099,24 +1099,32 @@ function rowAction(gid,mk,side,key){
   return `<span class="addb sm" style="background:#34e89e;color:#04231a;display:inline-grid;place-items:center;font-size:12.5px;font-weight:900;width:auto;padding:0 10px" aria-label="Locked">🔒 Locked</span>`;
 }
 function dayWord(d){ const t=ETday(new Date().toISOString()), tm=ETday(new Date(Date.now()+864e5).toISOString()); return d===t?"TODAY":d===tm?"TOMORROW":dLbl(d).toUpperCase(); }
+function riCard(x,showSport){
+  const r=x.r, col=r.tier==="STRONG"?"var(--strong)":r.tier==="CHECK"?"#ff8a8a":"var(--play)";
+  const t=new Date(x.g.start).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"});
+  const d=ETday(x.g.start), today=ETday(new Date().toISOString()), when=(d===today?"":dLbl(d).split(",")[0]+" ")+t;
+  const pr=r.listed>0?"+"+r.listed:r.listed, even=emv(r.listed)!==r.listed?` <span style="color:var(--play);font-size:11px">(even $)</span>`:"";
+  return `<div class="card" data-open-near="${x.g.id}" style="padding:13px 14px;margin:0 0 8px;border-left:4px solid ${col};cursor:pointer">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <div style="min-width:0;flex:1">
+        <div style="font-weight:800;font-size:15.5px">${esc(r.label)} <span class="mono" style="font-weight:600">${pr}</span>${even} ${bookTag(x.book)}</div>
+        <div class="meta">🕒 ${when} · ${esc(x.g.away.short)} @ ${esc(x.g.home.short)}${showSport?" · "+x.g.lg.toUpperCase():""} · <span style="color:${col};font-weight:800">${r.tier==="STRONG"?"★ STRONG":r.tier==="CHECK"?"⚠️ CHECK APP":"✓ PLAY"} +${(r.ev*100).toFixed(1)}%</span></div>
+      </div>
+      ${rowAction(x.g.id,x.r.mkt,x.r.side,x.key)}
+    </div></div>`;
+}
+/* v77: ★ STRONG plays together by time at the top, then every other play by sport, then time */
 function riSection(){
-  const L=riPlays(); let h="";
+  const L=riPlays().sort((a,b)=>a.g.start.localeCompare(b.g.start)||(b.r.ev-a.r.ev));
   if(!L.length) return `<div class="empty"><b>🎯</b>No edges at your books right now${lg!=="all"?" in "+LG[lg]:""}. They're usually right on the market — check back later or after news.</div>`;
-  let lastD="", lastT="";
-  for(const x of L){ const d=ETday(x.g.start), t=new Date(x.g.start).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"});
-    if(d!==lastD){ h+=`<div style="margin:16px 2px 4px;font-weight:900;color:var(--tx);font-size:13px;letter-spacing:.06em">${esc(dayWord(d))}</div>`; lastD=d; lastT=""; }
-    if(t!==lastT){ h+=`<div style="margin:8px 2px 6px;font-weight:800;color:var(--mut);font-size:12px">🕒 ${t}</div>`; lastT=t; }
-    const r=x.r, col=r.tier==="STRONG"?"var(--strong)":r.tier==="CHECK"?"#ff8a8a":"var(--play)";
-    const pr=r.listed>0?"+"+r.listed:r.listed, even=emv(r.listed)!==r.listed?` <span style="color:var(--play);font-size:11px">(even $)</span>`:"";
-    h+=`<div class="card" data-open-near="${x.g.id}" style="padding:13px 14px;margin:0 0 8px;border-left:4px solid ${col};cursor:pointer">
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <div style="min-width:0;flex:1">
-          <div style="font-weight:800;font-size:15.5px">${esc(r.label)} <span class="mono" style="font-weight:600">${pr}</span>${even} ${bookTag(x.book)}</div>
-          <div class="meta">${esc(x.g.away.short)} @ ${esc(x.g.home.short)} · ${x.g.lg.toUpperCase()} · <span style="color:${col};font-weight:800">${r.tier==="STRONG"?"★ STRONG":r.tier==="CHECK"?"⚠️ CHECK APP":"✓ PLAY"} +${(r.ev*100).toFixed(1)}%</span></div>
-        </div>
-        ${rowAction(x.g.id,x.r.mkt,x.r.side,x.key)}
-      </div></div>`;
-  }
+  const hd=(txt,sub,col)=>`<div style="display:flex;justify-content:space-between;align-items:baseline;margin:18px 2px 8px"><span style="font-weight:900;font-size:14px;letter-spacing:.05em;color:${col||"var(--tx)"}">${txt}</span><span class="meta">${sub}</span></div>`;
+  const strong=L.filter(x=>x.r.tier==="STRONG"), rest=L.filter(x=>x.r.tier!=="STRONG");
+  let h="";
+  if(strong.length) h+=hd("★ STRONG PLAYS",`${strong.length}`,"var(--strong)")+strong.map(x=>riCard(x,true)).join("");
+  const ORDER=["nfl","nba","cbb","cfb"], byLg={};
+  for(const x of rest) (byLg[x.g.lg]=byLg[x.g.lg]||[]).push(x);
+  for(const k of ORDER.concat(Object.keys(byLg).filter(k=>!ORDER.includes(k)))){ const xs=byLg[k]; if(!xs||!xs.length) continue;
+    h+=hd((LG[k]||k.toUpperCase()).toUpperCase(),`${xs.length} play${xs.length===1?"":"s"}`)+xs.map(x=>riCard(x,false)).join(""); }
   return h;
 }
 /* (17) how fresh the lines are */
