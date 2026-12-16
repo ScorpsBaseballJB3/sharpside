@@ -278,3 +278,7 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Dec 14 12:35 PM v73: every locked bet in My Bets shows its tracker status: '✓ Tracker' (in ledger.json), '⏳ Saving…' (locked < 5 min ago), or '⚠️ Not on tracker · Retry' (bets locked since Dec 13 15:00Z only). Page loads data/ledger.json with each data refresh; lockBets stamps lockedAt.
 - Dec 14 12:41 PM: tracker first-visit note ('👋 Hi Coach!' + 5 lines + Got it), shows once per phone (localStorage tr_hello).
 - Dec 14 12:45 PM v74: NO BETS AFTER A GAME STARTS. Phone hides Lock in once a bet's game started (shows '⛔ Game started — can't lock in'; Lock in all skips them). ledger.py refuses any bet whose start time has passed by GitHub's clock (src "recovered" exempt). Tracker note adds: 🕒 time locked in, ⛔ can't be added once a game starts, 🏦 shows the sportsbook the line came from.
+
+## Dec 16 11:06 AM — page touch-up votes (waiting on GO)
+- YES: (1) tap any row on Plays (incl. team totals/props/watch) → game card sheet; (2) sport chips filter every section on Plays; (3) Plays defaults to My books but KEEP an All books option; (4) one header menu for search/line checker/refresh; (5) game card: pick, fair, RI targets first, model/line movement behind More details; (6) bigger tap targets; (8) remove Team totals section on Plays; (10) remove Page's record + Report card panels from My Bets (Report has them); (11) delete unused Send-slip picture code.
+- NO: (7) night-blue restyle, (9) remove bets-vs-money bars.
