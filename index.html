@@ -649,6 +649,18 @@ function facts(g){
    <div class="grid3">${cell("Fair total",e.fair_tot??"–")}${cell("Model total",e.model_tot??"–")}${cell("Market total",mkT??"–")}</div>
    ${predLine(g)}`;
 }
+/* v75: card shows the pick + fair vs market first; model numbers live under More details */
+function factsLite(g){
+  const e=g.edge||{}, o=g.odds||{}, p=g.pin||{}, ab=esc(g.home.abbr||"");
+  const mkt=p.sp??o.sp, mkT=p.tot??o.tot, src=e.src==="pin"?"Pinnacle":e.src==="cons"?`${e.nbooks}-book avg`:"—";
+  const cell=(lbl,v,sub)=>`<div class="box"><small>${lbl}</small><b class="mono">${v}</b>${sub?`<em>${sub}</em>`:""}</div>`;
+  const full=facts(g), verdict=full.slice(0,full.indexOf('<div class="grid3">'));
+  return `${verdict}<div class="grid3" style="grid-template-columns:repeat(2,1fr)">${cell("Fair "+ab,e.fair_sp!=null?sp(e.fair_sp):"–",src)}${cell("Market "+ab,mkt!=null?sp(mkt):"–","now")}${cell("Fair total",e.fair_tot??"–",src)}${cell("Market total",mkT??"–","now")}</div>`;
+}
+function modelCells(g){
+  const e=g.edge||{}, ab=esc(g.home.abbr||""), cell=(lbl,v,sub)=>`<div class="box"><small>${lbl}</small><b class="mono">${v}</b>${sub?`<em>${sub}</em>`:""}</div>`;
+  return `<div class="subh">My model</div><div class="grid3" style="grid-template-columns:repeat(2,1fr)">${cell("Model "+ab,e.model_sp!=null?sp(e.model_sp):"–",e.model_ok?"ratings":"learning")}${cell("Model total",e.model_tot??"–",e.model_ok?"ratings":"learning")}</div>${predLine(g)}`;
+}
 function injFacts(g){
   const e=g.edge||{}, {inj,other}=adjParts(e);
   let h="";
@@ -763,22 +775,22 @@ function card(g){
    <div class="gtop" data-open="${g.id}" onclick="tapOpen(event,'${g.id}')">
      <div class="teams">${tm(g.away)}${tm(g.home,1)}
        <div class="meta">${when}${g.neutral?" · Neutral":""}${g.tv?" · "+esc(g.tv):""} · ${LG[g.lg]}</div>
-       <div class="ln">${lineTxt}</div>${ttStrip(g)}${chips(g)}</div>
+       <div class="ln">${lineTxt}</div>${chips(g)}</div>
      <div class="side">${slipBtn}${pill}<div class="whyhint">${openId===g.id?"Close ▲":"Why ▾"}</div><div class="meta" style="margin-top:6px">${live?`<b class="mono" style="color:var(--tx);font-size:14px">${g.as_??""}-${g.hs??""}</b>`:srcTag}</div></div>
    </div>
    ${moneyBars(g)}${pickRow}
    <div class="det">${openId!==g.id?"":`
      ${coolNote}
      ${e.flag?`<div class="warn" style="margin:0 0 12px">⛔ ${esc(e.flag)}</div>`:""}
-     ${facts(g)}
-     <div class="subh">Line movement</div>${spark(g)}
-     ${injFacts(g)}${vsMarket(g)}
-     ${propsList(g)}
-     ${buyTag(g)}
+     ${factsLite(g)}
      ${g.state==="pre"&&!e.flag?bookCheck(g):""}
+     ${injFacts(g)}
      ${g.state==="pre"?`<button class="btn go" data-log="${g.id}" ${e.flag?"disabled":""}>${e.flag?"Blocked by your rule":"Log a bet on this game"}</button>`:""}
      <button class="btn ghost more" data-more="${g.id}" style="width:100%;margin-top:8px">${moreId===g.id?"Hide details ▲":"More details ▼"}</button>
      ${moreId===g.id?`<div class="fade">
+       ${modelCells(g)}
+       <div class="subh">Line movement</div>${spark(g)}
+       ${vsMarket(g)}${propsList(g)}${buyTag(g)}
        <div class="grid3" style="margin-top:12px">
          <div class="box"><small>Fair spread</small><b class="mono">${e.fair_sp!=null?sp(e.fair_sp):"–"}</b><em>${e.src==="pin"?"Pinnacle no-vig":e.src==="cons"?"book average":"—"}</em></div>
          <div class="box"><small>Books</small><b class="mono">${(g.books||[]).length+(g.pin?1:0)}</b><em>${g.pin?"incl. Pinnacle":"no Pinnacle"}</em></div>
@@ -794,12 +806,13 @@ function card(g){
 }
 
 /* ---------- views ---------- */
+const notStarted=g=>g.state==="pre"&&Date.parse(g.start)>Date.now();
 function filtered(){
   let gs=allGames().filter(g=>g.state!=="post");
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v74";
+const VERSION="v75";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -871,7 +884,7 @@ function playRow(g){
     ${(()=>{const bt=bestTxt(g,pk); return bt?`<div class="pl2" style="grid-column:1">Best: <b style="color:var(--tx)">${esc(bt.txt)} ${am(bt.price)}</b> at ${esc(bt.book)}${lineAge(bt)}</div>`:""})()}
     <div class="pst">${kb?`<span style="color:var(--play)">$${kb.stake}</span>`:""}</div>
     ${sk?`<button class="addb" style="font-size:16px" data-unskip="${g.id}" aria-label="Bring back">↩︎</button>`:
-      kb?`<button class="addb" style="background:#34e89e;color:#04231a" data-goslip="1" aria-label="On slip">✓</button>`:
+      kb?(kb.pending&&!kb.res?`<button class="btn go" data-lock="${kb.at}" style="padding:8px 10px;font-size:12.5px;width:auto;margin:0;white-space:nowrap;align-self:center">🔒 Lock in</button>`:`<span class="addb" style="background:#34e89e;color:#04231a;display:inline-grid;place-items:center;font-size:11.5px;font-weight:900;width:auto;padding:0 8px" aria-label="Locked">🔒</span>`):
       `<div style="grid-column:3;grid-row:1/3;display:flex;flex-direction:column;gap:6px;align-self:center"><button class="addb" style="grid:none" data-quick="${g.id}" aria-label="Keep">＋</button><button class="skipb" data-skip="${g.id}" aria-label="Skip">✕</button></div>`}
     ${QUICK===g.id&&!kb?quickBox(g):""}</div>`;
 }
@@ -1040,7 +1053,7 @@ document.addEventListener("click",ev=>{ const b=ev.target.closest("[data-bclog]"
   if(isLogged(gid,r.mkt,r.side)){ b.outerHTML=LOGGED; return; }
   const bs=store.get(); bs.push({at:Date.now(),gid,lg:g.lg,game:`${g.away.short} @ ${g.home.short}`,label:r.label,mk:r.mkt,side:r.side,team:r.team||undefined,
     line:r.lineVal,price:r.price,listed:r.listed,stake:r.tier==="STRONG"?15:10,res:null,book:r.book||"My Book",fromPick:key.includes("|"),pending:true});  /* RI/Simple list = page play; line checker = his own */
-  store.set(bs); b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`; capToast();
+  store.set(bs); if(tab==="plays"&&b.closest("#main")) render(); else b.outerHTML=`<span style="color:var(--play);font-weight:800">✓ Logged</span>`; capToast();
 },true);
 /* ---------- RI-only mode: plays judged at RI Sportsbook's own number (Caesars feed) ---------- */
 let RIONLY=(()=>{ try{ return localStorage.getItem("ss_rionly")!=="0"; }catch(e){ return true; } })(), showOther=false;
@@ -1048,8 +1061,8 @@ function riBook(g){ return (g.books||[]).find(b=>/^caesars/i.test(b.book||"")); 
 function riPlays(){
   /* v67: every side judged at each book he can bet (RI = even money); best book wins, ties go to RI */
   const out=[];
-  for(const g of allGames()){
-    if(g.state!=="pre"||!g.edge||g.edge.fair_sp==null) continue;
+  for(const g of filtered()){
+    if(!notStarted(g)||!g.edge||g.edge.fair_sp==null) continue;
     const o=g.odds||{}, ref=(g.pin&&g.pin.sp!=null)?g.pin.sp:o.sp, tref=(g.pin&&g.pin.tot!=null)?g.pin.tot:o.tot;
     const best={};
     for(const b of (g.books||[]).filter(x=>isMyBook(x.book))){
@@ -1074,35 +1087,41 @@ function riPlays(){
     }
   }
   const TR={STRONG:0,PLAY:1,CHECK:2};
-  return out.sort((a,b)=>ETday(a.g.start).localeCompare(ETday(b.g.start))||(TR[a.r.tier]-TR[b.r.tier])||(b.r.ev-a.r.ev));
+  return out.sort((a,b)=>a.g.start.localeCompare(b.g.start)||(TR[a.r.tier]-TR[b.r.tier])||(b.r.ev-a.r.ev));
 }
+function betFor(gid,mk,side){ return store.get().find(b=>b.gid===gid&&b.mk===mk&&b.side===side&&b.res!=="void"); }
+/* v75: after ＋ the row itself offers 🔒 Lock in (same confirm); once locked it says so */
+function rowAction(gid,mk,side,key){
+  const b=betFor(gid,mk,side);
+  if(!b) return `<button class="addb sm" data-bclog="${key}" aria-label="Log">＋</button>`;
+  if(b.pending) return `<button class="btn go" data-lock="${b.at}" style="padding:8px 12px;font-size:13px;width:auto;margin:0;white-space:nowrap">🔒 Lock in</button>`;
+  return `<span class="addb sm" style="background:#34e89e;color:#04231a;display:inline-grid;place-items:center;font-size:12.5px;font-weight:900;width:auto;padding:0 10px" aria-label="Locked">🔒 Locked</span>`;
+}
+function dayWord(d){ const t=ETday(new Date().toISOString()), tm=ETday(new Date(Date.now()+864e5).toISOString()); return d===t?"TODAY":d===tm?"TOMORROW":dLbl(d).toUpperCase(); }
 function riSection(){
-  const L=riPlays(); let h=`<div class="card" style="padding:12px 14px;margin:0 0 12px">
-   <div style="display:flex;align-items:center;justify-content:space-between;gap:8px">
-     <div><b style="font-size:15px">🎯 Plays at your books</b><div class="meta">RI and your books, each judged at its own number vs Pinnacle fair</div></div>
-     </div></div>`;
-  if(!L.length) return h+`<div class="empty"><b>🎯</b>No edges at your books right now. They're usually right on the market — check back closer to game time or after news.</div>`;
-  let last="";
-  for(const x of L){ const d=ETday(x.g.start);
-    if(d!==last){ h+=`<div class="sect" style="margin:14px 2px 6px;font-weight:800;color:var(--mut);font-size:12px;letter-spacing:.06em">${esc(dLbl(d).toUpperCase())}</div>`; last=d; }
+  const L=riPlays(); let h="";
+  if(!L.length) return `<div class="empty"><b>🎯</b>No edges at your books right now${lg!=="all"?" in "+LG[lg]:""}. They're usually right on the market — check back later or after news.</div>`;
+  let lastD="", lastT="";
+  for(const x of L){ const d=ETday(x.g.start), t=new Date(x.g.start).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"});
+    if(d!==lastD){ h+=`<div style="margin:16px 2px 4px;font-weight:900;color:var(--tx);font-size:13px;letter-spacing:.06em">${esc(dayWord(d))}</div>`; lastD=d; lastT=""; }
+    if(t!==lastT){ h+=`<div style="margin:8px 2px 6px;font-weight:800;color:var(--mut);font-size:12px">🕒 ${t}</div>`; lastT=t; }
     const r=x.r, col=r.tier==="STRONG"?"var(--strong)":r.tier==="CHECK"?"#ff8a8a":"var(--play)";
-    const t=new Date(x.g.start).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit",timeZone:"America/New_York"});
     const pr=r.listed>0?"+"+r.listed:r.listed, even=isRIName(x.book)&&emv(r.listed)!==r.listed?` <span style="color:var(--play);font-size:11px">(even $)</span>`:"";
-    h+=`<div class="card" style="padding:12px 14px;margin:0 0 8px;border-left:4px solid ${col}">
+    h+=`<div class="card" data-open-near="${x.g.id}" style="padding:13px 14px;margin:0 0 8px;border-left:4px solid ${col};cursor:pointer">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-        <div style="min-width:0" data-open-near="${x.g.id}">
+        <div style="min-width:0;flex:1">
           <div style="font-weight:800;font-size:15.5px">${esc(r.label)} <span class="mono" style="font-weight:600">${pr}</span>${even} ${bookTag(x.book)}</div>
-          <div class="meta">${esc(x.g.away.short)} @ ${esc(x.g.home.short)} · ${t} · ${x.g.lg.toUpperCase()} · ${esc(r.fairTxt)}</div>
+          <div class="meta">${esc(x.g.away.short)} @ ${esc(x.g.home.short)} · ${x.g.lg.toUpperCase()} · <span style="color:${col};font-weight:800">${r.tier==="STRONG"?"★ STRONG":r.tier==="CHECK"?"⚠️ CHECK APP":"✓ PLAY"} +${(r.ev*100).toFixed(1)}%</span></div>
         </div>
-        <div style="text-align:right;flex:0 0 auto">
-          <div style="color:${col};font-weight:800">${r.tier==="STRONG"?"★ STRONG":r.tier==="CHECK"?"⚠️ CHECK APP":"✓ PLAY"}</div>
-          <div class="mono" style="font-size:12.5px">+${(r.ev*100).toFixed(1)}%</div>
-        </div>
-        ${isLogged(x.g.id,x.r.mkt,x.r.side)?LOGGED:`<button class="addb sm" data-bclog="${x.key}" aria-label="Log">＋</button>`}
+        ${rowAction(x.g.id,x.r.mkt,x.r.side,x.key)}
       </div></div>`;
   }
   return h;
 }
+/* (17) how fresh the lines are */
+function freshLine(){ const u=DATA&&DATA.updated?Date.parse(DATA.updated):null; if(!u) return "";
+  const m=Math.max(0,Math.round((Date.now()-u)/60000)), col=m<=7?"var(--play)":m<=20?"var(--lean)":"var(--nobet)";
+  return `<div style="display:flex;justify-content:space-between;align-items:center;font-size:12.5px;margin:0 2px 10px"><span style="color:${col};font-weight:800">● Lines: ${m<1?"just now":m+" min ago"}</span><span style="color:var(--mut)">updates every 5 min</span></div>`; }
 function modeSwitch(){ return `<div style="display:flex;background:var(--card2,#1a2140);border-radius:12px;padding:4px;margin:0 0 12px;gap:4px">
   <button data-rimode="1" style="flex:1;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:14px;touch-action:manipulation;${RIONLY?"background:var(--strong);color:#111":"background:transparent;color:var(--mut)"}">🎯 My books</button>
   <button data-rimode="0" style="flex:1;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:14px;touch-action:manipulation;${!RIONLY?"background:var(--strong);color:#111":"background:transparent;color:var(--mut)"}">All books</button></div>`; }
@@ -1156,19 +1175,18 @@ function viewSimple(){
 }
 function viewPlays(){ return viewPlays0(); }
 function viewPlays0(){
-  if(!RIONLY) return modeSwitch()+recapCard()+watchRows()+viewPlays_();
-  return modeSwitch()+capBanner()+recapCard()+watchRows()+riSection()+`<div style="margin:16px 0 10px;text-align:center"><button class="chip" data-showother="1">${showOther?"Hide":"Show"} plays at other books</button></div>`+(showOther?`<div style="opacity:.75">${viewPlays_()}</div>`:"");
+  if(!RIONLY) return modeSwitch()+freshLine()+recapCard()+watchRows()+viewPlays_();
+  return modeSwitch()+freshLine()+capBanner()+recapCard()+watchRows()+riSection();
 }
 function viewPlays_(){
   rebalance();
   const gs=filtered();
-  const all=gs.filter(g=>g.state==="pre"&&["PLAY","LEAN"].includes(g.edge?.verdict)&&g.edge.pick).sort((a,b)=>a.start.localeCompare(b.start)||(b.edge.pick?.ev||0)-(a.edge.pick?.ev||0));
+  const all=gs.filter(g=>notStarted(g)&&["PLAY","LEAN"].includes(g.edge?.verdict)&&g.edge.pick).sort((a,b)=>a.start.localeCompare(b.start)||(b.edge.pick?.ev||0)-(a.edge.pick?.ev||0));
   let h="";
   if(!all.length){
     h+=`<div class="empty"><b>🧘</b>No edges right now.<br>Passing is a winning bet.</div>`;
     const near=gs.filter(g=>g.state==="pre"&&(g.edge?.src==="pin"||g.edge?.src==="cons")&&g.edge?.pick&&!g.edge.flag&&g.edge.pick.ev!=null).sort((a,b)=>b.edge.pick.ev-a.edge.pick.ev).slice(0,5);
     if(near.length) h+=`<h2 class="sec"><span>Closest calls</span><span></span></h2>`+near.map(playRow).join("");
-    const tp0=ttPlays(gs); if(tp0.length) h+=`<h2 class="sec"><span>Team totals</span><span>${tp0.length} plays</span></h2>`+tp0.map(ttRow).join("");
     return h;
   }
   const sk=skips(), byDay={};
@@ -1192,7 +1210,6 @@ function viewPlays_(){
       h+=`</div>`;
     }
   }
-  const tp=ttPlays(gs); if(tp.length) h+=`<h2 class="sec"><span>Team totals</span><span>${tp.length} plays</span></h2><div class="meta" style="margin:0 2px 8px">Assumes your book hangs the fair number at -110. If your book's line is better than "fair", it's even stronger; worse, skip it.</div>`+tp.map(ttRow).join("");
   return h;
 }
 /* ---------- pending bets follow the best line until sent ---------- */
@@ -1561,7 +1578,7 @@ function watchHit(w,cur){
 function watchRows(){
   const ws=watches(); if(!ws.length) return "";
   const G=allGames(), rows=[];
-  for(const w of ws){ const g=G.find(x=>x.id===w.gid); if(!g||g.state==="post") continue; const cur=curLine(g,w.mk); rows.push({w,g,cur,hit:g.state==="pre"&&watchHit(w,cur)}); }
+  for(const w of ws){ const g=G.find(x=>x.id===w.gid); if(!g||g.state==="post"||(lg!=="all"&&g.lg!==lg)) continue; const cur=curLine(g,w.mk); rows.push({w,g,cur,hit:g.state==="pre"&&watchHit(w,cur)}); }
   if(!rows.length) return "";
   rows.sort((a,b)=>(b.hit-a.hit)||a.g.start.localeCompare(b.g.start));
   const fmt=(mk,v)=>v==null?"–":(mk.startsWith("sp")?(v>0?"+":"")+v:v);
@@ -1792,7 +1809,7 @@ function liveLine(b){
 function betRow(b){
   return `<div class="bet"><div class="r r-${b.res||"open"}">${b.res||"•"}${b.auto?`<small style="display:block;font-size:8px;font-weight:600;opacity:.7">FINAL</small>`:""}</div>
     <div class="b1"><b>${esc(b.label)} <span class="mono" style="color:var(--mut);font-weight:500">${b.listed!=null&&b.listed!==b.price?`<s>${am(b.listed)}</s> `:""}${am(b.price)}</span></b>
-    ${lineNow(b)}${b.pending&&!b.res&&b.moved&&Date.now()-b.moved.at<3*3600e3?`<div style="font-size:11.5px;color:var(--lean);margin:2px 0">↕ Line moved — was ${esc(b.moved.was)}</div>`:""}${b.pending&&!b.res?`<div style="font-size:11.5px;color:var(--strong);margin:4px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>⏳ Waiting${b.hold?"":" — following the best line"}</span>${gameStarted(b)?`<span style="color:var(--nobet);font-weight:700">⛔ Game started — can't lock in</span>`:`<button class="btn go" data-lock="${b.at}" style="padding:4px 12px;font-size:12px;width:auto;margin:0">🔒 Lock in</button>`}</div>`:""}${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${bookTag(b.book||"My Book")} · ${esc(b.game)}${trackTag(b)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
+    ${lineNow(b)}${b.pending&&!b.res&&b.moved&&Date.now()-b.moved.at<3*3600e3?`<div style="font-size:11.5px;color:var(--lean);margin:2px 0">↕ Line moved — was ${esc(b.moved.was)}</div>`:""}${b.pending&&!b.res?`<div style="font-size:11.5px;color:var(--strong);margin:4px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span>⏳ Waiting${b.hold?"":" — following the best line"}</span>${betStarted(b)?`<span style="color:var(--nobet);font-weight:700">⛔ Game started — can't lock in</span>`:`<button class="btn go" data-lock="${b.at}" style="padding:4px 12px;font-size:12px;width:auto;margin:0">🔒 Lock in</button>`}</div>`:""}${liveLine(b)}${injLine(b)}${propTally(b)}${cashBar(b)}<div>$${b.stake} · ${bookTag(b.book||"My Book")} · ${esc(b.game)}${trackTag(b)}${b.mk==="prop"&&!b.player?" · tap W/L":""} · ${LG[b.lg]||""}${b.clv!=null?` · CLV <span class="${b.clv>0?"pos":b.clv<0?"neg":""}">${b.clv>0?"+":""}${b.clv}</span>`:""}</div></div>
     ${b.auto?`<div style="color:var(--mut);font-size:11px;font-weight:700;text-align:center">🔒<br>final</div>`:`<div class="acts">${["W","L","P"].map(r=>`<button data-res="${r}" data-bid="${b.at}">${r}</button>`).join("")}${b.pending?`<button data-del="${b.at}">✕</button>`:""}</div>`}</div>`;
 }
 
@@ -2191,13 +2208,14 @@ document.addEventListener("click",e=>{
   const qa=e.target.closest("[data-qadd]"); if(qa){ quickAdd(qa.dataset.qadd); return; }
   const qx=e.target.closest("[data-qx]"); if(qx){ QUICK=null; render(); return; }
   const lgb=e.target.closest("[data-log]"); if(lgb){openSheet(allGames().find(g=>g.id===lgb.dataset.log));return}
-  const nr=e.target.closest("[data-open-near]"); if(nr&&tab==="plays"){ openGameSheet(nr.dataset.openNear); return; }
+  const nr=e.target.closest("[data-open-near]"); if(nr&&tab==="plays"&&!e.target.closest("button,[data-bclog],[data-lock],a,input,select")){ openGameSheet(nr.dataset.openNear); return; }
   if(nr){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
   const mo=e.target.closest("[data-more]"); if(mo){const id=mo.dataset.more;moreId=moreId===id?null:id;if(!redrawGame(id))render();return}
   const bd=e.target.closest("[data-bday]"); if(bd){boardDay=bd.dataset.bday;render();return}
   if(e.target.closest("#help")){openHelp();return}
   if(e.target.closest("#srchBtn")){ openSearch(); return; }
-  const sg=e.target.closest("[data-sgo]"); if(sg){ closeSheet(); tab="board"; day="all"; lg="all"; q=""; playsOnly=false; openId=sg.dataset.sgo; render(); setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),60); return; }
+  const sg=e.target.closest("[data-sgo]"); if(sg&&tab==="plays"&&!SHEETGAME&&!e.target.closest("button")){ openGameSheet(sg.dataset.sgo); return; }
+  if(sg){ closeSheet(); tab="board"; day="all"; lg="all"; q=""; playsOnly=false; openId=sg.dataset.sgo; render(); setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),60); return; }
   const sb=e.target.closest("[data-sbet]"); if(sb){ closeSheet(); tab="bets"; render(); return; }
   if(e.target.closest("#rfBtn")){ if(REFRESHING) return; if(!ghToken()) openTokenSheet(); else triggerRefresh("lines",false); return; }
   if(e.target.closest("#recTog")){showRec=!showRec;render();return}
@@ -2229,11 +2247,11 @@ function lockSheet(title,body,okTxt,okLeft,onOk){
 function betLine(b){ return `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(b.label)}</b> <span class="mono">${am(b.listed!=null?b.listed:b.price)}</span> · ${esc(bookLabel(b.book||"My Book")||"RI")} · $${(+b.stake).toFixed(0)}<div class="meta" style="font-size:12px">${esc(b.game||"")}</div></div>`; }
 function doLock(ats){ lockBets(ats); sendLedger(store.get().filter(b=>ats.includes(b.at))); closeSheet(); render();
   const t=document.createElement("div"); t.textContent=`🔒 Locked in ${ats.length} bet${ats.length===1?"":"s"}`; t.style.cssText="position:fixed;left:50%;top:80px;transform:translateX(-50%);background:#34e89e;color:#04231a;font-weight:800;padding:10px 16px;border-radius:999px;z-index:99;font-size:14px"; document.body.appendChild(t); setTimeout(()=>t.remove(),1600); }
-function gameStarted(b){ const g=allGames().find(x=>x.id===b.gid); return !!(g&&(g.state!=="pre"||Date.parse(g.start)<=Date.now())); }
+function betStarted(b){ const g=allGames().find(x=>x.id===b.gid); return !!(g&&(g.state!=="pre"||Date.parse(g.start)<=Date.now())); }
 function lockOne(at){ const b=store.get().find(x=>x.at===at); if(!b) return;
-  if(gameStarted(b)){ lockSheet("⛔ Game already started",betLine(b)+`<p style="margin:10px 0 0">Bets can't be locked in once the game starts.</p>`,"OK",false,closeSheet); return; }
+  if(betStarted(b)){ lockSheet("⛔ Game already started",betLine(b)+`<p style="margin:10px 0 0">Bets can't be locked in once the game starts.</p>`,"OK",false,closeSheet); return; }
   lockSheet("🔒 Lock in this bet?",betLine(b)+`<p style="margin:10px 0 0">This goes on your tracker and <b>can't be changed</b>.</p>`,"🔒 Lock in",false,()=>doLock([at])); }
-function lockAll(){ const L=store.get().filter(b=>b.pending&&!b.res&&!gameStarted(b)); if(!L.length){ lockSheet("⛔ Nothing to lock in","Every waiting bet's game has already started. Bets can't be locked in once the game starts.","OK",false,closeSheet); return; } const tot=L.reduce((s,b)=>s+(+b.stake||0),0), ats=L.map(b=>b.at);
+function lockAll(){ const L=store.get().filter(b=>b.pending&&!b.res&&!betStarted(b)); if(!L.length){ lockSheet("⛔ Nothing to lock in","Every waiting bet's game has already started. Bets can't be locked in once the game starts.","OK",false,closeSheet); return; } const tot=L.reduce((s,b)=>s+(+b.stake||0),0), ats=L.map(b=>b.at);
   lockSheet(`Lock in all ${L.length}? (1 of 3)`,L.map(betLine).join("")+`<div style="margin-top:8px;font-weight:800">Total $${tot.toFixed(0)}</div>`,"Next",false,()=>
     lockSheet("Sure? (2 of 3)",`These ${L.length} bets go on your tracker and <b>can't be changed</b>.`,"Yes",true,()=>
       lockSheet("Last chance (3 of 3)",`Lock in <b>${L.length} bets</b> for <b>$${tot.toFixed(0)}</b>?`,"🔒 Lock in all",false,()=>doLock(ats)))); }
