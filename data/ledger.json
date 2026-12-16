@@ -1658,6 +1658,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-16T20:17:30Z"
+  },
+  {
+   "id": "1797457803768",
+   "placed": "2026-12-16T21:50:07.536Z",
+   "gid": "401921770",
+   "lg": "cbb",
+   "game": "N Arizona @ West Virginia",
+   "start": "2026-12-17T00:00Z",
+   "label": "Over 132",
+   "mk": "total",
+   "side": "over",
+   "line": 132,
+   "listed": -110,
+   "price": 100,
+   "book": "Caesars / RI",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-16T21:50:20Z"
   }
  ]
 }
