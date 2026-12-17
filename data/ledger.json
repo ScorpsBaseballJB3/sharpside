@@ -1864,6 +1864,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-17T05:10:51Z"
+  },
+  {
+   "id": "1797529184859",
+   "placed": "2026-12-17T17:39:54.979Z",
+   "gid": "401922513",
+   "lg": "cbb",
+   "game": "Illinois St @ Murray St",
+   "start": "2026-12-17T23:00Z",
+   "label": "Over 151.5",
+   "mk": "total",
+   "side": "over",
+   "line": 151.5,
+   "listed": 100,
+   "price": 100,
+   "book": "BetRivers",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-17T17:40:11Z"
   }
  ]
 }
