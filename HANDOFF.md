@@ -323,3 +323,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
   - Tracker: parlay card "🎲 N-leg parlay" with each leg ✅/❌/➖/🔴/⚪, book, game, score; pays product of leg prices; scores loaded per leg.
   - Fix: Plays day groups sort by game start (dayKey is MM/DD/YYYY).
 - Dec 16: ROI check — his ledger bets 79 (40-38-1) +$70 on $1,305 = +5.4%; page plays 237 (118-114) +$38 = +1.3%. Both already paid at even money. Gap is within luck for this sample size.
+- Dec 16 10:00 PM v85: parlay ML favorite cap moved to -350 (was -250; newest wins).

@@ -873,7 +873,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v84";
+const VERSION="v85";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1543,7 +1543,7 @@ function injLine(b){
 /* ---------- parlay checker ---------- */
 /* ---------- v84: 🎲 Parlay builder (sportsbook style) ----------
    Best price at any of his books for every leg; -110..-101 pays even (+100); mixed books OK; one leg per game;
-   no favorites shorter than -250 (no cap on dogs); no-edge legs allowed with a ⚠️; no Clemson / Memphis football.
+   no favorites shorter than -350 (no cap on dogs); no-edge legs allowed with a ⚠️; no Clemson / Memphis football.
    Counts as 1 bet toward the daily cap. Ties drop the leg. */
 const PB={tab:"ml",pool:"strong",stake:5};
 function saveParlay(){ try{localStorage.setItem("ss_parlay",JSON.stringify(PARLAY))}catch(e){} }
@@ -1559,7 +1559,7 @@ function pbOpt(g,mk){
   const H=g.home.short||g.home.name, A=g.away.short||g.away.name;
   const label=m==="ml"?`${side==="home"?H:A} ML`:m==="spread"?`${side==="home"?H:A} ${line>0?"+":""}${line}`:`${side==="over"?"Over":"Under"} ${line}`;
   return {gid:g.id,lg:g.lg,mk,m,side,line,listed:bl.price,book:bl.book,label,r,start:g.start,game:`${A} @ ${H}`,
-    short:m==="ml"&&bl.price<-250, ban:PBAN(g)};
+    short:m==="ml"&&bl.price<-350, ban:PBAN(g)};
 }
 function pbProb(o){ return o.r?o.r.pw/Math.max(1e-9,1-o.r.pp):1/dec_(o.listed); }
 function pbSlip(){ const G=allGames();
@@ -1608,7 +1608,7 @@ function openParlay(){
    <div class="pbtabs">${[["ml","Moneyline"],["spread","Spread"],["total","Total"]].map(([k,t])=>`<button data-pbt="${k}" class="${PB.tab===k?"on":""}">${t}</button>`).join("")}</div>
    <div class="pbquick"><div class="pbpool"><span class="meta">Quick build from</span>${[["strong","★ STRONG"],["all","★ + ✓ PLAY"],["any","Any edge"]].map(([k,t])=>`<button class="chip ${PB.pool===k?"on":""}" data-pbpool="${k}">${t}</button>`).join("")}</div>
      ${q("safe","🛡️ Safest")}${q("edge","💰 Biggest edge")}</div>
-   <div class="meta" style="margin:8px 2px 0">Best price at any of your books · -110 pays even · ${PB.tab==="ml"?"favorites shorter than -250 are off":"tap a side to add it"}</div>
+   <div class="meta" style="margin:8px 2px 0">Best price at any of your books · -110 pays even · ${PB.tab==="ml"?"favorites shorter than -350 are off":"tap a side to add it"}</div>
    ${list||`<div class="empty">No games left${lg!=="all"?" in "+LG[lg]:""}.</div>`}
    <div class="pbslip">
     <div style="display:flex;justify-content:space-between;align-items:center"><b>🧾 Slip · ${S.length} leg${S.length===1?"":"s"}</b>${S.length?`<button class="btn ghost" data-pbclr="1" style="width:auto;margin:0;padding:5px 10px;font-size:12px">Clear</button>`:""}</div>
