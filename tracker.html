@@ -74,6 +74,7 @@ select{appearance:none;-webkit-appearance:none;width:100%;font:inherit;font-size
 #hello .r{display:flex;gap:10px;font-size:14.5px;margin:10px 0}
 #hello .r span:first-child{width:22px;flex:none}
 #hello button{width:100%;margin-top:16px;background:var(--acc);color:#fff;border:0;border-radius:12px;padding:13px;font-size:15px;font-weight:700}
+.legs{margin:6px 0 4px;border-top:1px solid var(--line)}.lg1{display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}.lg1 .od{font-weight:700}.lg1 .meta{font-size:11.5px}
 </style>
 </head>
 <body>
@@ -135,10 +136,17 @@ let LED=[], SCORE={}, PROPS={}, VIEW={type:null,key:null};
 function weekStart(d){ const x=new Date(d+"T12:00:00"); const back=(x.getDay()+1)%7; x.setDate(x.getDate()-back); return x.toLocaleDateString("en-CA"); }
 function weekLbl(ws){ const e=new Date(ws+"T12:00:00"); e.setDate(e.getDate()+6); const f=d=>d.toLocaleDateString("en-US",{month:"short",day:"numeric"}); return `${f(new Date(ws+"T12:00:00"))} – ${f(e)}`; }
 function dayOf(e){ return e.start?ET(e.start):(e.day||(e.placed?ET(e.placed):"")); }
-function pay(e){ const p=emv(e.listed!=null?e.listed:e.price); return p>0?p/100:100/Math.abs(p); }   /* even money at every book on -110 to -101 */
+const dec1=p=>{ p=emv(p); return p>0?1+p/100:1+100/Math.abs(p); };
+function pay(e){ if(e.mk==="parlay"&&e.legs) return e.legs.reduce((a,l)=>a*dec1(l.listed),1)-1; const p=emv(e.listed!=null?e.listed:e.price); return p>0?p/100:100/Math.abs(p); }   /* even money at every book on -110 to -101 */
 function grade(e){
   if(e.t==="void") return {st:"void"};
   if(e.res) return {st:e.res};
+  if(e.mk==="parlay"&&e.legs){ let dec=1,anyL=false,live=false,all=true,nW=0; const per=[];
+    for(const l of e.legs){ const r=grade(Object.assign({},l,{mk:l.mk,res:null,t:"bet"})); per.push(r.st);
+      if(r.st==="L") anyL=true; else if(r.st==="W"){ dec*=dec1(l.listed); nW++; } else if(r.st==="P"){} else { all=false; if(r.st==="live") live=true; } }
+    if(anyL) return {st:"L",legs:per};
+    if(all) return nW?{st:"W",dec,legs:per}:{st:"P",legs:per};
+    return {st:live?"live":"open",legs:per,txt:`${per.filter(x=>x==="W").length} of ${e.legs.length} won`}; }
   if(e.mk==="prop"){ const p=PROPS[e.id]; if(p&&p.final&&p.value!=null){ const v=p.value-e.line; const s=v===0?"P":((e.side==="over")===(v>0)?"W":"L"); return {st:s,txt:`${p.value}`}; } return {st:"open"}; }
   const g=SCORE[e.gid]; if(!g) return {st:"open"};
   if(g.state==="pre") return {st:"open"};
@@ -151,7 +159,7 @@ function grade(e){
   if(g.state==="in") return {st:"live",txt:`${sc} · ${g.clock||""}`.trim(),lead:v};
   return {st:v>0?"W":v<0?"L":"P",txt:"Final"};
 }
-function profit(e,r){ if(r.st==="W") return e.stake*pay(e); if(r.st==="L") return -e.stake; return 0; }
+function profit(e,r){ if(r.st==="W") return e.stake*(r.dec?r.dec-1:pay(e)); if(r.st==="L") return -e.stake; return 0; }
 const voided=()=>new Set(LED.filter(e=>e.t==="void").map(e=>String(e.ref)));
 function bets(){ const v=voided(); return LED.filter(e=>e.t!=="void").map(e=>Object.assign({},e,v.has(e.id)?{t:"void"}:{})); }
 function money(x){ const a=Math.abs(x); return (x>=0?"+":"−")+"$"+a.toFixed(2); }
@@ -161,7 +169,7 @@ function teams(e){ const g=SCORE[e.gid]||{}; const [aw,hm]=(e.game||"").split(" 
   return [{n:g.ab||ab(aw),logo:g.al},{n:g.hb||ab(hm),logo:g.hl}]; }
 const logo=t=>t.logo?`<img class="lg" src="${t.logo}" alt="" onerror="this.outerHTML='<span class=lgx>${esc(t.n)}</span>'">`:`<span class="lgx">${esc(t.n)}</span>`;
 function card(e){
-  const r=grade(e), odds=am(e.listed!=null?e.listed:e.price), win=e.stake*pay(e);
+  const r=grade(e), odds=am(e.mk==="parlay"&&e.legs?Math.round((pay(e)>=1?pay(e)*100:-100/pay(e))):(e.listed!=null?e.listed:e.price)), win=e.stake*(r.dec?r.dec-1:pay(e));
   const f=v=>"$"+v.toFixed(2);
   const stTxt={open:"OPEN",live:"LIVE",W:"WON",L:"LOST",P:"PUSH",void:"VOID"}[r.st]||"OPEN";
   const when=r.st==="live"?"Live":["W","L","P"].includes(r.st)?"Final":(e.start?(ET(e.start)===ET(new Date().toISOString())?"Today ":tET(e.start,{weekday:"short"})+" ")+tET(e.start,{hour:"numeric",minute:"2-digit"}):"");
@@ -171,11 +179,14 @@ function card(e){
   const locked=e.placed?` · 🕒 ${tET(e.placed,{weekday:"short",hour:"numeric",minute:"2-digit"})}`:"";
   return `<div class="card ${r.st==="void"?"void":""}">
    <div class="c1"><span class="st ${r.st}">${stTxt}</span><span class="meta">${esc(bookLbl(e.book))}${locked}</span></div>
-   <div class="c2"><span>${esc(e.label)}</span><span>${odds}</span></div>
-   <div class="mu">${(()=>{ const g=SCORE[e.gid]||{}, fin=["W","L","P"].includes(r.st)&&g.state==="post"&&g.hs!=null;
+   <div class="c2"><span>${esc(e.mk==="parlay"&&e.legs?`🎲 ${e.legs.length}-leg parlay`:e.label)}</span><span>${odds}</span></div>
+   ${e.mk==="parlay"&&e.legs?`<div class="legs">${e.legs.map((l,i)=>{ const s=(r.legs||[])[i]||"open"; const ic={W:"✅",L:"❌",P:"➖",live:"🔴"}[s]||"⚪";
+      const g=SCORE[l.gid]||{}; const sc=g.state&&g.state!=="pre"&&g.hs!=null?` · ${g.ab||""} ${g.as}–${g.hs} ${g.hb||""}`:"";
+      return `<div class="lg1"><span>${ic}</span><div><b>${esc(l.label)}</b> <span class="od">${am(l.listed)}</span><div class="meta">${esc(bookLbl(l.book))} · ${esc(l.game||"")}${sc}</div></div></div>`; }).join("")}</div>`:""}
+   ${e.mk==="parlay"?"":`<div class="mu">${(()=>{ const g=SCORE[e.gid]||{}, fin=["W","L","P"].includes(r.st)&&g.state==="post"&&g.hs!=null;
       const sc=(v,win)=>fin?` <b style="color:${win?"var(--tx)":"var(--mut)"};font-weight:${win?700:500}">${v}</b>`:"";
       if(g.ab) return `${logo(A)}${esc(A.n)}${sc(g.as,g.as>g.hs)}<span class="at">@</span>${logo(H)}${esc(H.n)}${sc(g.hs,g.hs>g.as)}`;
-      return `<span>${esc(e.game||"")}${fin?` · ${g.as}–${g.hs}`:""}</span>`; })()}<span class="gt">${when}</span></div>
+      return `<span>${esc(e.game||"")}${fin?` · ${g.as}–${g.hs}`:""}</span>`; })()}<span class="gt">${when}</span></div>`}
    <div class="c3"><div><small>RISK</small><b>${f(e.stake)}</b></div><div><small>${paidLbl}</small><b style="color:${pcol}">${f(paid)}</b></div></div></div>`;
 }
 function render(){
@@ -221,7 +232,8 @@ function render(){
 const FETCHED={};
 async function loadScores(onlyLive){
   const B=bets(); const need={}, today=ET(new Date().toISOString());
-  for(const e of B){ if(e.mk==="prop"||!e.gid) continue; const d=dayOf(e); if(!d) continue;
+  const items=[]; for(const e of B){ if(e.mk==="parlay"&&e.legs) items.push(...e.legs.map(l=>Object.assign({},l,{mk:l.mk}))); else items.push(e); }
+  for(const e of items){ if(e.mk==="prop"||!e.gid) continue; const d=dayOf(e); if(!d) continue;
     const k=e.lg+"|"+d.replace(/-/g,""); const g=SCORE[e.gid];
     if(onlyLive ? (g&&g.state==="in") : (!FETCHED[k]||d>=today||!g||g.state!=="post")) need[k]=1; }
   await Promise.all(Object.keys(need).map(k=>{ const [lg,d]=k.split("|"); if(!PATH[lg]) return null;

@@ -314,3 +314,12 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
   - guide text updated to STRONG 6% / PLAY 4%
 - Dec 16 2:50 PM v82: Plays tab grouped by day (📅 Today / Tomorrow / weekday). Inside each day: ★ STRONG best edge first, then other plays by sport, then time.
 - Dec 16 2:58 PM v83: Plays card tap handled first in a capture listener (always opens the game popup). Game popup: big white '✕ Close' pill floating above it (#gsx, .sheet.gs), popup max 78vh so the dark area above can be tapped to close; sticky top ✕, bottom ✕ and swipe-down still there.
+- Dec 16 10:05 PM v84: 🎲 PARLAY BUILDER (replaces old 🧮 checker; PBOOST removed). Open: "🎲 Make a parlay" button on Plays, or ☰ menu.
+  - Sportsbook-style sheet: Moneyline (default) / Spread / Total tabs; games by day; each side shows best price at any of his books (bestLine), book, edge badge (+x.x%, ★ if STRONG), yellow "no edge", "too short" (ML favs < -250 blocked), ⛔ Clemson / Memphis football blocked.
+  - Quick builds: 🛡️ Safest (highest hit chance) / 💰 Biggest edge, 2/3/4 legs; pool chips ★ STRONG / ★+✓ PLAY / Any edge. One leg per game (tapping other side swaps).
+  - Sticky slip: legs ✕, warnings, ODDS / HITS / EDGE / PAYS, $5/$10, ＋ Save (waiting bet) or 🔒 Lock in (normal lockOne confirm). -110..-101 legs pay even. Mixed books OK.
+  - Bet object: mk "parlay", book "Parlay", legs[] {gid,lg,game,start,mk,side,line,listed,book,label}, gid = earliest leg, hold:true, payDec. Counts as 1 bet toward cap. No lock-in once ANY leg started (betStarted). Grading: any leg L = L; ties drop the leg; payDec recalculated.
+  - Ledger: ledger.py KEEP has "legs" (sanitized); entry start = earliest leg start.
+  - Tracker: parlay card "🎲 N-leg parlay" with each leg ✅/❌/➖/🔴/⚪, book, game, score; pays product of leg prices; scores loaded per leg.
+  - Fix: Plays day groups sort by game start (dayKey is MM/DD/YYYY).
+- Dec 16: ROI check — his ledger bets 79 (40-38-1) +$70 on $1,305 = +5.4%; page plays 237 (118-114) +$38 = +1.3%. Both already paid at even money. Gap is within luck for this sample size.

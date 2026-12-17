@@ -3,7 +3,7 @@ Only ever ADDS entries. An id that is already in the ledger is ignored, never ch
 import json, sys, os, datetime
 P = "data/ledger.json"
 KEEP = ("id", "t", "ref", "placed", "gid", "lg", "game", "start", "day", "label", "mk", "side", "line",
-        "listed", "price", "book", "stake", "player", "stat", "res", "why", "src")
+        "listed", "price", "book", "stake", "player", "stat", "res", "why", "src", "legs")
 
 def main():
     new = json.loads(sys.argv[1] if len(sys.argv) > 1 else "[]")
@@ -16,6 +16,9 @@ def main():
         if "id" not in e or str(e["id"]) in have:
             continue
         e["id"] = str(e["id"]); e.setdefault("t", "bet"); e["saved"] = now
+        if "legs" in e:   # parlay legs: keep only plain fields
+            LK = ("gid", "lg", "game", "start", "mk", "side", "line", "listed", "book", "label")
+            e["legs"] = [{k: l[k] for k in LK if isinstance(l, dict) and l.get(k) is not None} for l in (e["legs"] if isinstance(e["legs"], list) else [])][:12]
         try:
             e["stake"] = float(e.get("stake", 0))
         except Exception:

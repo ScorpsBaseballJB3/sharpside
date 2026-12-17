@@ -215,6 +215,27 @@ html,body{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .brand .upd{margin-left:auto}
 .fade{animation:fd .35s ease}
 @keyframes fd{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+/* v84 parlay builder */
+.pbtabs{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;margin:4px 0 10px}
+.pbtabs button{flex:1;border:0;border-radius:9px;padding:10px;font-weight:800;font-size:14px;background:transparent;color:var(--mut);font-family:inherit}
+.pbtabs button.on{background:var(--strong);color:#111}
+.pbquick{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.pbpool,.pbq{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.pbq span{font-weight:800;font-size:13px;min-width:112px}
+.pbq .chip,.pbpool .chip{padding:7px 11px;font-size:12.5px}
+.pbday{font-weight:900;font-size:15px;margin:16px 2px 6px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.pbg{margin:0 0 10px}.pbr{display:flex;gap:8px;margin-top:4px}
+.pbo{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:9px 10px;color:var(--tx);font-family:inherit;text-align:left;cursor:pointer;min-height:64px}
+.pbo .pbl{font-size:13px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.pbo b{font-size:16px}.pbo b i{font-style:normal;font-size:10.5px;color:var(--play);margin-left:4px}
+.pbo small{font-size:10.5px;color:var(--mut)}.pbo em{font-style:normal;font-size:11px;font-weight:800}
+.pbo .pbe{color:var(--play)}.pbo .pbn{color:#ffcf4d}.pbo .pbx{color:var(--nobet)}
+.pbo.on{border-color:var(--play);background:#34e89e1c;box-shadow:inset 0 0 0 1px var(--play)}
+.pbo:disabled{opacity:.4}
+.pbslip{position:sticky;bottom:-18px;margin:14px -16px -18px;padding:12px 16px 16px;background:var(--bg2);border-top:2px solid var(--play);box-shadow:0 -10px 24px -10px #000}
+.pbslip .pblegs{max-height:132px;overflow-y:auto}
+.pbleg{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.pbsum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px;text-align:center}
+.pbsum div{background:var(--card);border-radius:10px;padding:6px 2px}.pbsum small{display:block;font-size:10px;color:var(--mut);font-weight:800}.pbsum b{font-size:15px}
 /* v81 Pass 2 */
 .hbtn{width:40px;height:40px;font-size:18px}
 .chip{padding:9px 14px}
@@ -343,7 +364,8 @@ function ghToken(){ try{return localStorage.getItem("ss_gh")||""}catch(e){return
 const TRACKER_URL="https://scorpsbaseballjb3.github.io/sharpside/tracker.html";
 function ledgerEntry(b){ const g=allGames().find(x=>x.id===b.gid);
   return {id:String(b.at),placed:new Date().toISOString(),gid:b.gid,lg:b.lg,game:b.game,start:g?g.start:undefined,label:b.label,mk:b.mk,side:b.side,line:b.line,
-    listed:b.listed!=null?b.listed:b.price,price:b.price,book:b.book||"My Book",stake:+b.stake||0,player:b.player,stat:b.stat,src:"phone"}; }
+    listed:b.listed!=null?b.listed:b.price,price:b.price,book:b.book||"My Book",stake:+b.stake||0,player:b.player,stat:b.stat,src:"phone",
+    ...(b.mk==="parlay"?{start:b.legs.map(l=>l.start).sort()[0],legs:b.legs.map(l=>({gid:l.gid,lg:l.lg,game:l.game,start:l.start,mk:l.mk,side:l.side,line:l.line,listed:l.listed,book:l.book,label:l.label}))}:{})}; }
 function ledgerQ(){ try{return JSON.parse(localStorage.getItem("ss_ledq")||"[]")}catch(e){return []} }
 function sendLedger(bets){
   const q=ledgerQ(), ids=new Set(q.map(x=>x.id));
@@ -851,7 +873,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v83";
+const VERSION="v84";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1161,7 +1183,7 @@ function riSection(){
   const byDay={}; for(const x of L) (byDay[dayKey(x.g.start)]=byDay[dayKey(x.g.start)]||[]).push(x);
   const ORDER=["nfl","nba","cbb","cfb"];
   let h="";
-  for(const d of Object.keys(byDay).sort()){ const D=byDay[d];
+  for(const d of Object.keys(byDay).sort((a,b)=>byDay[a][0].g.start.localeCompare(byDay[b][0].g.start))){ const D=byDay[d];
     const nm=d===today?"Today":d===tmr?"Tomorrow":tET(D[0].g.start,{weekday:"long"});
     h+=`<div style="display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 2px;padding:0 2px 6px;border-bottom:2px solid var(--line)"><span style="font-weight:900;font-size:19px">📅 ${nm} <span style="color:var(--mut);font-size:13px;font-weight:700">${tET(D[0].g.start,{month:"short",day:"numeric"})}</span></span><span class="meta">${D.length} play${D.length===1?"":"s"}</span></div>`;
     const strong=D.filter(x=>x.r.tier==="STRONG").sort((a,b)=>b.r.ev-a.r.ev), rest=D.filter(x=>x.r.tier!=="STRONG");
@@ -1229,7 +1251,7 @@ function viewSimple(){
 }
 function viewPlays(){ return viewPlays0(); }
 function viewPlays0(){
-  return freshLine()+capBanner()+recapCard()+watchRows()+riSection();
+  return freshLine()+`<button class="btn ghost" data-pbopen="1" style="margin:0 0 10px;padding:12px;font-size:15px">🎲 Make a parlay</button>`+capBanner()+recapCard()+watchRows()+riSection();
 }
 function viewPlays_(){
   rebalance();
@@ -1519,29 +1541,114 @@ function injLine(b){
   return out.length?`<div style="font-size:11.5px;color:var(--strong);margin:2px 0">🚑 ${out.slice(0,3).join(" · ")}</div>`:"";
 }
 /* ---------- parlay checker ---------- */
-const PBOOST=0.20; // Coach's book adds ~20 cents per $1 to parlay winnings (his estimate)
+/* ---------- v84: 🎲 Parlay builder (sportsbook style) ----------
+   Best price at any of his books for every leg; -110..-101 pays even (+100); mixed books OK; one leg per game;
+   no favorites shorter than -250 (no cap on dogs); no-edge legs allowed with a ⚠️; no Clemson / Memphis football.
+   Counts as 1 bet toward the daily cap. Ties drop the leg. */
+const PB={tab:"ml",pool:"strong",stake:5};
 function saveParlay(){ try{localStorage.setItem("ss_parlay",JSON.stringify(PARLAY))}catch(e){} }
-function openParlay(){
-  const G=allGames(); const legs=PARLAY.map(l=>{ const g=G.find(x=>x.id===l.gid); const r=g&&g.state==="pre"?bcEval(g,l.mk,l.line,l.listed):null; return {l,g,r}; });
-  const ok=legs.filter(x=>x.r);
-  const P=ok.reduce((a,x)=>a*(x.r.pw/Math.max(1e-9,1-x.r.pp)),1), dec=ok.reduce((a,x)=>a*dec_(x.l.listed),1);
-  const win=(dec-1)+PBOOST, ev=P*win-(1-P);
-  const warn=[]; const byG={}; for(const x of legs){(byG[x.l.gid]=byG[x.l.gid]||[]).push(x)}
-  for(const id in byG){ const a=byG[id]; if(a.length<2) continue; const nm=a[0].g?`${a[0].g.away.short} @ ${a[0].g.home.short}`:"a game";
-    const opp=a.some(x=>a.some(y=>x!==y&&x.l.mk.slice(0,2)===y.l.mk.slice(0,2)&&x.l.mk!==y.l.mk));
-    warn.push(opp?`❌ ${nm}: you have both sides — these cancel out`:`⚠️ ${nm}: 2 legs from the same game move together (odds shown assume they don't)`); }
-  for(const x of legs) if(!x.r) warn.push(`⚠️ ${esc(x.l.label)}: game started or not found — left out of the math`);
-  const el=document.getElementById("sheetIn");
-  el.innerHTML=`<h3>🧮 Parlay checker</h3><div class="meta">Add legs with "＋ Parlay" in any game's "Check my book's line". Your book's +$0.20 per $1 boost is included (your estimate).</div>
-   ${legs.length?legs.map((x,i)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)"><div><b>${esc(x.l.label)}</b> <span class="mono">${am(x.l.listed)}</span><div class="meta" style="font-size:12px">${x.g?esc(x.g.away.short+" @ "+x.g.home.short):""}${x.r?` · hits ${(x.r.pw*100).toFixed(0)}% · ${x.r.fairTxt}`:""}</div></div><button class="btn ghost" data-prm="${i}" style="padding:4px 10px">✕</button></div>`).join(""):`<div class="empty" style="padding:20px"><b>➕</b>No legs yet.</div>`}
-   ${ok.length>=2?`<div class="vline" style="margin-top:12px">${ok.length} legs · true chance all hit <b>${(P*100).toFixed(1)}%</b><br>Pays ${(win>=1?"+"+Math.round(win*100):"-"+Math.round(100/win))} with boost ($10 wins $${(win*10).toFixed(2)})<br><b style="font-size:15px;color:${ev>=0.02?"var(--play)":ev>=0?"var(--strong)":"var(--nobet)"}">${ev>=0?"+":""}${(ev*100).toFixed(1)}% EV — ${ev>=0.02?"✓ worth it":ev>=0?"about break-even":"✗ pass"}</b></div>`:""}
-   ${warn.length?`<div style="margin-top:10px;font-size:12.5px">${warn.join("<br>")}</div>`:""}
-   <div class="row2" style="margin-top:12px"><button class="btn ghost" id="pclear">Clear all</button><button class="btn ghost" id="closeS">Close</button></div>`;
-  document.getElementById("sheet").classList.add("on");
-  document.getElementById("closeS").onclick=closeSheet;
-  document.getElementById("pclear").onclick=()=>{PARLAY=[];saveParlay();openParlay()};
-  el.querySelectorAll("[data-prm]").forEach(b=>b.onclick=()=>{PARLAY.splice(+b.dataset.prm,1);saveParlay();openParlay()});
+const decToAm=d=>d>=2?Math.round((d-1)*100):-Math.round(100/(d-1));
+const PBAN=g=>{ const n=[g.home.name,g.away.name,g.home.short,g.away.short].join(" ").toLowerCase(); return /clemson/.test(n)||(g.lg==="cfb"&&/memphis/.test(n)); };
+const PBMK={ml:["ml_a","ml_h"],spread:["sp_a","sp_h"],total:["ov","un"]};
+function pbGames(){ return allGames().filter(g=>g.state==="pre"&&Date.parse(g.start)>Date.now()&&(lg==="all"||g.lg===lg)).sort((a,b)=>a.start.localeCompare(b.start)); }
+function pbOpt(g,mk){
+  const side=mk==="ml_h"||mk==="sp_h"?"home":mk==="ml_a"||mk==="sp_a"?"away":mk==="ov"?"over":"under";
+  const m=mk.startsWith("ml")?"ml":mk.startsWith("sp")?"spread":"total";
+  const bl=bestLine(g,m,side); if(!bl||bl.price==null) return null;
+  const line=m==="ml"?0:bl.line; let r=null; try{ r=bcEval(g,mk,line,bl.price,true); if(r&&!isFinite(r.ev)) r=null; }catch(e){ r=null; }
+  const H=g.home.short||g.home.name, A=g.away.short||g.away.name;
+  const label=m==="ml"?`${side==="home"?H:A} ML`:m==="spread"?`${side==="home"?H:A} ${line>0?"+":""}${line}`:`${side==="over"?"Over":"Under"} ${line}`;
+  return {gid:g.id,lg:g.lg,mk,m,side,line,listed:bl.price,book:bl.book,label,r,start:g.start,game:`${A} @ ${H}`,
+    short:m==="ml"&&bl.price<-250, ban:PBAN(g)};
 }
+function pbProb(o){ return o.r?o.r.pw/Math.max(1e-9,1-o.r.pp):1/dec_(o.listed); }
+function pbSlip(){ const G=allGames();
+  return PARLAY.map(l=>{ const g=G.find(x=>x.id===l.gid);
+    if(!g) return {l,bad:"game not found"};
+    if(g.state!=="pre"||Date.parse(g.start)<=Date.now()) return {l,bad:"game started"};
+    let o=null;
+    if(l.book) o=pbOpt(g,l.mk);
+    else { const r=bcEval(g,l.mk,l.line,l.listed,true); o={gid:g.id,lg:g.lg,mk:l.mk,m:r.mkt,side:r.side,line:l.line,listed:l.listed,book:"Your book",label:r.label,r:isFinite(r.ev)?r:null,start:g.start,game:`${g.away.short} @ ${g.home.short}`,short:false,ban:PBAN(g)}; }
+    if(!o) return {l,bad:"no price right now"};
+    return Object.assign(o,{ok:true}); }); }
+function pbMath(ok){ const P=ok.reduce((a,x)=>a*pbProb(x),1), D=ok.reduce((a,x)=>a*dec_(emv(x.listed)),1); return {P,D,ev:P*D-1}; }
+function pbQuick(kind,n){
+  const C=[]; for(const g of pbGames()){ if(PBAN(g)) continue; let best=null;
+    for(const mk of PBMK[PB.tab]){ const o=pbOpt(g,mk); if(!o||!o.r||o.short) continue;
+      if(!(o.r.tier==="STRONG"||(PB.pool==="all"&&o.r.tier==="PLAY")||(PB.pool==="any"&&o.r.ev>0))) continue;
+      if(!best||o.r.ev>best.r.ev) best=o; }
+    if(best) C.push(best); }
+  C.sort(kind==="safe"?(a,b)=>pbProb(b)-pbProb(a):(a,b)=>b.r.ev-a.r.ev);
+  return C.slice(0,n); }
+function pbToggle(gid,mk){ const i=PARLAY.findIndex(l=>l.gid===gid);
+  if(i>=0&&PARLAY[i].mk===mk){ PARLAY.splice(i,1); }
+  else { const o=pbOpt(allGames().find(x=>x.id===gid),mk); if(!o) return;
+    const leg={gid,mk,line:o.line,listed:o.listed,label:o.label,book:o.book};
+    if(i>=0) PARLAY[i]=leg; else PARLAY.push(leg); }
+  saveParlay(); openParlay(); }
+function openParlay(){
+  const el=document.getElementById("sheetIn"), keep=el.classList.contains("pbsheet")?el.scrollTop:0;
+  el.classList.add("gsheet","pbsheet");
+  const fmt=o=>`${am(o.listed)}${emv(o.listed)!==o.listed?`<i>→+100</i>`:""}`;
+  const badge=o=>o.ban?`<em class="pbx">⛔ your rule</em>`:o.short?`<em class="pbx">too short</em>`:!o.r?`<em class="pbn">no fair line</em>`:o.r.ev>0?`<em class="pbe">+${(o.r.ev*100).toFixed(1)}%${o.r.tier==="STRONG"?" ★":""}</em>`:`<em class="pbn">no edge</em>`;
+  const sel=new Map(PARLAY.map(l=>[l.gid,l.mk]));
+  let list="", lastD="";
+  for(const g of pbGames()){ const os=PBMK[PB.tab].map(mk=>pbOpt(g,mk)); if(!os.some(Boolean)) continue;
+    const d=dayKey(g.start); if(d!==lastD){ lastD=d; const td=dayKey(new Date().toISOString()), tm=dayKey(new Date(Date.now()+864e5).toISOString());
+      list+=`<div class="pbday">${d===td?"Today":d===tm?"Tomorrow":tET(g.start,{weekday:"long"})} · ${tET(g.start,{month:"short",day:"numeric"})}</div>`; }
+    list+=`<div class="pbg"><div class="meta">${g.lg.toUpperCase()} · ${tET(g.start,{hour:"numeric",minute:"2-digit"})} · ${esc(g.away.short)} @ ${esc(g.home.short)}</div><div class="pbr">${os.map((o,i)=>{ const mk=PBMK[PB.tab][i];
+      if(!o) return `<button class="pbo" disabled><b>—</b></button>`;
+      const on=sel.get(g.id)===mk, dis=o.ban||o.short;
+      return `<button class="pbo ${on?"on":""}" ${dis?"disabled":""} data-pbo="${g.id}|${mk}"><span class="pbl">${esc(o.label)}</span><b class="mono">${fmt(o)}</b><small>${esc(bookLabel(o.book))}</small>${badge(o)}</button>`; }).join("")}</div></div>`; }
+  const S=pbSlip(), ok=S.filter(x=>x.ok), M=pbMath(ok), win=PB.stake*(M.D-1);
+  const warn=[]; for(const x of S){ if(x.bad) warn.push(`⛔ ${esc(x.l.label)}: ${x.bad} — remove it`); else if(x.ban) warn.push(`⛔ ${esc(x.label)}: your rule — no Clemson / Memphis football`); else if(!x.r||x.r.ev<=0) warn.push(`⚠️ ${esc(x.label)}: no edge`); }
+  const canGo=ok.length>=2&&ok.length===S.length&&!ok.some(x=>x.ban);
+  const q=(k,t)=>`<div class="pbq"><span>${t}</span>${[2,3,4].map(n=>{ const L=pbQuick(k,n); return `<button class="chip" data-pbq="${k}|${n}" ${L.length<n?"disabled style='opacity:.35'":""}>${n} legs</button>`; }).join("")}</div>`;
+  el.innerHTML=`<h3 style="margin-top:0">🎲 Parlay builder</h3>
+   <div class="pbtabs">${[["ml","Moneyline"],["spread","Spread"],["total","Total"]].map(([k,t])=>`<button data-pbt="${k}" class="${PB.tab===k?"on":""}">${t}</button>`).join("")}</div>
+   <div class="pbquick"><div class="pbpool"><span class="meta">Quick build from</span>${[["strong","★ STRONG"],["all","★ + ✓ PLAY"],["any","Any edge"]].map(([k,t])=>`<button class="chip ${PB.pool===k?"on":""}" data-pbpool="${k}">${t}</button>`).join("")}</div>
+     ${q("safe","🛡️ Safest")}${q("edge","💰 Biggest edge")}</div>
+   <div class="meta" style="margin:8px 2px 0">Best price at any of your books · -110 pays even · ${PB.tab==="ml"?"favorites shorter than -250 are off":"tap a side to add it"}</div>
+   ${list||`<div class="empty">No games left${lg!=="all"?" in "+LG[lg]:""}.</div>`}
+   <div class="pbslip">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b>🧾 Slip · ${S.length} leg${S.length===1?"":"s"}</b>${S.length?`<button class="btn ghost" data-pbclr="1" style="width:auto;margin:0;padding:5px 10px;font-size:12px">Clear</button>`:""}</div>
+    ${S.length?`<div class="pblegs">`+S.map((x,i)=>`<div class="pbleg"><div><b>${esc(x.ok?x.label:x.l.label)}</b> <span class="mono">${x.ok?am(x.listed):""}</span><div class="meta">${x.ok?esc(bookLabel(x.book))+" · "+esc(x.game):x.bad}</div></div><button class="skipb" data-pbx="${i}">✕</button></div>`).join("")+`</div>`:`<div class="meta" style="padding:8px 0">Tap teams above to add legs.</div>`}
+    ${warn.length?`<div style="font-size:12.5px;margin-top:6px;color:#ffcf4d">${warn.join("<br>")}</div>`:""}
+    ${ok.length>=2?`<div class="pbsum"><div><small>ODDS</small><b>${am(decToAm(M.D))}</b></div><div><small>HITS</small><b>${(M.P*100).toFixed(0)}%</b></div><div><small>EDGE</small><b style="color:${M.ev>0?"var(--play)":"var(--nobet)"}">${M.ev>0?"+":""}${(M.ev*100).toFixed(1)}%</b></div><div><small>PAYS</small><b>$${(PB.stake+win).toFixed(2)}</b></div></div>`:""}
+    <div style="display:flex;gap:8px;align-items:center;margin-top:10px">${[5,10].map(v=>`<button class="chip ${PB.stake===v?"on":""}" data-pbs="${v}">$${v}</button>`).join("")}
+     <button class="btn ghost" data-pbadd="0" ${canGo?"":"disabled style='opacity:.4'"} style="flex:1;margin:0;padding:11px 6px">＋ Save</button>
+     <button class="btn go" data-pbadd="1" ${canGo?"":"disabled style='opacity:.4'"} style="flex:1;margin:0;padding:11px 6px">🔒 Lock in</button></div>
+    <div class="meta" style="margin-top:6px">Counts as 1 bet toward your daily cap. A tie drops that leg.</div>
+   </div>`;
+  document.getElementById("sheet").classList.add("on","gs");
+  el.scrollTop=keep;
+  el.onclick=ev=>{ const t=ev.target.closest("button"); if(!t||t.disabled) return; const d=t.dataset;
+    if(d.pbo){ const [gid,mk]=d.pbo.split("|"); pbToggle(gid,mk); }
+    else if(d.pbt){ PB.tab=d.pbt; el.scrollTop=0; openParlay(); el.scrollTop=0; }
+    else if(d.pbpool){ PB.pool=d.pbpool; openParlay(); }
+    else if(d.pbq){ const [k,n]=d.pbq.split("|"); PARLAY=pbQuick(k,+n).map(o=>({gid:o.gid,mk:o.mk,line:o.line,listed:o.listed,label:o.label,book:o.book})); saveParlay(); openParlay(); }
+    else if(d.pbx!=null){ PARLAY.splice(+d.pbx,1); saveParlay(); openParlay(); }
+    else if(d.pbclr){ PARLAY=[]; saveParlay(); openParlay(); }
+    else if(d.pbs){ PB.stake=+d.pbs; openParlay(); }
+    else if(d.pbadd!=null) pbAdd(d.pbadd==="1");
+  };
+}
+function pbAdd(lock){
+  const S=pbSlip(), ok=S.filter(x=>x.ok); if(ok.length<2||ok.length!==S.length||ok.some(x=>x.ban)) return;
+  ok.sort((a,b)=>a.start.localeCompare(b.start));
+  const M=pbMath(ok), price=decToAm(M.D);
+  const legs=ok.map(x=>({gid:x.gid,lg:x.lg,game:x.game,start:x.start,mk:x.m,side:x.side,line:x.m==="ml"?null:x.line,listed:x.listed,book:x.book,label:x.label}));
+  const b={at:Date.now(),gid:legs[0].gid,lg:legs[0].lg,game:`${legs.length}-leg parlay`,label:`Parlay: `+legs.map(l=>`${l.label} ${am(l.listed)}`).join(" + "),
+    mk:"parlay",side:"",line:null,listed:price,price,payDec:+M.D.toFixed(4),stake:PB.stake,res:null,book:"Parlay",legs,pending:true,hold:true};
+  const bs=store.get(); bs.push(b); store.set(bs); PARLAY=[]; saveParlay();
+  document.getElementById("sheetIn").classList.remove("pbsheet"); closeSheet(); render(); capToast();
+  if(lock) lockOne(b.at);
+  else { const t=document.createElement("div"); t.textContent=`✓ Parlay saved to My Bets · $${PB.stake}`; t.style.cssText="position:fixed;left:50%;top:80px;transform:translateX(-50%);background:#34e89e;color:#04231a;font-weight:800;padding:10px 16px;border-radius:12px;z-index:80"; document.body.appendChild(t); setTimeout(()=>t.remove(),1500); }
+}
+function pbLegRes(l){ const c=CLOSES[l.gid]; if(!c||!c.final) return null;
+  const m=(l.side==="home"?1:-1)*(c.hs-c.as_); let x=null;
+  if(l.mk==="spread") x=m+(+l.line||0); else if(l.mk==="ml") x=m; else if(l.mk==="total"){ const t=c.hs+c.as_; x=l.side==="over"?t-l.line:l.line-t; }
+  return x==null?null:x>0?"W":x<0?"L":"P"; }
 function viewReport_unused(){}
 /* ---------- watch list (target numbers) ---------- */
 function watches(){ try{return JSON.parse(localStorage.getItem("ss_watch")||"[]")}catch(e){return []} }
@@ -1620,6 +1727,11 @@ function viewBoard(){
 
 /* ---------- bets ---------- */
 function gradeBet(b){
+  if(b.mk==="parlay"){ let dec=1,anyL=false,all=true,nW=0;
+    for(const l of b.legs||[]){ const r=pbLegRes(l); l.res=r; if(!r){all=false;continue} if(r==="L") anyL=true; if(r==="W"){ dec*=dec_(emv(l.listed)); nW++; } }
+    const r=anyL?"L":all?(nW?"W":"P"):null;
+    if(r){ if(b.res!==r){ b.res=r; b.gradedAt=nowMs(); } b.payDec=r==="W"?+dec.toFixed(4):b.payDec; b.auto=true; b.manual=false; }
+    return; }
   if(b.mk==="prop"){ const pr=PROPS[b.at]; if(b.player&&pr&&pr.final){ const x=b.side==="over"?pr.value-b.line:b.line-pr.value; const r=x>0?"W":x<0?"L":"P"; if(b.res!==r){b.res=r;b.gradedAt=Date.now();} b.auto=true; b.manual=false; } return; }
   const c=CLOSES[b.gid]; if(!c) return;
   b.close = b.mk==="total"? c.btot : (b.mk==="spread"? (b.side==="home"?c.bsp:(c.bsp!=null?-c.bsp:null)) : null);
@@ -1683,7 +1795,8 @@ function importBets(data){
   if(n){ store.set(bs); try{localStorage.setItem("ss_imported",JSON.stringify(done))}catch(e){} }
 }
 function autoGrade(){ const bs=store.get(); bs.forEach(gradeBet); store.set(bs); }
-function profit(b){ const bp=effP(b.book,b.price); if(b.res==="W") return b.stake*(bp>0?bp/100:100/Math.abs(bp)); if(b.res==="L") return -b.stake; return 0; }
+function profit(b){ if(b.mk==="parlay") return b.res==="W"?b.stake*((b.payDec||dec_(b.price))-1):b.res==="L"?-b.stake:0;
+  const bp=effP(b.book,b.price); if(b.res==="W") return b.stake*(bp>0?bp/100:100/Math.abs(bp)); if(b.res==="L") return -b.stake; return 0; }
 function recSummary(){
   const all=Object.values(PLAYS).filter(p=>p.status==="open"), done=all.filter(p=>p.res);
   const w=done.filter(p=>p.res==="W").length, l=done.filter(p=>p.res==="L").length, net=done.reduce((s,p)=>s+(p.profit||0),0);
@@ -2090,7 +2203,7 @@ function openMenu(){
   const big=document.body.classList.contains("big");
   document.getElementById("sheetIn").innerHTML=`<h3>Menu</h3><div class="menu">
    <button data-mi="search">🔍 Search a team</button>
-   <button data-mi="parlay">🧮 Parlay checker</button>
+   <button data-mi="parlay">🎲 Parlay builder</button>
    <button data-mi="refresh">↻ Refresh lines now</button>
    <div class="sz"><button data-mi="small" class="${big?"":"on"}">A Normal text</button><button data-mi="big" class="${big?"on":""}" style="font-size:19px">A+ Bigger text</button></div>
    <button data-mi="help">❓ How the page works</button>
@@ -2104,13 +2217,13 @@ function openMenu(){
 }
 try{ if(localStorage.getItem("ss_big")==="1") document.body.classList.add("big"); }catch(e){}
 /* v81: one-line note after an update */
-const WHATSNEW="Tap any play to see the game; big white ✕ Close above it. Plays grouped by day. Also: ☰ menu up top, thin Lock-in bar, badge on My Bets, Board hides started games, bigger buttons.";
+const WHATSNEW="🎲 New parlay builder: tap Make a parlay on Plays. Tap any play to see the game; big white ✕ Close above it. Plays grouped by day. Also: ☰ menu up top, thin Lock-in bar, badge on My Bets, Board hides started games, bigger buttons.";
 (function(){ let seen=null; try{seen=localStorage.getItem("ss_seenv"); localStorage.setItem("ss_seenv",VERSION);}catch(e){}
   if(!seen||seen===VERSION||!WHATSNEW) return;
   setTimeout(()=>{ const t=document.createElement("div"); t.textContent="✨ "+VERSION+" · "+WHATSNEW;
     t.style.cssText="position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 70px);z-index:70;background:#151d3b;border:1px solid var(--play);color:var(--tx);font-weight:700;font-size:13px;padding:11px 14px;border-radius:12px;box-shadow:0 8px 24px -8px #000";
     t.onclick=()=>t.remove(); document.body.appendChild(t); setTimeout(()=>t.remove(),7000); },800); })();
-function closeSheet(){ document.getElementById("sheet").classList.remove("on","gs");
+function closeSheet(){ document.getElementById("sheet").classList.remove("on","gs"); { const si=document.getElementById("sheetIn"); si.onclick=null; if(si.classList.contains("pbsheet")) si.classList.remove("pbsheet","gsheet"); }
   if(SHEETGAME){ SHEETGAME=null; openId=null; document.getElementById("sheetIn").classList.remove("gsheet"); render(); } }
 /* v71: tap a play on the Plays tab → its full game card slides up here; tap outside to close */
 let SHEETGAME=null;
@@ -2121,6 +2234,7 @@ function openGameSheet(id){ const g=allGames().find(x=>x.id===id); if(!g) return
   el.innerHTML=`<div class="gclose" data-gclose="1"><span style="width:40px;height:5px;border-radius:3px;background:var(--line)"></span><button class="btn ghost" data-gclose="1" style="margin:0;padding:9px 16px;font-size:15px">✕ Close</button></div>${card(g)}<button class="btn ghost" data-gclose="1" style="width:100%;margin:14px 0 0;padding:14px;font-size:16px">✕ Close</button>`;
   el.scrollTop=0; document.getElementById("sheet").classList.add("on","gs"); }
 document.addEventListener("click",e=>{ if(e.target.closest("[data-gclose]")){ e.stopPropagation(); closeSheet(); return; }
+  if(e.target.closest("[data-pbopen]")){ e.stopPropagation(); openParlay(); return; }
   /* v83: tapping a play card on Plays always opens its game (runs first, nothing else can swallow the tap) */
   const cd=e.target.closest(".card[data-open-near]");
   if(cd&&tab==="plays"&&!e.target.closest("button,a,input,select,[data-lock],[data-bclog]")){ e.stopPropagation(); openGameSheet(cd.dataset.openNear); return; }
@@ -2262,7 +2376,8 @@ function lockSheet(title,body,okTxt,okLeft,onOk){
 function betLine(b){ return `<div style="padding:6px 0;border-bottom:1px solid var(--line)"><b>${esc(b.label)}</b> <span class="mono">${am(b.listed!=null?b.listed:b.price)}</span> · ${esc(bookLabel(b.book||"My Book")||"RI")} · $${(+b.stake).toFixed(0)}<div class="meta" style="font-size:12px">${esc(b.game||"")}</div></div>`; }
 function doLock(ats){ lockBets(ats); sendLedger(store.get().filter(b=>ats.includes(b.at))); closeSheet(); render();
   const t=document.createElement("div"); t.textContent=`🔒 Locked in ${ats.length} bet${ats.length===1?"":"s"}`; t.style.cssText="position:fixed;left:50%;top:80px;transform:translateX(-50%);background:#34e89e;color:#04231a;font-weight:800;padding:10px 16px;border-radius:999px;z-index:99;font-size:14px"; document.body.appendChild(t); setTimeout(()=>t.remove(),1600); }
-function betStarted(b){ const g=allGames().find(x=>x.id===b.gid); return !!(g&&(g.state!=="pre"||Date.parse(g.start)<=Date.now())); }
+function betStarted(b){ if(b.mk==="parlay") return (b.legs||[]).some(l=>Date.parse(l.start)<=Date.now());
+  const g=allGames().find(x=>x.id===b.gid); return !!(g&&(g.state!=="pre"||Date.parse(g.start)<=Date.now())); }
 function lockOne(at){ const b=store.get().find(x=>x.at===at); if(!b) return;
   if(betStarted(b)){ lockSheet("⛔ Game already started",betLine(b)+`<p style="margin:10px 0 0">Bets can't be locked in once the game starts.</p>`,"OK",false,closeSheet); return; }
   lockSheet("🔒 Lock in this bet?",betLine(b)+`<p style="margin:10px 0 0">This goes on your tracker and <b>can't be changed</b>.</p>`,"🔒 Lock in",false,()=>doLock([at])); }
