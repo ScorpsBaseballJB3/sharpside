@@ -1997,6 +1997,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-17T21:14:50Z"
+  },
+  {
+   "id": "1797543146724",
+   "placed": "2026-12-17T21:32:32.517Z",
+   "gid": "401919026",
+   "lg": "cbb",
+   "game": "MTSU @ UAB",
+   "start": "2026-12-18T00:30Z",
+   "label": "MTSU +5",
+   "mk": "spread",
+   "side": "away",
+   "line": 5,
+   "listed": 100,
+   "price": 100,
+   "book": "Caesars",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-17T21:32:45Z"
   }
  ]
 }
