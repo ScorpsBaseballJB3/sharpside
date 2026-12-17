@@ -1978,6 +1978,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-17T21:07:55Z"
+  },
+  {
+   "id": "1797542051470",
+   "placed": "2026-12-17T21:14:17.401Z",
+   "gid": "401873124",
+   "lg": "nfl",
+   "game": "49ers @ Chargers",
+   "start": "2026-12-18T01:15Z",
+   "label": "49ers -10",
+   "mk": "spread",
+   "side": "away",
+   "line": -10,
+   "listed": 100,
+   "price": 100,
+   "book": "DraftKings",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-17T21:14:50Z"
   }
  ]
 }
