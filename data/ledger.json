@@ -1902,6 +1902,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-17T20:44:01Z"
+  },
+  {
+   "id": "1797540233924",
+   "placed": "2026-12-17T20:44:19.020Z",
+   "gid": "401873124",
+   "lg": "nfl",
+   "game": "49ers @ Chargers",
+   "start": "2026-12-18T01:15Z",
+   "label": "Under 51",
+   "mk": "total",
+   "side": "under",
+   "line": 51,
+   "listed": 100,
+   "price": 100,
+   "book": "BetMGM",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-17T20:44:30Z"
   }
  ]
 }
