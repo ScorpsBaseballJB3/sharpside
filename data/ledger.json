@@ -1827,6 +1827,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-16T22:23:47Z"
+  },
+  {
+   "id": "1797475825386",
+   "placed": "2026-12-17T02:50:33.073Z",
+   "gid": "401926075",
+   "lg": "cbb",
+   "game": "Southern @ Oregon",
+   "start": "2026-12-17T03:30Z",
+   "label": "Southern +28.5",
+   "mk": "spread",
+   "side": "away",
+   "line": 28.5,
+   "listed": -114,
+   "price": -114,
+   "book": "Bally Bet",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-17T02:50:45Z"
   }
  ]
 }
