@@ -2016,6 +2016,24 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-17T21:32:45Z"
+  },
+  {
+   "id": "1797543376295",
+   "placed": "2026-12-17T21:36:27.329Z",
+   "gid": "401928809",
+   "lg": "cbb",
+   "game": "Green Bay @ North Dakota",
+   "start": "2026-12-18T01:00Z",
+   "label": "North Dakota ML",
+   "mk": "ml",
+   "side": "home",
+   "listed": 100,
+   "price": 100,
+   "book": "BetMGM",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-17T21:36:40Z"
   }
  ]
 }
