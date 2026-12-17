@@ -843,7 +843,7 @@ function card(g){
    <div class="det">${openId!==g.id?"":`
      ${coolNote}
      ${e.flag?`<div class="warn" style="margin:0 0 12px">⛔ ${esc(e.flag)}</div>`:""}
-     ${factsLite(g)}
+     ${badNote(g)}${factsLite(g)}
      ${g.state==="pre"&&!e.flag?bookCheck(g):""}
      ${injFacts(g)}
      ${g.state==="pre"?`<button class="btn go" data-log="${g.id}" ${e.flag?"disabled":""}>${e.flag?"Blocked by your rule":"Log a bet on this game"}</button>`:""}
@@ -873,7 +873,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v86";
+const VERSION="v87";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1128,9 +1128,9 @@ function riPlays(){
     const best={};
     for(const b of (g.books||[]).filter(x=>isMyBook(x.book))){
       const ri=isRIName(b.book), tries=[];
-      if(b.sp!=null&&b.sp_h&&b.sp_a&&(ref==null||Math.abs(b.sp-ref)<=3)) tries.push(["sp_h",b.sp,b.sp_h],["sp_a",-b.sp,b.sp_a]);
-      if(b.tot!=null&&b.o&&b.u&&g.edge.fair_tot!=null&&(tref==null||Math.abs(b.tot-tref)<=6)) tries.push(["ov",b.tot,b.o],["un",b.tot,b.u]);
-      if(b.ml_h&&b.ml_a&&g.edge.fair_ml_h!=null) tries.push(["ml_h",0,b.ml_h],["ml_a",0,b.ml_a]);
+      if(b.sp!=null&&b.sp_h&&b.sp_a&&(ref==null||Math.abs(b.sp-ref)<=3)&&!bookOdd(g,b,"sp")) tries.push(["sp_h",b.sp,b.sp_h],["sp_a",-b.sp,b.sp_a]);
+      if(b.tot!=null&&b.o&&b.u&&g.edge.fair_tot!=null&&(tref==null||Math.abs(b.tot-tref)<=6)&&!bookOdd(g,b,"tot")) tries.push(["ov",b.tot,b.o],["un",b.tot,b.u]);
+      if(b.ml_h&&b.ml_a&&g.edge.fair_ml_h!=null&&!bookOdd(g,b,"ml")) tries.push(["ml_h",0,b.ml_h],["ml_a",0,b.ml_a]);
       for(const [mk,line,price] of tries){
         let r=null; try{ r=bcEval(g,mk,line,price,true); }catch(e){}
         if(!r) continue; r.book=ri?"My Book":b.book; r.lineVal=line;
@@ -1142,7 +1142,7 @@ function riPlays(){
     }
     for(const [mk,x] of Object.entries(best)){
       const r=x.r; if(r.tier==="PASS") continue;
-      if(r.ev>0.15) r.tier="CHECK";   /* too big to be real: bad data until the app says otherwise */
+      if(r.ev>0.15) continue;   /* v87: too big to be real = bad data: never on the Plays list */
       const key=g.id+"|"+mk; BCR[key]=r;
       out.push({g,mk,key,r,chg:x.chg,book:r.book});
     }
@@ -1349,6 +1349,20 @@ function quickAdd(gid){
 document.addEventListener("input",ev=>{ const i=ev.target; if(i.id&&i.id.startsWith("qs-")){ const gid=i.id.slice(3), g=allGames().find(x=>x.id===gid); if(!g) return; const q=quickPick(g); const w=document.getElementById("qw-"+gid); if(w) w.textContent=`to win $${((parseFloat(i.value)||0)*(dec_(q.price)-1)).toFixed(2)}`; } });
 document.addEventListener("keydown",ev=>{ const i=ev.target; if(ev.key==="Enter"&&i.id&&i.id.startsWith("qs-")){ ev.preventDefault(); quickAdd(i.id.slice(3)); } });
 /* ---------- best available line (any book) + day ticket ---------- */
+/* v87: a book whose price is way off from every other book at the same number is bad data: ignore it */
+const NV=(h,a)=>{ const x=1/dec_(h), y=1/dec_(a); return x/(x+y); };
+function bookOdd(g,b,m){
+  const get=x=>m==="sp"?(x.sp!=null&&x.sp_h&&x.sp_a?[x.sp,x.sp_h,x.sp_a]:null):m==="tot"?(x.tot!=null&&x.o&&x.u?[x.tot,x.o,x.u]:null):(x.ml_h&&x.ml_a?[0,x.ml_h,x.ml_a]:null);
+  const me=get(b); if(!me) return false;
+  const ps=(g.books||[]).filter(x=>x!==b).map(get).filter(v=>v&&v[0]===me[0]).map(v=>NV(v[1],v[2])).sort((a,c)=>a-c);
+  if(!ps.length) return false;
+  const odd=Math.abs(NV(me[1],me[2])-ps[Math.floor(ps.length/2)])>0.08;
+  if(odd){ g._bad=g._bad||{}; g._bad[b.book+"|"+m]=1; }
+  return odd;
+}
+function badNote(g){ const B=Object.keys(g._bad||{}); if(!B.length) return "";
+  const nm={sp:"spread",tot:"total",ml:"moneyline"};
+  return `<div class="meta" style="color:#ffcf4d;margin:6px 0">⚠️ ${B.map(k=>{const [bk,m]=k.split("|"); return `${esc(bookLabel(bk))} ${nm[m]}`}).join(", ")} price looks wrong — ignored.</div>`; }
 function bestLine(g,mk,side,team){
   // v67: best number he can actually bet: RI or one of his books. Another book only beats RI if it's worth more (ties go to RI).
   if(mk==="tt"){ const t=g.pin&&(team==="home"?g.pin.tt_h:g.pin.tt_a); return t&&t.line!=null?{line:t.line,price:side==="over"?t.o:t.u,book:"Pinnacle"}:null; }
@@ -1358,6 +1372,7 @@ function bestLine(g,mk,side,team){
   const sane=(v,ref,tol)=>ref==null||Math.abs(v-ref)<=tol;
   for(const b of bs){
     if(mk==="spread"&&b.sp!=null&&!sane(b.sp,o.sp,3)) continue;
+    if(bookOdd(g,b,mk==="spread"?"sp":mk==="total"?"tot":"ml")) continue;
     if(mk==="total"&&b.tot!=null&&!sane(b.tot,o.tot,6)) continue;
     if(mk==="spread"&&b.sp!=null){ const pr=side==="home"?b.sp_h:b.sp_a; if(pr) c.push({line:side==="home"?b.sp:-b.sp,price:pr,book:b.book,chg:b.chg,direct:b.direct,score:(side==="home"?b.sp:-b.sp)}); }
     else if(mk==="total"&&b.tot!=null){ const pr=side==="over"?b.o:b.u; if(pr) c.push({line:b.tot,price:pr,book:b.book,chg:b.chg,direct:b.direct,score:side==="over"?-b.tot:b.tot}); }

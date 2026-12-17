@@ -1765,9 +1765,19 @@ def evaluate(key, L, g, rt, inj):
         score = lambda x: (x["ev_fair"] if x["ev_fair"] is not None else (x["ev_mod"] if x["ev_mod"] is not None else -dec(x["price"])))
         if k not in best or score(c) > score(best[k]):
             best[k] = c
+    def _odd(b, m):   # v87: price way off from every other book at the same number = bad data, skip it
+        def get(x):
+            if m == "sp": return (x["sp"], x.get("sp_h"), x.get("sp_a")) if x.get("sp") is not None and x.get("sp_h") and x.get("sp_a") else None
+            if m == "tot": return (x["tot"], x.get("o"), x.get("u")) if x.get("tot") is not None and x.get("o") and x.get("u") else None
+            return (0, x.get("ml_h"), x.get("ml_a")) if x.get("ml_h") and x.get("ml_a") else None
+        nv = lambda h, a: (1 / dec(h)) / (1 / dec(h) + 1 / dec(a))
+        me = get(b)
+        if not me: return False
+        ps = sorted(nv(v[1], v[2]) for v in (get(x) for x in books if x is not b) if v and v[0] == me[0])
+        return bool(ps) and abs(nv(me[1], me[2]) - ps[len(ps) // 2]) > 0.08
     for b in books:
         bk = b.get("book") or "Book"
-        if b.get("sp") is not None:
+        if b.get("sp") is not None and not _odd(b, "sp"):
             for side, team, sgn in (("home", hm, 1), ("away", aw, -1)):
                 line = b["sp"] * sgn
                 price = b.get("sp_h" if side == "home" else "sp_a") or -110
@@ -1775,14 +1785,14 @@ def evaluate(key, L, g, rt, inj):
                 m = spread_probs(key, mu_m, sig, b["sp"], side) if mu_m is not None else (None, 0)
                 pts = None if mu_m is None else sgn * (mu_m + b["sp"])
                 consider("spread", side, f"{team['short'] or team['name']} {fmt_sp(line)}", line, price, bk, f[0], f[1], m[0], m[1], pts)
-        if b.get("tot") is not None:
+        if b.get("tot") is not None and not _odd(b, "tot"):
             for side, sgn in (("over", 1), ("under", -1)):
                 price = b.get("o" if side == "over" else "u") or -110
                 f = total_probs(tot_f, tsig, b["tot"], side) if tot_f is not None else (None, 0)
                 m = total_probs(tot_m, tsig, b["tot"], side) if tot_m is not None else (None, 0)
                 pts = None if tot_m is None else sgn * (tot_m - b["tot"])
                 consider("total", side, f"{'Over' if sgn == 1 else 'Under'} {b['tot']:g}", b["tot"], price, bk, f[0], f[1], m[0], m[1], pts)
-        if b.get("ml_h") and b.get("ml_a"):
+        if b.get("ml_h") and b.get("ml_a") and not _odd(b, "ml"):
             pmh = None if mu_m is None else spread_probs(key, mu_m, sig, 0, "home")
             pmh = None if pmh is None else pmh[0] / max(1e-9, pmh[0] + (1 - pmh[0] - pmh[1]))
             for side, team, price in (("home", hm, b["ml_h"]), ("away", aw, b["ml_a"])):
