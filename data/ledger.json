@@ -1883,6 +1883,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-17T17:40:11Z"
+  },
+  {
+   "id": "1797539978078",
+   "placed": "2026-12-17T20:43:34.608Z",
+   "gid": "401921163",
+   "lg": "cbb",
+   "game": "NC A&T @ Howard",
+   "start": "2026-12-18T01:00Z",
+   "label": "Howard -7",
+   "mk": "spread",
+   "side": "home",
+   "line": -7,
+   "listed": 100,
+   "price": 100,
+   "book": "Caesars",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-17T20:44:01Z"
   }
  ]
 }
