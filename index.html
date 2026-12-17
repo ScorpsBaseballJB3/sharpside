@@ -873,7 +873,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v85";
+const VERSION="v86";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1482,8 +1482,8 @@ function viewReport(){
   const clvA=P.filter(p=>p.clv!=null), beatPct=clvA.length?Math.round(100*clvA.filter(p=>p.clv>0).length/clvA.length):null;
   if(!clvA.length) h+=`<div class="empty"><b>📈</b>No graded page plays with a closing line yet.</div>`;
   if(clvA.length){ const col=beatPct>=55?"var(--play)":beatPct>=50?"var(--strong)":"var(--nobet)";
-    h+=`<h2 class="sec"><span>Beat the closing line</span><span>${clvA.length} plays</span></h2><div class="game" style="padding:12px">
-     <div style="display:flex;justify-content:space-between;font-size:13px"><b style="color:${col}">${beatPct}% beat the close</b><span class="meta">target 55%+</span></div>
+    h+=`<h2 class="sec"><span>Page's plays · beat the close</span><span>${clvA.length} plays</span></h2><div class="game" style="padding:12px">
+     <div style="display:flex;justify-content:space-between;font-size:13px"><b style="color:${col}">${beatPct}% beat the close</b><span class="meta">target 55%+</span></div><div class="meta" style="margin-top:2px">Line when the page posted it vs the close. Your bets are in the table below.</div>
      <div style="position:relative;height:10px;background:var(--line);border-radius:6px;margin-top:8px;overflow:hidden"><div style="height:100%;width:${beatPct}%;background:${col}"></div><div style="position:absolute;left:55%;top:0;bottom:0;width:2px;background:var(--tx)"></div></div>
      <div class="meta" style="font-size:12px;margin-top:6px">${beatPct>=55?"✓ Finding real value — keep going.":beatPct>=50?"Around break-even on value — needs more plays to tell.":"✗ Lines are moving against the plays — the edge isn't showing up yet."}</div></div>`; }
   h+=CH;

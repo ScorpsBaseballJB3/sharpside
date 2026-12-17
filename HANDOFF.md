@@ -325,3 +325,4 @@ Live page: GitHub Pages for ScorpsBaseballJB3/sharpside (index.html + data/*.jso
 - Dec 16: ROI check — his ledger bets 79 (40-38-1) +$70 on $1,305 = +5.4%; page plays 237 (118-114) +$38 = +1.3%. Both already paid at even money. Gap is within luck for this sample size.
 - Dec 16 10:00 PM v85: parlay ML favorite cap moved to -350 (was -250; newest wins).
 - Dec 16 10:00 PM CHECKPOINT (Coach's decision): page plays so far 237 → 118-114, +$38 (+1.3%); STRONG 47-48 (even), PLAY 64-61; beat close 165 / worse 7 / avg +0.75 pts. Plan: keep flat $10/$15 + 8-bet cap. Re-check about every 300 more plays: if money starts matching CLV → consider bigger stakes; if still ~even while beating close → revisit STRONG bar / books. Bring this up when the sample grows.
+- Dec 17 12:25 PM v86: Report top bar relabeled "Page's plays · beat the close" + note (page posted line vs close; his bets are in the table).
