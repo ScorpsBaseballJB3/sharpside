@@ -1921,6 +1921,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-17T20:44:30Z"
+  },
+  {
+   "id": "1797541212648",
+   "placed": "2026-12-17T21:00:20.068Z",
+   "gid": "401921172",
+   "lg": "cbb",
+   "game": "Cleveland St @ Oregon St",
+   "start": "2026-12-18T02:30Z",
+   "label": "Oregon St -21.5",
+   "mk": "spread",
+   "side": "home",
+   "line": -21.5,
+   "listed": 100,
+   "price": 100,
+   "book": "Caesars",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-17T21:00:32Z"
   }
  ]
 }
