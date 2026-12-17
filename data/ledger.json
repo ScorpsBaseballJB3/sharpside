@@ -1940,6 +1940,44 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-17T21:00:32Z"
+  },
+  {
+   "id": "1797541589142",
+   "placed": "2026-12-17T21:07:38.340Z",
+   "gid": "401910131",
+   "lg": "nba",
+   "game": "Mavericks @ 76ers",
+   "start": "2026-12-18T00:00Z",
+   "label": "76ers -8.5",
+   "mk": "spread",
+   "side": "home",
+   "line": -8.5,
+   "listed": 100,
+   "price": 100,
+   "book": "DraftKings",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-17T21:07:55Z"
+  },
+  {
+   "id": "1797541651217",
+   "placed": "2026-12-17T21:07:38.340Z",
+   "gid": "401910132",
+   "lg": "nba",
+   "game": "Hawks @ Nuggets",
+   "start": "2026-12-18T02:00Z",
+   "label": "Nuggets -4.5",
+   "mk": "spread",
+   "side": "home",
+   "line": -4.5,
+   "listed": 100,
+   "price": 100,
+   "book": "DraftKings",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-17T21:07:55Z"
   }
  ]
 }
