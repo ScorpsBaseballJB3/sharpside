@@ -2167,6 +2167,24 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-18T21:45:57Z"
+  },
+  {
+   "id": "1797630410082",
+   "placed": "2026-12-18T21:46:56.037Z",
+   "gid": "401874295",
+   "lg": "cfb",
+   "game": "Indiana @ BYU",
+   "start": "2026-12-19T01:00Z",
+   "label": "BYU ML",
+   "mk": "ml",
+   "side": "home",
+   "listed": 100,
+   "price": 100,
+   "book": "BetMGM",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-18T21:47:12Z"
   }
  ]
 }
