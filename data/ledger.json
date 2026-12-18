@@ -2034,6 +2034,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-17T21:36:40Z"
+  },
+  {
+   "id": "1797559216043",
+   "placed": "2026-12-18T02:00:22.231Z",
+   "gid": "401920419",
+   "lg": "cbb",
+   "game": "High Point @ LSU",
+   "start": "2026-12-19T01:00Z",
+   "label": "High Point +8.5",
+   "mk": "spread",
+   "side": "away",
+   "line": 8.5,
+   "listed": 100,
+   "price": 100,
+   "book": "BetMGM",
+   "stake": 20.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-18T02:00:35Z"
   }
  ]
 }
