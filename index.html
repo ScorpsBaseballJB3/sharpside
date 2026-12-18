@@ -873,7 +873,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v88";
+const VERSION="v89";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1155,7 +1155,7 @@ function betFor(gid,mk,side){ return store.get().find(b=>b.gid===gid&&b.mk===mk&
 function rowAction(gid,mk,side,key){
   const b=betFor(gid,mk,side);
   if(!b) return `<button class="addb sm" data-bclog="${key}" aria-label="Log">＋</button>`;
-  if(b.pending) return `<button class="btn go" data-lock="${b.at}" style="padding:8px 12px;font-size:13px;width:auto;margin:0;white-space:nowrap">🔒 Lock in</button>`;
+  if(b.pending&&!b.lockedAt) return `<div style="display:flex;flex-direction:column;gap:6px;align-items:stretch"><button class="btn go" data-lock="${b.at}" style="padding:8px 12px;font-size:13px;width:auto;margin:0;white-space:nowrap">🔒 Lock in</button><button class="btn ghost" data-del="${b.at}" style="padding:6px 10px;font-size:12px;width:auto;margin:0;white-space:nowrap">✕ Remove</button></div>`;   /* v89: take a waiting play back out */
   return `<span class="addb sm" style="background:#34e89e;color:#04231a;display:inline-grid;place-items:center;font-size:12.5px;font-weight:900;width:auto;padding:0 10px" aria-label="Locked">🔒 Locked</span>`;
 }
 function dayWord(d){ const t=ETday(new Date().toISOString()), tm=ETday(new Date(Date.now()+864e5).toISOString()); return d===t?"TODAY":d===tm?"TOMORROW":dLbl(d).toUpperCase(); }
@@ -2360,7 +2360,7 @@ document.addEventListener("click",e=>{
   const qx=e.target.closest("[data-qx]"); if(qx){ QUICK=null; render(); return; }
   const lgb=e.target.closest("[data-log]"); if(lgb){openSheet(allGames().find(g=>g.id===lgb.dataset.log));return}
   const nr=e.target.closest("[data-open-near]"); if(nr&&tab==="plays"&&!e.target.closest("button,[data-bclog],[data-lock],a,input,select")){ openGameSheet(nr.dataset.openNear); return; }
-  if(nr){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
+  if(nr&&!e.target.closest("button")){tab="board";openId=nr.dataset.openNear;q="";playsOnly=false;render();setTimeout(()=>document.querySelector(`.game[data-id="${openId}"]`)?.scrollIntoView({behavior:"smooth",block:"start"}),50);return}
   const mo=e.target.closest("[data-more]"); if(mo){const id=mo.dataset.more;moreId=moreId===id?null:id;if(!redrawGame(id))render();return}
   const bd=e.target.closest("[data-bday]"); if(bd){boardDay=bd.dataset.bday;render();return}
   const sg=e.target.closest("[data-sgo]"); if(sg&&tab==="plays"&&!SHEETGAME&&!e.target.closest("button")){ openGameSheet(sg.dataset.sgo); return; }
@@ -2404,7 +2404,7 @@ function lockAll(){ const L=store.get().filter(b=>b.pending&&!b.res&&!betStarted
   lockSheet(`Lock in all ${L.length}? (1 of 3)`,L.map(betLine).join("")+`<div style="margin-top:8px;font-weight:800">Total $${tot.toFixed(0)}</div>`,"Next",false,()=>
     lockSheet("Sure? (2 of 3)",`These ${L.length} bets go on your tracker and <b>can't be changed</b>.`,"Yes",true,()=>
       lockSheet("Last chance (3 of 3)",`Lock in <b>${L.length} bets</b> for <b>$${tot.toFixed(0)}</b>?`,"🔒 Lock in all",false,()=>doLock(ats)))); }
-function confirmDel(btn){ if(btn.dataset.armed){return true} btn.dataset.armed=1; btn.textContent="Sure?"; setTimeout(()=>{btn.textContent="✕";delete btn.dataset.armed},2500); return false; }
+function confirmDel(btn){ if(btn.dataset.armed){return true} const was=btn.textContent; btn.dataset.armed=1; btn.textContent="Tap again"; setTimeout(()=>{btn.textContent=was;delete btn.dataset.armed},2500); return false; }
 bootCache().then(load);
 setInterval(load, 5*60*1000);  /* lines refresh every 5 min */
 setInterval(()=>{ if(!document.hidden){ liveProps(); liveScores(); } }, 90*1000);
