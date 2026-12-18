@@ -874,7 +874,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v90";
+const VERSION="v91";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1978,8 +1978,8 @@ function viewBets_(){
     const L=days[d], t=sum(L), w=L.filter(b=>b.res==="W").length, l=L.filter(b=>b.res==="L").length, open=openDays.has(d);
     const lbl=d===today?"Today":new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"});
     h+=`<div class="dayh ${open?"on":""}" data-day="${d}"><div><b>${lbl}</b><small>${L.length} bets · ${w}-${l} · in $${t.inn.toFixed(0)} · back $${t.back.toFixed(0)}${t.ride?` · $${t.ride.toFixed(0)} riding`:""}</small></div>
-      <div class="mono ${t.net>=0?"pos":"neg"}" style="font-weight:800">${r5(t.net)>=0?"+":"-"}$${Math.abs(r5(t.net))} <span style="color:var(--mut)">${open?"▲":"▼"}</span></div></div>`;
-    if(open) h+=`<div class="fade">${L.map(b=>{ try{ return betRow(b); }catch(err){ logErr("betRow",err,b); return `<div class="bet"><div class="b1"><b>${esc(b.label||"Bet")}</b><div class="meta">⚠️ couldn't draw this bet · $${+b.stake||0}</div></div></div>`; } }).join("")}</div>`;
+      <div class="mono ${t.net>=0?"pos":"neg"}" style="font-weight:800">${r5(t.net)>=0?"+":"-"}$${Math.abs(r5(t.net))} <span class="darr" style="color:var(--mut)">${open?"▲":"▼"}</span></div></div>`;
+    h+=`<div class="dayb" data-dayb="${d}" style="${open?"":"display:none"}">${L.map(b=>{ try{ return betRow(b); }catch(err){ logErr("betRow",err,b); return `<div class="bet"><div class="b1"><b>${esc(b.label||"Bet")}</b><div class="meta">⚠️ couldn't draw this bet · $${+b.stake||0}</div></div></div>`; } }).join("")}</div>`;
   }
   h+=`<button class="btn ghost" id="backupBtn" style="width:100%;margin:18px 0 6px">💾 Back up my bets</button>`;
   return h;
@@ -2258,8 +2258,11 @@ document.addEventListener("click",e=>{ if(e.target.closest("[data-gclose]")){ e.
   /* v90: My Bets day header — handled first, every tap opens/closes */
   const dh=e.target.closest(".dayh[data-day]");
   if(dh){ e.stopPropagation(); const d=dh.dataset.day; if(!openDays) openDays=new Set(); if(openDays.has(d)) openDays.delete(d); else openDays=new Set([d]);   /* one day open at a time */
-    const y=dh.getBoundingClientRect().top; try{ render(); }catch(err){ logErr("day",err); }
-    const n=document.querySelector(`.dayh[data-day="${d}"]`); if(n) window.scrollBy(0,n.getBoundingClientRect().top-y); return; }
+    /* v91: no redraw — just show/hide the days that are already on the page (instant on the phone) */
+    const y=dh.getBoundingClientRect().top;
+    document.querySelectorAll(".dayh[data-day]").forEach(x=>{ const on=openDays.has(x.dataset.day); x.classList.toggle("on",on); const a=x.querySelector(".darr"); if(a) a.textContent=on?"▲":"▼"; });
+    document.querySelectorAll(".dayb[data-dayb]").forEach(x=>{ x.style.display=openDays.has(x.dataset.dayb)?"":"none"; });
+    window.scrollBy(0,dh.getBoundingClientRect().top-y); return; }
   /* v83: tapping a play card on Plays always opens its game (runs first, nothing else can swallow the tap) */
   const cd=e.target.closest(".card[data-open-near]");
   if(cd&&tab==="plays"&&!e.target.closest("button,a,input,select,[data-lock],[data-bclog]")){ e.stopPropagation(); openGameSheet(cd.dataset.openNear); return; }
