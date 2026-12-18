@@ -171,7 +171,8 @@ nav.tabs button.on{color:var(--play)}
 .bign small{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.7px;font-weight:700}
 .bign b{display:block;font-size:30px;font-weight:800;letter-spacing:-1px;margin-top:2px}
 .bign em{font-style:normal;font-size:12px;color:var(--mut)}
-.dayh{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0 8px;cursor:pointer}
+html,body,button,.dayh,.card,.chip{touch-action:manipulation}  /* v90: no double-tap zoom eating quick taps */
+.dayh{user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0 8px;cursor:pointer}
 .dayh.on{border-color:#34e89e55}
 .dayh b{font-size:15px}.dayh small{display:block;color:var(--mut);font-size:11.5px;margin-top:2px}
 .slipbar{transform:translateZ(0);-webkit-backface-visibility:hidden;position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 74px);z-index:29;background:#151d3bf2;border:1px solid #34e89e55;border-radius:14px;padding:11px 14px;justify-content:space-between;align-items:center;font-size:13.5px;cursor:pointer;box-shadow:0 8px 24px -8px #000}
@@ -873,7 +874,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v89";
+const VERSION="v90";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1960,7 +1961,7 @@ function viewBets_(){
   const today=ETday(new Date().toISOString());
   const days={}; for(const b of bs){const d=betDay(b);(days[d]=days[d]||[]).push(b)}
   const dk=Object.keys(days).sort().reverse();
-  if(!openDays){ openDays=new Set([today]); if(!days[today]&&dk.length){ const pend=dk.find(d=>days[d].some(b=>!b.res)); openDays.add(pend||dk[0]); } }
+  if(!openDays){ openDays=new Set([days[today]?today:(dk.find(d=>days[d].some(b=>!b.res))||dk[0])]); }   /* v90: one day open at a time */
   const sum=L=>{const inn=L.reduce((s,b)=>s+(+b.stake||0),0), back=L.reduce((s,b)=>s+back_(b),0), ride=L.filter(b=>!b.res).reduce((s,b)=>s+(+b.stake||0),0);return {inn,back,ride,net:back-inn}};
   const locked=L=>L.filter(b=>!b.pending);   /* v72: waiting bets aren't real yet, same as the tracker */
   const tAll=sum(locked(bs.filter(b=>betDay(b)>=START_DAY))), tDay=sum(locked(days[today]||[]));
@@ -2254,6 +2255,11 @@ function openGameSheet(id){ const g=allGames().find(x=>x.id===id); if(!g) return
   el.scrollTop=0; document.getElementById("sheet").classList.add("on","gs"); }
 document.addEventListener("click",e=>{ if(e.target.closest("[data-gclose]")){ e.stopPropagation(); closeSheet(); return; }
   if(e.target.closest("[data-pbopen]")){ e.stopPropagation(); openParlay(); return; }
+  /* v90: My Bets day header — handled first, every tap opens/closes */
+  const dh=e.target.closest(".dayh[data-day]");
+  if(dh){ e.stopPropagation(); const d=dh.dataset.day; if(!openDays) openDays=new Set(); if(openDays.has(d)) openDays.delete(d); else openDays=new Set([d]);   /* one day open at a time */
+    const y=dh.getBoundingClientRect().top; try{ render(); }catch(err){ logErr("day",err); }
+    const n=document.querySelector(`.dayh[data-day="${d}"]`); if(n) window.scrollBy(0,n.getBoundingClientRect().top-y); return; }
   /* v83: tapping a play card on Plays always opens its game (runs first, nothing else can swallow the tap) */
   const cd=e.target.closest(".card[data-open-near]");
   if(cd&&tab==="plays"&&!e.target.closest("button,a,input,select,[data-lock],[data-bclog]")){ e.stopPropagation(); openGameSheet(cd.dataset.openNear); return; }
