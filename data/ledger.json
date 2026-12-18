@@ -2091,6 +2091,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-18T05:06:20Z"
+  },
+  {
+   "id": "1797567165770",
+   "placed": "2026-12-18T05:06:19.800Z",
+   "gid": "401929388",
+   "lg": "cbb",
+   "game": "S Dakota St @ E Kentucky",
+   "start": "2026-12-19T00:00Z",
+   "label": "E Kentucky +4",
+   "mk": "spread",
+   "side": "home",
+   "line": 4,
+   "listed": -110,
+   "price": 100,
+   "book": "Caesars / RI",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-18T05:06:34Z"
   }
  ]
 }
