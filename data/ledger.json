@@ -2185,6 +2185,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-18T21:47:12Z"
+  },
+  {
+   "id": "1797631919287",
+   "placed": "2026-12-18T22:12:11.247Z",
+   "gid": "401910136",
+   "lg": "nba",
+   "game": "Jazz @ Celtics",
+   "start": "2026-12-19T00:30Z",
+   "label": "Jazz +12.5",
+   "mk": "spread",
+   "side": "away",
+   "line": 12.5,
+   "listed": 100,
+   "price": 100,
+   "book": "BetRivers",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-18T22:12:27Z"
   }
  ]
 }
