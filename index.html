@@ -494,6 +494,7 @@ window.addEventListener("pageshow",()=>setTimeout(_snapBars,100));
 let _touchAt=0,_fingerDown=false,_pendingSoft=null;
 ["touchstart","pointerdown"].forEach(ev=>document.addEventListener(ev,()=>{_touchAt=Date.now();_fingerDown=true},{passive:true,capture:true}));
 ["touchend","touchcancel","pointerup","pointercancel"].forEach(ev=>document.addEventListener(ev,()=>{_touchAt=Date.now();_fingerDown=false},{passive:true,capture:true}));
+window.addEventListener("scroll",()=>{_touchAt=Date.now();},{passive:true});   /* v92: background updates wait until scrolling stops */
 window.addEventListener("scroll",()=>{_touchAt=Date.now()},{passive:true});
 function softRender(){
   if(_fingerDown||Date.now()-_touchAt<2000){ clearTimeout(_pendingSoft); _pendingSoft=setTimeout(softRender,1200); return; }
@@ -874,7 +875,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v91";
+const VERSION="v92";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1524,7 +1525,7 @@ function viewReport(){
   }
   if(!HL_WEEK) h+=WK;
   h+=`<div class="tog" data-repmore="1" style="cursor:pointer;margin-top:12px"><span>📊 More stats</span><span style="color:var(--mut)">${repMore?"▲":"▼"}</span></div>`;
-  if(repMore) h+=mo+`<div class="meta" style="margin:10px 2px">CLV = points better (+) or worse (−) than the closing line. Beating the close is the best sign the edge is real; records need ~100 bets to mean much.</div>`;
+  h+=`<div data-moreb style="${repMore?"":"display:none"}">`+mo+`<div class="meta" style="margin:10px 2px">CLV = points better (+) or worse (−) than the closing line. Beating the close is the best sign the edge is real; records need ~100 bets to mean much.</div></div>`;
   return h;
 }
 
@@ -2237,7 +2238,7 @@ function openMenu(){
 }
 try{ if(localStorage.getItem("ss_big")==="1") document.body.classList.add("big"); }catch(e){}
 /* v81: one-line note after an update */
-const WHATSNEW="🎲 New parlay builder: tap Make a parlay on Plays. Tap any play to see the game; big white ✕ Close above it. Plays grouped by day. Also: ☰ menu up top, thin Lock-in bar, badge on My Bets, Board hides started games, bigger buttons.";
+const WHATSNEW="Smoother taps: lists only redraw when something changes. 🎲 Parlay builder: tap Make a parlay on Plays. Tap any play to see the game; big white ✕ Close above it. Plays grouped by day. Also: ☰ menu up top, thin Lock-in bar, badge on My Bets, Board hides started games, bigger buttons.";
 (function(){ let seen=null; try{seen=localStorage.getItem("ss_seenv"); localStorage.setItem("ss_seenv",VERSION);}catch(e){}
   if(!seen||seen===VERSION||!WHATSNEW) return;
   setTimeout(()=>{ const t=document.createElement("div"); t.textContent="✨ "+VERSION+" · "+WHATSNEW;
@@ -2325,8 +2326,10 @@ function render(){
   { const bt=document.querySelector('nav.tabs button[data-t="bets"]'), n=store.get().filter(b=>b.pending&&!b.res).length; let x=bt&&bt.querySelector(".tbad");
     if(bt){ if(n){ if(!x){x=document.createElement("span");x.className="tbad";bt.appendChild(x);} x.textContent=n; } else if(x) x.remove(); } }
   const m=document.getElementById("main");
-  if(!DATA){ m.innerHTML=`<div class="empty"><b>⏳</b>First data pull is running. Check back in a few minutes.</div>`; return; }
-  m.innerHTML = tab==="plays"?viewPlays():tab==="board"?viewBoard():tab==="report"?viewReport():viewBets();
+  if(!DATA){ m._html=null; m.innerHTML=`<div class="empty"><b>⏳</b>First data pull is running. Check back in a few minutes.</div>`; return; }
+  /* v92: only redraw when something changed (no flicker, logos don't reload, your open/closed bits stay put) */
+  const html = tab==="plays"?viewPlays():tab==="board"?viewBoard():tab==="report"?viewReport():viewBets();
+  if(m._html!==html){ m.innerHTML=html; m._html=html; }
   if(false) m.innerHTML+=`<details style="margin:20px 0;color:var(--mut);font-size:11px"><summary>Last refresh log</summary><pre style="white-space:pre-wrap">${esc(DATA.log.join("\n"))}</pre></details>`;
   const qi=document.getElementById("q"); if(qi){ qi.oninput=e=>{q=e.target.value;const pos=e.target.selectionStart;render();const n=document.getElementById("q");n.focus();n.setSelectionRange(pos,pos)} }
   const po=document.getElementById("po"); if(po) po.onclick=()=>{playsOnly=!playsOnly;render()};
@@ -2338,7 +2341,7 @@ document.addEventListener("click",e=>{
   if(e.target.closest("#menuBtn")){ openMenu(); return; }
   if(e.target.closest("header")&&!e.target.closest("button")){ window.scrollTo({top:0,behavior:"smooth"}); return; }
   if(e.target.closest("[data-bfin]")){ boardFin=!boardFin; render(); return; }
-  if(e.target.closest("[data-repmore]")){ repMore=!repMore; render(); return; }
+  const rmb=e.target.closest("[data-repmore]"); if(rmb){ repMore=!repMore; const box=document.querySelector("[data-moreb]"); if(box){ box.style.display=repMore?"":"none"; const a=rmb.lastElementChild; if(a) a.textContent=repMore?"▲":"▼"; } else render(); return; }
   if(e.target.closest("[data-rold]")){repOld=!repOld;render();return}
   const rl=e.target.closest("[data-rlg]"); if(rl){recLg=rl.dataset.rlg;render();return}
   const uw=e.target.closest("[data-unwatch]"); if(uw){ e.stopPropagation(); setWatches(watches().filter(w=>String(w.at)!==uw.dataset.unwatch)); render(); return; }
