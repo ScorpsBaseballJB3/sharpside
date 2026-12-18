@@ -2567,6 +2567,48 @@ def alerts_and_recap(board, plays, closes, now, et):
     st["sent"] = {k: v for k, v in sent.items() if v[:10] >= cut}
     save("alerts.json", st)
 
+LEGAL_BOOKS = {"Caesars", "FanDuel", "DraftKings", "bet365", "BetRivers", "Fanatics", "BetMGM", "Bally Bet", "ESPN BET"}
+def _book_odd(books, b, m):
+    def get(x):
+        if m == "sp": return (x["sp"], x.get("sp_h"), x.get("sp_a")) if x.get("sp") is not None and x.get("sp_h") and x.get("sp_a") else None
+        if m == "tot": return (x["tot"], x.get("o"), x.get("u")) if x.get("tot") is not None and x.get("o") and x.get("u") else None
+        return (0, x.get("ml_h"), x.get("ml_a")) if x.get("ml_h") and x.get("ml_a") else None
+    nv = lambda h, a: (1 / dec(h)) / (1 / dec(h) + 1 / dec(a))
+    me = get(b)
+    if not me: return True
+    if m != "ml":   # alt lines / junk: line far from the other books, or a silly price for a main line
+        lines = sorted(v[0] for v in (get(x) for x in books) if v)
+        med = lines[len(lines) // 2]
+        if abs(me[0] - med) > (1.5 if m == "sp" else 3.0) or not all(-250 <= p <= 250 for p in (me[1], me[2])): return True
+    ps = sorted(nv(v[1], v[2]) for v in (get(x) for x in books if x is not b) if v and v[0] == me[0])
+    return bool(ps) and abs(nv(me[1], me[2]) - ps[len(ps) // 2]) > 0.08
+def recent_offers(board, prev):
+    """Group tracker (Dec 18): g["rb"] = best price per side+line offered at a LEGAL book in the last 15 min.
+    [[side, line, price, book, unix_ts], ...]  side: sp_h sp_a o u ml_h ml_a (line from that side's view; ml line 0)"""
+    now = int(time.time()); keep = now - 15 * 60
+    old = {}
+    for L in (prev or {}).get("leagues", []):
+        for g in L.get("games", []):
+            old[str(g.get("id"))] = [r for r in (g.get("rb") or []) if r[4] >= keep]
+    for L in board.get("leagues", []):
+        for g in L.get("games", []):
+            books = [b for b in (g.get("books") or []) if b.get("book") in LEGAL_BOOKS]
+            best = {}
+            def put(k, line, price, book, ts):
+                if price is None or line is None: return
+                key = (k, float(line)); cur = best.get(key)
+                if cur is None or dec(price) > dec(cur[2]) or (dec(price) == dec(cur[2]) and ts > cur[4]):
+                    best[key] = [k, float(line), float(price), book, ts]
+            for r in old.get(str(g.get("id")), []): put(*r)
+            for b in books:
+                bk = b["book"]
+                if not _book_odd(books, b, "sp"):
+                    put("sp_h", b["sp"], b["sp_h"], bk, now); put("sp_a", -b["sp"], b["sp_a"], bk, now)
+                if not _book_odd(books, b, "tot"):
+                    put("o", b["tot"], b["o"], bk, now); put("u", b["tot"], b["u"], bk, now)
+                if not _book_odd(books, b, "ml"):
+                    put("ml_h", 0, b["ml_h"], bk, now); put("ml_a", 0, b["ml_a"], bk, now)
+            g["rb"] = sorted(best.values())
 def main():
     mode = sys.argv[1] if len(sys.argv) > 1 else "auto"
     only = sys.argv[2].split(",") if len(sys.argv) > 2 else None
@@ -2642,6 +2684,10 @@ def main():
         log(f"line age failed {e}")
     board = dict(even=EVEN_MONEY, day=et.date().isoformat(), updated=now.strftime("%Y-%m-%dT%H:%M:%SZ"), mode=mode,
                  leagues=[old[k] for k in order], log=LOG[-80:])
+    try:
+        recent_offers(board, load("games.json", None))
+    except Exception as e:
+        log(f"recent offers failed {e}")
     save("games.json", board)
     save("history.json", hist)
     save("closes.json", closes)
