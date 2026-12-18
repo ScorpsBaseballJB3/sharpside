@@ -2204,6 +2204,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-18T22:12:27Z"
+  },
+  {
+   "id": "1797632323906",
+   "placed": "2026-12-18T22:19:00.029Z",
+   "gid": "401910142",
+   "lg": "nba",
+   "game": "Lakers @ Timberwolves",
+   "start": "2026-12-19T01:00Z",
+   "label": "Timberwolves -1.5",
+   "mk": "spread",
+   "side": "home",
+   "line": -1.5,
+   "listed": 100,
+   "price": 100,
+   "book": "BetRivers",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-18T22:19:26Z"
   }
  ]
 }
