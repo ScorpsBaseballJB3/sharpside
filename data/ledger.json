@@ -2148,6 +2148,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-18T21:11:27Z"
+  },
+  {
+   "id": "1797630334925",
+   "placed": "2026-12-18T21:45:40.229Z",
+   "gid": "401910134",
+   "lg": "nba",
+   "game": "Clippers @ Heat",
+   "start": "2026-12-19T01:00Z",
+   "label": "Heat -9.5",
+   "mk": "spread",
+   "side": "home",
+   "line": -9.5,
+   "listed": -110,
+   "price": 100,
+   "book": "Caesars / RI",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-18T21:45:57Z"
   }
  ]
 }
