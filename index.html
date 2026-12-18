@@ -873,7 +873,7 @@ function filtered(){
   if(lg!=="all") gs=gs.filter(g=>g.lg===lg);
   return gs;
 }
-const VERSION="v87";
+const VERSION="v88";
 function redrawGame(id){
   const g=allGames().find(x=>x.id===id); if(!g) return false;
   if(SHEETGAME===id){ const c=document.querySelector(`#sheetIn .game[data-id="${id}"]`); if(c){ const t=document.createElement("div"); t.innerHTML=card(g).trim(); c.replaceWith(t.firstElementChild); return true; } }
@@ -1363,6 +1363,9 @@ function bookOdd(g,b,m){
 function badNote(g){ const B=Object.keys(g._bad||{}); if(!B.length) return "";
   const nm={sp:"spread",tot:"total",ml:"moneyline"};
   return `<div class="meta" style="color:#ffcf4d;margin:6px 0">⚠️ ${B.map(k=>{const [bk,m]=k.split("|"); return `${esc(bookLabel(bk))} ${nm[m]}`}).join(", ")} price looks wrong — ignored.</div>`; }
+/* v88: remember the last error on the phone so a broken tap can be traced (☰ menu shows it) */
+function logErr(where,err,b){ try{ localStorage.setItem("ss_lasterr",JSON.stringify({t:new Date().toLocaleString(),where,msg:String(err&&err.message||err),bet:b?{label:b.label,mk:b.mk,gid:b.gid,book:b.book}:null})); }catch(e){} }
+window.addEventListener("error",e=>logErr("page",e.error||e.message));
 function bestLine(g,mk,side,team){
   // v67: best number he can actually bet: RI or one of his books. Another book only beats RI if it's worth more (ties go to RI).
   if(mk==="tt"){ const t=g.pin&&(team==="home"?g.pin.tt_h:g.pin.tt_a); return t&&t.line!=null?{line:t.line,price:side==="over"?t.o:t.u,book:"Pinnacle"}:null; }
@@ -1975,7 +1978,7 @@ function viewBets_(){
     const lbl=d===today?"Today":new Date(d+"T12:00:00").toLocaleDateString("en-US",{weekday:"long",month:"short",day:"numeric"});
     h+=`<div class="dayh ${open?"on":""}" data-day="${d}"><div><b>${lbl}</b><small>${L.length} bets · ${w}-${l} · in $${t.inn.toFixed(0)} · back $${t.back.toFixed(0)}${t.ride?` · $${t.ride.toFixed(0)} riding`:""}</small></div>
       <div class="mono ${t.net>=0?"pos":"neg"}" style="font-weight:800">${r5(t.net)>=0?"+":"-"}$${Math.abs(r5(t.net))} <span style="color:var(--mut)">${open?"▲":"▼"}</span></div></div>`;
-    if(open) h+=`<div class="fade">${L.map(betRow).join("")}</div>`;
+    if(open) h+=`<div class="fade">${L.map(b=>{ try{ return betRow(b); }catch(err){ logErr("betRow",err,b); return `<div class="bet"><div class="b1"><b>${esc(b.label||"Bet")}</b><div class="meta">⚠️ couldn't draw this bet · $${+b.stake||0}</div></div></div>`; } }).join("")}</div>`;
   }
   h+=`<button class="btn ghost" id="backupBtn" style="width:100%;margin:18px 0 6px">💾 Back up my bets</button>`;
   return h;
@@ -2222,6 +2225,7 @@ function openMenu(){
    <button data-mi="refresh">↻ Refresh lines now</button>
    <div class="sz"><button data-mi="small" class="${big?"":"on"}">A Normal text</button><button data-mi="big" class="${big?"on":""}" style="font-size:19px">A+ Bigger text</button></div>
    <button data-mi="help">❓ How the page works</button>
+   ${(()=>{ try{ const x=JSON.parse(localStorage.getItem("ss_lasterr")||"null"); return x?`<div class="meta" style="margin:4px 2px 10px;word-break:break-word">Last glitch: ${esc(x.t)} · ${esc(x.where)} · ${esc(x.msg)}${x.bet?" · "+esc(x.bet.label||""):""}</div>`:""; }catch(e){ return ""; } })()}
    <button data-mi="close" style="justify-content:center;color:var(--mut)">Close</button></div>`;
   document.getElementById("sheet").classList.add("on");
   document.querySelectorAll("[data-mi]").forEach(b=>b.onclick=ev=>{ ev.stopPropagation(); const m=b.dataset.mi;
@@ -2372,7 +2376,7 @@ document.addEventListener("click",e=>{
   const ps_=e.target.closest("[data-pskip]"); if(ps_){const d=ps_.dataset.pskip;showSkipped.has(d)?showSkipped.delete(d):showSkipped.add(d);render();return}
   const bb=e.target.closest("#backupBtn"); if(bb){doBackup(bb);return}
   if(e.target.closest("#slipbar")){tab="bets";openId=null;render();window.scrollTo({top:0});return}
-  const dh=e.target.closest("[data-day]"); if(dh){const d=dh.dataset.day; openDays.has(d)?openDays.delete(d):openDays.add(d); render(); return}
+  const dh=e.target.closest("[data-day]"); if(dh){const d=dh.dataset.day; openDays.has(d)?openDays.delete(d):openDays.add(d); try{ render(); }catch(err){ logErr("day",err); } return}
 
 
   const r=e.target.closest("[data-res]"); if(r){const bs=store.get();const b=bs.find(x=>String(x.at)===r.dataset.bid);if(b&&b.auto){r.textContent="✓";setTimeout(render,700);return}if(b){b.res=b.res===r.dataset.res?null:r.dataset.res;b.manual=!!b.res;b.gradedAt=b.res?Date.now():null}store.set(bs);render();return}
