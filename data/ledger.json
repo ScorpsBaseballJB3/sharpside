@@ -2223,6 +2223,44 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-18T22:19:26Z"
+  },
+  {
+   "id": "1797633043238",
+   "placed": "2026-12-18T22:31:05.526Z",
+   "gid": "401911353",
+   "lg": "cbb",
+   "game": "Grand Canyon @ Florida",
+   "start": "2026-12-18T23:00Z",
+   "label": "Over 148",
+   "mk": "total",
+   "side": "over",
+   "line": 148,
+   "listed": 100,
+   "price": 100,
+   "book": "Caesars",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-18T22:31:22Z"
+  },
+  {
+   "id": "1797633060691",
+   "placed": "2026-12-18T22:31:05.526Z",
+   "gid": "401911353",
+   "lg": "cbb",
+   "game": "Grand Canyon @ Florida",
+   "start": "2026-12-18T23:00Z",
+   "label": "Grand Canyon +12",
+   "mk": "spread",
+   "side": "away",
+   "line": 12,
+   "listed": 100,
+   "price": 100,
+   "book": "bet365",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-18T22:31:22Z"
   }
  ]
 }
