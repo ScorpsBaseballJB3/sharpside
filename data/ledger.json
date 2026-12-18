@@ -2110,6 +2110,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-18T05:06:34Z"
+  },
+  {
+   "id": "1797570524862",
+   "placed": "2026-12-18T05:08:50.038Z",
+   "gid": "401874405",
+   "lg": "cfb",
+   "game": "UConn @ FAU",
+   "start": "2026-12-18T16:00Z",
+   "label": "FAU +2",
+   "mk": "spread",
+   "side": "home",
+   "line": 2,
+   "listed": 100,
+   "price": 100,
+   "book": "BetMGM",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-18T05:09:03Z"
   }
  ]
 }
