@@ -2072,6 +2072,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-18T04:04:19Z"
+  },
+  {
+   "id": "1797570358691",
+   "placed": "2026-12-18T05:06:03.595Z",
+   "gid": "401917578",
+   "lg": "cbb",
+   "game": "Southern @ Pacific",
+   "start": "2026-12-19T04:00Z",
+   "label": "Over 143.5",
+   "mk": "total",
+   "side": "over",
+   "line": 143.5,
+   "listed": -110,
+   "price": 100,
+   "book": "FanDuel",
+   "stake": 15.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-18T05:06:20Z"
   }
  ]
 }
