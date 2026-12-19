@@ -2261,6 +2261,25 @@
    "src": "phone",
    "t": "bet",
    "saved": "2026-12-18T22:31:22Z"
+  },
+  {
+   "id": "1797640615547",
+   "placed": "2026-12-19T00:36:59.505Z",
+   "gid": "401922035",
+   "lg": "cbb",
+   "game": "Pepperdine @ Montana",
+   "start": "2026-12-19T02:00Z",
+   "label": "Pepperdine -2.5",
+   "mk": "spread",
+   "side": "away",
+   "line": -2.5,
+   "listed": 100,
+   "price": 100,
+   "book": "Caesars",
+   "stake": 10.0,
+   "src": "phone",
+   "t": "bet",
+   "saved": "2026-12-19T00:37:17Z"
   }
  ]
 }
